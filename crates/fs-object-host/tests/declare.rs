@@ -12,7 +12,7 @@ use support::*;
 #[test]
 fn every_generated_word_is_for_a_person_in_person_only() {
     let facts = facts_of(&hosted(note())).expect("the facts");
-    assert!(!facts.is_empty());
+    assert_eq!(facts.len(), 5);
     for f in &facts {
         assert_eq!(
             f.audience(),
@@ -28,7 +28,9 @@ fn the_keys_are_the_kind_key_and_the_joined_word() {
     let facts = facts_of(&hosted(note())).expect("the facts");
     for word in ["create", "update", "delete", "restore", "purge"] {
         assert!(
-            facts.iter().any(|f| f.key.to_string() == format!("{KEY}.{word}")),
+            facts
+                .iter()
+                .any(|f| f.key.to_string() == format!("{KEY}.{word}")),
             "no command for {word}"
         );
     }

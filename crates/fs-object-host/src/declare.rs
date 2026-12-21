@@ -44,8 +44,13 @@ pub fn facts_of(hosted: &HostedKind) -> Result<Vec<CommandFacts>, Refusal> {
         .kind
         .words()
         .map(|word| {
-            let key = CommandKey::parse(&format!("{}.{word}", hosted.key)).map_err(|e| bad(&e.to_string()))?;
-            Ok(audience_of(CommandFacts::new(key, kind.clone(), activity_of(word))))
+            let key = CommandKey::parse(&format!("{}.{word}", hosted.key))
+                .map_err(|e| bad(&e.to_string()))?;
+            Ok(audience_of(CommandFacts::new(
+                key,
+                kind.clone(),
+                activity_of(word),
+            )))
         })
         .collect()
 }
