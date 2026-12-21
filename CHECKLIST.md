@@ -43,3 +43,10 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 - [ ] TAG GATE (host tag): expose the field checks in fs-record-words (`ResolvedKind::basic()`, `changes`/`merged`/`check_typed`) and delete the copy in `crates/fs-object-host/src/part_plan.rs` BEFORE the host tag
 - [ ] TAG GATE: the one `Command::stamped_by_connection` call (`restamped` in `src/handler.rs`) needs ONE `[[open]]` entry in fs-tool-release `configs/doors/allow.toml` (repo fs-kernel-object-host, file `crates/fs-object-host/src/handler.rs`, path `fs_interfaces::object::Command::stamped_by_connection`, count 1, removed-by "fs-kernel-interfaces Stamped::with_args"); remove the entry and the call when `with_args` is released
 
+
+## Packaging of a sheet-only module (cards, 22.12.2026, from the installer facts of C3)
+- [ ] Package manifest: a service kind "host-of-sheet": the binary is named by reference (`fs-object-host`), the module name reaches it as `--module <name>` (the installer owns this; today a package carries one service binary per module).
+- [ ] The sheet files (`catalog/commands.json`, `forms.json`) are installed by rpm/msi into the trusted system place that `--modules DIR` accepts (outside it the host refuses with `host.sheet.not-trusted`).
+- [ ] A kit row in `fs-module-packages`: a package declares its sheet and the host version it needs.
+- [ ] A Windows leg of the same (`<exe folder>/modules/<name>/service.exe` today; the host binary per person, owner passed by the shell).
+- [ ] When the above runs for `recipe`: delete the old recipe service code (rows.rs, memory.rs, store.rs, core.rs parts).
