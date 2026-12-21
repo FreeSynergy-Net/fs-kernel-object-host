@@ -51,3 +51,20 @@ fn what_the_sheet_gives_starts_the_host() {
 fn a_sheet_that_is_no_json_does_not_start() {
     assert!(JsonSheet::new("recipe", "not json", "[]").kinds().is_err());
 }
+
+#[test]
+fn a_forms_text_that_does_not_parse_says_why() {
+    let why = JsonSheet::new("recipe", COMMANDS, "{ not json")
+        .kinds()
+        .err()
+        .expect("no start");
+    assert_eq!(why.says, fs_object_host::reason::FORMS_UNREADABLE);
+}
+
+#[test]
+fn no_forms_text_is_a_sheet_without_forms() {
+    let kinds = JsonSheet::new("recipe", COMMANDS, "")
+        .kinds()
+        .expect("reads");
+    assert_eq!(kinds[0].forms.len(), 0);
+}

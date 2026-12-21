@@ -863,6 +863,7 @@ dependencies = [
  "fs-person-service",
  "fs-record-words",
  "fs-rpc 0.9.3",
+ "fs-trusted-path 0.9.3",
  "fs-types",
  "futures-executor",
  "serde_json",

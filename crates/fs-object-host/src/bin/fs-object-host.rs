@@ -42,7 +42,7 @@ fn own_of(args: Vec<std::ffi::OsString>) -> Option<Own> {
 fn main() -> ExitCode {
     let Some(own) = own_of(std::env::args_os().skip(1).collect()) else {
         eprintln!(
-            "fs-object-host: --module <name> [--modules DIR] says which module's sheet is served"
+            "fs-object-host: --module <name> [--modules DIR] says which module's sheet is served (the folder must be a system place)"
         );
         return ExitCode::from(2);
     };

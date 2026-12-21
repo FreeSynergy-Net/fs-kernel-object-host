@@ -13,6 +13,7 @@ use fs_types::{
 };
 use serde_json::Value;
 
+use crate::limits::reason;
 use crate::start::problem;
 use crate::{HostedKind, StartProblem};
 
@@ -54,6 +55,18 @@ fn bad(says: &'static str, kind: &str, detail: &str) -> StartProblem {
     problem(says, kind, detail)
 }
 
+impl JsonSheet {
+    /// The forms of the sheet. Empty text is a module with no `forms.json` (allowed: no forms); text that does not parse is NO START,
+    /// with the reason word (the shell prints it), never a silent "no forms".
+    fn forms_value(&self) -> Result<Value, StartProblem> {
+        if self.forms.trim().is_empty() {
+            return Ok(Value::Null);
+        }
+        serde_json::from_str(&self.forms)
+            .map_err(|e| bad(reason::FORMS_UNREADABLE, "", &e.to_string()))
+    }
+}
+
 impl SheetSource for JsonSheet {
     fn rights_name(&self) -> Result<Option<String>, StartProblem> {
         read_rights(&self.commands).map_err(|e| bad("host.sheet.rights", "", &e.to_string()))
@@ -69,7 +82,7 @@ impl SheetSource for JsonSheet {
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        let forms: Value = serde_json::from_str(&self.forms).unwrap_or(Value::Null);
+        let forms = self.forms_value()?;
         let sets = FunctionSets::shipped();
         let mut hosted = Vec::new();
         for kind in &declared {
