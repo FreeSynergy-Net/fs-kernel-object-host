@@ -3,7 +3,8 @@
 //! Pattern: Template Method hooks (`ModuleService`, `ServiceStart` of the shell) - the shell owns words, owner, socket, signals and
 //! exit code; this adapter says only WHICH module (a name given at start) and how its parts are made: the sheet the module ships, the
 //! rights rule the sheet names, the store in the module's data folder. A sheet that cannot be read, or names no rights rule, is no start
-//! (fail closed). Deviation: the module name is taken once at start and lives as long as the process (`ModuleName` holds a `'static` str).
+//! (fail closed). The sheet is trusted input only from a trusted place: the files are read through `fs-trusted-path` (system-owned
+//! way, no link, not writable by others, a size cap), so a user cannot hand the host a sheet. Deviation: the module name is taken once at start and lives as long as the process (`ModuleName` holds a `'static` str).
 
 use std::io;
 use std::path::PathBuf;
@@ -13,8 +14,11 @@ use fs_kernel_rights::RightsCatalog;
 use fs_kernel_service_shell::{About, DataDir, ModuleName, ModuleService, ServiceStart};
 use fs_objects::{ObjectId, Store, TursoStore};
 use fs_rpc::ServerIdentity;
+use fs_trusted_path::{FileRefusal, SystemPlaces, SystemRefusal};
 use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 
+use crate::limits::{SHEET_FILE_MAX, reason};
+use crate::start::problem;
 use crate::{
     HostRights, JsonSheet, ObjectHost, SheetSource, StartProblem, declaration_of, shipped_words,
 };
@@ -34,6 +38,8 @@ fn is_module_name(name: &str) -> bool {
 pub struct HostService {
     module: &'static str,
     modules_dir: PathBuf,
+    places: SystemPlaces,
+    cap: u64,
 }
 
 impl HostService {
@@ -42,6 +48,14 @@ impl HostService {
     /// # Errors
     /// The name is no module name (1 to 40 bytes of `a-z`, `0-9`, `-`, as the shell's `ModuleName` allows): it never reaches a path.
     pub fn new(name: &str, modules_dir: PathBuf) -> io::Result<Self> {
+        Self::with_places(name, modules_dir, SystemPlaces::standard())
+    }
+
+    /// [`Self::new`] with other system places (a test names its own folder as the system's; the real places are the default).
+    ///
+    /// # Errors
+    /// As [`Self::new`].
+    pub fn with_places(name: &str, modules_dir: PathBuf, places: SystemPlaces) -> io::Result<Self> {
         if !is_module_name(name) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -51,28 +65,53 @@ impl HostService {
         Ok(Self {
             module: Box::leak(name.to_owned().into_boxed_str()),
             modules_dir,
+            places,
+            cap: SHEET_FILE_MAX,
         })
     }
 
-    fn catalog_text(&self, file: &str) -> io::Result<String> {
-        std::fs::read_to_string(
-            self.modules_dir
-                .join(self.module)
-                .join("catalog")
-                .join(file),
-        )
+    /// The same service with another ceiling for a sheet file (the default is [`SHEET_FILE_MAX`]).
+    #[must_use]
+    pub fn with_cap(mut self, cap: u64) -> Self {
+        self.cap = cap;
+        self
     }
 
-    fn sheet(&self) -> io::Result<JsonSheet> {
-        Ok(JsonSheet::new(
-            self.module,
-            &self.catalog_text("commands.json")?,
-            &self.catalog_text("forms.json").unwrap_or_default(),
-        ))
+    /// The text of one sheet file: `Ok(None)` when there is no such file. Read from the very file that passed the place check, up to
+    /// the ceiling (a bounded read, never the size from the metadata alone).
+    fn catalog_text(&self, file: &str) -> Result<Option<String>, StartProblem> {
+        let folder = self.modules_dir.join(self.module);
+        let path = folder.join("catalog").join(file);
+        let bytes =
+            self.places
+                .read(&folder, &path, self.cap)
+                .map_err(|refusal| match refusal {
+                    FileRefusal::TooLarge => problem(reason::TOO_LARGE, file, "over the ceiling"),
+                    FileRefusal::ReadFailed => problem(reason::UNREADABLE, file, "read-failed"),
+                    other => problem(reason::NOT_TRUSTED, file, &other.to_string()),
+                })?;
+        bytes
+            .map(|b| {
+                String::from_utf8(b).map_err(|_| problem(reason::UNREADABLE, file, "not-utf8"))
+            })
+            .transpose()
+    }
+
+    fn sheet(&self) -> Result<JsonSheet, StartProblem> {
+        // The place of the whole folder is checked first, so a refused place says so also when a file is missing.
+        self.places
+            .check(&self.modules_dir.join(self.module))
+            .map_err(|why: SystemRefusal| problem(reason::NOT_TRUSTED, "", &why.to_string()))?;
+        let commands = self
+            .catalog_text("commands.json")?
+            .ok_or_else(|| problem(reason::MISSING, "commands.json", "no file"))?;
+        // A missing `forms.json` is allowed (no forms); one that is there and does not parse is no start (see the sheet).
+        let forms = self.catalog_text("forms.json")?.unwrap_or_default();
+        Ok(JsonSheet::new(self.module, &commands, &forms))
     }
 
     fn parts(&self, store: Arc<dyn Store>, owner: &PersonRef) -> io::Result<ObjectHost> {
-        let sheet = self.sheet()?;
+        let sheet = self.sheet().map_err(unusable)?;
         let kinds = sheet.kinds().map_err(unusable)?;
         let rights_name = sheet
             .rights_name()

@@ -1,0 +1,23 @@
+//! The ceilings the host holds as data, never as a literal in the code that uses them.
+//!
+//! Pattern: Value object (a named const with its reason; a later settings key replaces the default, the reader takes the number from
+//! its holder). Deviation: the settings key is a card in `CHECKLIST.md`, so the default is a const today.
+
+/// The most bytes of one sheet file (`catalog/commands.json`, `catalog/forms.json`) the host reads: 1 MiB. The sheets of the shipped
+/// modules are a few KiB; a file far over that is a mistake or an attack on the memory of the host, so it is NO START (fail closed).
+pub const SHEET_FILE_MAX: u64 = 1 << 20;
+
+/// The reason words (names of text objects) of a sheet file that is not read. The text files of the host are a card; the names are
+/// fixed here until then.
+pub mod reason {
+    /// The file or the way to it is not the system's (a link, not owned by the system, writable by others, outside the system places).
+    pub const NOT_TRUSTED: &str = "host.sheet.not-trusted";
+    /// The file is bigger than [`super::SHEET_FILE_MAX`].
+    pub const TOO_LARGE: &str = "host.sheet.too-large";
+    /// The file cannot be read, or is no text.
+    pub const UNREADABLE: &str = "host.sheet.unreadable";
+    /// `commands.json` is not there (a module with no sheet is no start).
+    pub const MISSING: &str = "host.sheet.missing";
+    /// `forms.json` is there but does not parse (a missing one is allowed).
+    pub const FORMS_UNREADABLE: &str = "host.sheet.forms-unreadable";
+}

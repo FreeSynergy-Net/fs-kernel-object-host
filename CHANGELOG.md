@@ -5,6 +5,10 @@ Version = tag.
 ## Unreleased
 
 - Additive (AI help, Claude Sonnet 5.5): `LayeredRecord`, `Layer`, `Source`/`Sourced` (what a reader of a shipped plus own record sees, each field with its source: inherited, own or cleared), `RecordName` (a checked record name) and the ports `RecordShelf` (get, names, put_own) and `ShippedShelf` (put_shipped, handed only to the install path). The store adapter and the kit rows follow.
+- Security (object layer item G): the sheet is trusted input only from a trusted place. `HostService` reads `catalog/commands.json` and `forms.json` through `fs-trusted-path` (`SystemPlaces::read`: the way is owned by the system, no link, not writable by others, the open handle is the very file). The program uses the real system places, so a `--modules` folder outside them (or one the user can write) is no start (`host.sheet.not-trusted`); tests name their own place with `HostService::with_places`. Limit: Windows is checked by the same crate, but only the Unix rows are tested here.
+- A sheet file is read with a ceiling (`SHEET_FILE_MAX`, 1 MiB, a named const with its reason in `limits`; a bounded read, so a file that grows after the check is refused too). Over the ceiling is no start (`host.sheet.too-large`); `HostService::with_cap` sets another one.
+- A `forms.json` that is there but does not parse is no start (`host.sheet.forms-unreadable`, printed by the shell); a missing one is still allowed. Changed (behaviour): it used to give no forms silently.
+- New public names: `SHEET_FILE_MAX`, `reason` (the names of the text objects of these reasons), `HostService::with_places`, `HostService::with_cap`.
 
 ## 0.1.0
 

@@ -23,6 +23,7 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 - [ ] K3 (advisor 2): refuse a filter or sort on a secret field for a sender who is not a person in person (order and filter leak the value)
 - [ ] K4 (advisors 22.12.): the activity of a word is data of the word in `fs-record-words`, not the table in `declare.rs`; an unknown word is refused, never silently Update; the advisors differ on restore (Update, as trash is reversible, or the AS2 Undo of the Delete): settle when it is built
 - [ ] Conformance rows: `crates/fs-object-host/tests/ROWS.md` lists covered rows and the open cards as ignored tests (K2, K3, old_keys); un-ignore each with its card
-- [ ] The sheet is trusted input only from a trusted place (advisors 22.12.): refuse a `--modules` folder or a sheet file the user can write (the same trusted-path hygiene as the vault and the launchables), or allow `--modules` for tests and `--sample` only; until then it is the honest limit of the binary
-- [ ] Read the sheet files with a size cap (data, a code ceiling) (advisors 22.12.)
-- [ ] A `forms.json` that does not parse gives no forms silently: log a reason word (advisors 22.12.)
+- [x] (21.12.2026, unreleased, `fs-trusted-path` 0.9.3 `SystemPlaces::read`, `HostService::with_places`) The sheet is trusted input only from a trusted place (advisors 22.12.): refuse a `--modules` folder or a sheet file the user can write (the same trusted-path hygiene as the vault and the launchables), or allow `--modules` for tests and `--sample` only; until then it is the honest limit of the binary
+- [x] (21.12.2026, unreleased, `limits::SHEET_FILE_MAX`) Read the sheet files with a size cap (data, a code ceiling) (advisors 22.12.)
+- [ ] Card: the sheet ceiling becomes a settings key (profile data), and the host reason words (`reason::*`, `host.start.*`, `host.sheet.*`) become text objects in text files of the host: the crate has none yet, the names are consts today
+- [x] (21.12.2026, unreleased, `host.sheet.forms-unreadable`) A `forms.json` that does not parse gives no forms silently: log a reason word (advisors 22.12.)

@@ -18,6 +18,7 @@ fs-kernel-service-shell = { version = "0.9.3", registry = "freesynergy" }
 fs-person-service = { version = "0.7.2", registry = "freesynergy", default-features = false, features = ["client"] }
 fs-kernel-module = { version = "0.7.14", registry = "freesynergy" }
 fs-objects = { version = "0.2", registry = "freesynergy" }
+fs-trusted-path = { version = "0.9.3", registry = "freesynergy" }
 fs-types = { version = "0.1.15", registry = "freesynergy" }
 async-trait = "0.1"
 futures-executor = "0.3"
@@ -25,6 +26,7 @@ serde_json = "1"
 uuid = "1"
 
 [dev-dependencies]
+fs-trusted-path = { version = "0.9.3", registry = "freesynergy", features = ["test-support"] }
 fs-kernel-interfaces = { version = "0.7.10", registry = "freesynergy", features = ["fake"] }
 fs-objects = { version = "0.2", registry = "freesynergy", features = ["testing"] }
 tokio = { version = "1", features = ["rt", "macros"] }
