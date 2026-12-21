@@ -786,7 +786,7 @@ checksum = "d10b5744cc714408644fb085a32b73d2d3b19fdc2aecd75c01b0f44279d4ec40"
 dependencies = [
  "capnp",
  "fs-kernel-interfaces",
- "fs-objects",
+ "fs-objects 0.2.1",
  "fs-rpc 0.7.1",
  "fs-types",
  "tokio",
@@ -801,7 +801,7 @@ checksum = "290cf16b09ed8228413a6b18067da2aa5d9c34282e2a8314564e7e80170fcd51"
 dependencies = [
  "capnp",
  "fs-kernel-interfaces",
- "fs-objects",
+ "fs-objects 0.2.1",
  "fs-rpc 0.12.0",
  "fs-types",
  "tokio",
@@ -877,7 +877,7 @@ dependencies = [
  "fs-kernel-service-kit 0.12.0",
  "fs-kernel-service-shell",
  "fs-object-host",
- "fs-objects",
+ "fs-objects 0.4.0",
  "fs-person-service",
  "fs-record-words",
  "fs-rpc 0.12.0",
@@ -901,6 +901,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-object-model"
+version = "0.4.0"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "850139134c5c801d4b23b676ade8856cd602e00ec7dc53735993471c7364f036"
+dependencies = [
+ "chrono",
+ "serde",
+ "uuid",
+]
+
+[[package]]
 name = "fs-objects"
 version = "0.2.1"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
@@ -909,7 +920,29 @@ dependencies = [
  "async-trait",
  "base64",
  "chrono",
- "fs-object-model",
+ "fs-object-model 0.2.1",
+ "fs-types",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "turso",
+ "unicode-normalization",
+ "uuid",
+]
+
+[[package]]
+name = "fs-objects"
+version = "0.4.0"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "695c87da782e9236161a1ba1d757874b3cfadb946673b7573a3d45324eb85607"
+dependencies = [
+ "async-trait",
+ "base64",
+ "chrono",
+ "fs-object-model 0.4.0",
  "fs-types",
  "rustix 1.1.6",
  "serde",
@@ -933,7 +966,7 @@ dependencies = [
  "fs-kernel-interfaces",
  "fs-kernel-person-directory",
  "fs-lib-jscontact",
- "fs-objects",
+ "fs-objects 0.2.1",
  "fs-person-ai",
  "fs-types",
  "serde_json",
@@ -947,7 +980,7 @@ source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
 checksum = "e5e3d4499e4768cb9cb1e94a06b0fed48df765419c137ab09212e449ddfe631d"
 dependencies = [
  "async-trait",
- "fs-objects",
+ "fs-objects 0.2.1",
  "fs-types",
  "serde_json",
  "toml 1.2.3+spec-1.1.0",
@@ -966,7 +999,7 @@ dependencies = [
  "fs-kernel-person-directory",
  "fs-kernel-rights 0.7.1",
  "fs-kernel-service-kit 0.7.1",
- "fs-objects",
+ "fs-objects 0.2.1",
  "fs-person",
  "fs-person-ai",
  "fs-rpc 0.7.1",
@@ -998,7 +1031,7 @@ dependencies = [
  "chrono",
  "fs-kernel-interfaces",
  "fs-kernel-rights 0.7.1",
- "fs-objects",
+ "fs-objects 0.2.1",
  "fs-trusted-path 0.7.1",
  "fs-types",
  "futures",
@@ -1024,7 +1057,7 @@ dependencies = [
  "chrono",
  "fs-kernel-interfaces",
  "fs-kernel-rights 0.12.0",
- "fs-objects",
+ "fs-objects 0.2.1",
  "fs-trusted-path 0.12.0",
  "fs-types",
  "futures",

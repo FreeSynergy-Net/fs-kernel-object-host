@@ -23,6 +23,7 @@ use fs_rpc::handled::Parts;
 use fs_types::{BasicType, PersonRef, Utc};
 
 use crate::by::by_of;
+use crate::changes::command_of;
 use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
@@ -143,7 +144,7 @@ impl Parts for ObjectHost {
         reverted(self.store.as_ref(), &cleared, &step, &self.owner).await
     }
 
-    async fn command_of(&self, _cx: &Context, _change: &str) -> Result<Option<String>, Refusal> {
-        Ok(None)
+    async fn command_of(&self, cx: &Context, change: &str) -> Result<Option<String>, Refusal> {
+        command_of(self.store.as_ref(), cx, change).await
     }
 }

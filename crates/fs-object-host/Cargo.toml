@@ -21,7 +21,7 @@ fs-kernel-interfaces = { version = "0.7.17", registry = "freesynergy" }
 fs-kernel-service-shell = { version = "0.12.0", registry = "freesynergy" }
 fs-person-service = { version = "0.7.2", registry = "freesynergy", default-features = false, features = ["client"] }
 fs-kernel-module = { version = "0.7.17", registry = "freesynergy" }
-fs-objects = { version = "0.2", registry = "freesynergy" }
+fs-objects = { version = "0.4", registry = "freesynergy" }
 fs-trusted-path = { version = "0.12.0", registry = "freesynergy" }
 fs-types = { version = "0.1.21", registry = "freesynergy" }
 async-trait = "0.1"
@@ -33,6 +33,6 @@ uuid = "1"
 fs-object-host = { path = ".", features = ["test-support"] }
 fs-trusted-path = { version = "0.12.0", registry = "freesynergy", features = ["test-support"] }
 fs-kernel-interfaces = { version = "0.7.17", registry = "freesynergy", features = ["fake"] }
-fs-objects = { version = "0.2", registry = "freesynergy", features = ["testing"] }
+fs-objects = { version = "0.4", registry = "freesynergy", features = ["testing"] }
 tokio = { version = "1", features = ["rt", "macros"] }
 capnp = "0.27"

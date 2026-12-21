@@ -84,3 +84,25 @@ pub(crate) async fn changes_of(
     page.next = next;
     Ok(page)
 }
+
+/// The command key behind the change `change` of the asking program: `None` for a change of another program (as if there were none),
+/// an unknown change, an older row and a change written without a command.
+///
+/// # Errors
+/// The store's own refusal.
+pub(crate) async fn command_of(
+    store: &dyn Store,
+    cx: &Context,
+    change: &str,
+) -> Result<Option<String>, Refusal> {
+    let Ok(id) = change.parse::<fs_objects::ActivityId>() else {
+        return Ok(None);
+    };
+    let mut filter = ChangeFilter::default();
+    filter.program = Some(cx.claimed().program.clone());
+    let heads = store.changes_by(&filter).await.map_err(|e| of_error(&e))?;
+    Ok(heads
+        .into_iter()
+        .find(|head| head.id == id)
+        .and_then(|head| head.command))
+}

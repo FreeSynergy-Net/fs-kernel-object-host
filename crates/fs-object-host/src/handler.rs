@@ -43,7 +43,10 @@ impl Keyed for WordHandler {
 impl Handler<HostUnit> for WordHandler {
     fn run<'a>(&'a self, state: &'a HostUnit, sent: &'a Stamped) -> Reply<'a, Applied> {
         Box::pin(async move {
-            let unit = state.scoped(&self.kind);
+            // The command key is the one the door stamped, never a value from the arguments.
+            let unit = state
+                .scoped(&self.kind)
+                .commanded(&sent.command().what.command);
             self.word.run(&self.kind, &unit, sent).await
         })
     }

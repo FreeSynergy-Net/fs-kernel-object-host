@@ -50,6 +50,16 @@ impl HostUnit {
         }
     }
 
+    /// The same unit for the command `key`, as the DOOR stamped it (never read from the arguments): the head of what the unit writes
+    /// carries it, so a change can be named (`command_of`) and taken back by its command.
+    #[must_use]
+    pub fn commanded(&self, key: &str) -> Self {
+        Self {
+            by: self.by.clone().command(key),
+            ..self.clone()
+        }
+    }
+
     /// The same unit for the words of `kind`; the type field that names a record is the kind's.
     #[must_use]
     pub fn scoped(&self, kind: &ResolvedKind) -> Self {
