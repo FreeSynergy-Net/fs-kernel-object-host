@@ -8,6 +8,7 @@
 //! Rights are not here: the door asked before. What this crate decides at start is only whether it can serve at all (fail closed).
 
 mod by;
+mod changes;
 mod declare;
 mod failure;
 mod feed;

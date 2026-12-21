@@ -22,6 +22,7 @@ use fs_rpc::handled::Parts;
 use fs_types::{PersonRef, Utc};
 
 use crate::by::by_of;
+use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
@@ -96,8 +97,8 @@ impl ModuleRead for ObjectHost {
         Err(unsupported("blob"))
     }
 
-    async fn changes(&self, _cx: &Context, _query: ChangesQuery) -> Result<ChangePage, Refusal> {
-        Err(unsupported("changes"))
+    async fn changes(&self, cx: &Context, query: ChangesQuery) -> Result<ChangePage, Refusal> {
+        changes_of(self.store.as_ref(), cx, &query).await
     }
 
     fn feed(&self, sink: ChangeFeed) {
