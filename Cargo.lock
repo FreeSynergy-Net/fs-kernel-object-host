@@ -654,6 +654,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
+name = "fs-kernel-actor-kinds"
+version = "0.7.14"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "da23f794adc26f2818ef0d22e3402a86802e4edfd8156200621952a67228d17b"
+dependencies = [
+ "fs-kernel-decision",
+ "fs-kernel-registry",
+ "fs-types",
+ "semver",
+]
+
+[[package]]
 name = "fs-kernel-decision"
 version = "0.7.14"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
@@ -661,6 +673,15 @@ checksum = "1cf28e842f349e038fce6a64c3d8e2e727e8e8fdd902d39df0182b72c12186f5"
 dependencies = [
  "fs-kernel-registry",
  "fs-types",
+]
+
+[[package]]
+name = "fs-kernel-fixture-kit"
+version = "0.7.14"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "1449dfdd54391cd4fb5d362b5a49cba569dda95c5368e385b949e7c3dc8913b3"
+dependencies = [
+ "async-trait",
 ]
 
 [[package]]
@@ -702,10 +723,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-kernel-person-directory"
+version = "0.7.14"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "0e0718b0e0fcbc38f41baf4f90b304a7a0bb6a4225f235325c48f9c080c7424c"
+dependencies = [
+ "async-trait",
+ "capnp",
+ "fs-kernel-actor-kinds",
+ "fs-kernel-decision",
+ "fs-kernel-fixture-kit",
+ "fs-kernel-interfaces",
+ "fs-types",
+]
+
+[[package]]
 name = "fs-kernel-registry"
 version = "0.7.14"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
 checksum = "644695eebd3ecf0f6566447cd1205240394a8e42b3eb778475fd92da28f2682c"
+
+[[package]]
+name = "fs-kernel-rights"
+version = "0.7.1"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "bb9399d0d6055723bfd5b2275ca09f04366c1c12ac24e26a4ca86d4ad36c2228"
+dependencies = [
+ "fs-kernel-interfaces",
+ "fs-types",
+]
 
 [[package]]
 name = "fs-kernel-rights"
@@ -719,6 +765,21 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-service-kit"
+version = "0.7.1"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "d10b5744cc714408644fb085a32b73d2d3b19fdc2aecd75c01b0f44279d4ec40"
+dependencies = [
+ "capnp",
+ "fs-kernel-interfaces",
+ "fs-objects",
+ "fs-rpc 0.7.1",
+ "fs-types",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "fs-kernel-service-kit"
 version = "0.9.3"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
 checksum = "fa7c1d501eb03bead1088b046c6c7d7023b057eecebceb578ba2a07e2041cffa"
@@ -726,10 +787,24 @@ dependencies = [
  "capnp",
  "fs-kernel-interfaces",
  "fs-objects",
- "fs-rpc",
+ "fs-rpc 0.9.3",
  "fs-types",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "fs-kernel-service-shell"
+version = "0.9.3"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "9e28613d326e08b7a003e81d81f5b93fd73cc23ada505d841b43623a71cc99a1"
+dependencies = [
+ "fs-kernel-interfaces",
+ "fs-rpc 0.9.3",
+ "fs-types",
+ "serde_json",
+ "tokio",
+ "toml 0.8.23",
 ]
 
 [[package]]
@@ -763,6 +838,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-lib-jscontact"
+version = "0.1.0"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "11d0e13780537ff47b6a013598cf0594a6710bfb1a3f689c263aba1a6d3e8be3"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "fs-object-host"
 version = "0.0.1"
 dependencies = [
@@ -770,12 +856,15 @@ dependencies = [
  "capnp",
  "fs-kernel-interfaces",
  "fs-kernel-module",
- "fs-kernel-rights",
- "fs-kernel-service-kit",
+ "fs-kernel-rights 0.9.3",
+ "fs-kernel-service-kit 0.9.3",
+ "fs-kernel-service-shell",
  "fs-objects",
+ "fs-person-service",
  "fs-record-words",
- "fs-rpc",
+ "fs-rpc 0.9.3",
  "fs-types",
+ "futures-executor",
  "serde_json",
  "tokio",
  "uuid",
@@ -815,6 +904,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-person"
+version = "0.7.2"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "1a0ebba62e0a204725b4afc0c4b2264cf3baa1d9a9d824035eefbbe63bb59cd7"
+dependencies = [
+ "async-trait",
+ "capnp",
+ "fs-kernel-interfaces",
+ "fs-kernel-person-directory",
+ "fs-lib-jscontact",
+ "fs-objects",
+ "fs-person-ai",
+ "fs-types",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "fs-person-ai"
+version = "0.7.2"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "e5e3d4499e4768cb9cb1e94a06b0fed48df765419c137ab09212e449ddfe631d"
+dependencies = [
+ "async-trait",
+ "fs-objects",
+ "fs-types",
+ "serde_json",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "fs-person-service"
+version = "0.7.2"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "9c5a4439ff27e0b07ce8997906c71d6637f1510b64660a3a33a82f10d67ffa28"
+dependencies = [
+ "capnp",
+ "capnp-rpc",
+ "fs-kernel-interfaces",
+ "fs-kernel-module",
+ "fs-kernel-person-directory",
+ "fs-kernel-rights 0.7.1",
+ "fs-kernel-service-kit 0.7.1",
+ "fs-objects",
+ "fs-person",
+ "fs-person-ai",
+ "fs-rpc 0.7.1",
+ "fs-trusted-path 0.6.7",
+ "fs-types",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "uuid",
+]
+
+[[package]]
 name = "fs-record-words"
 version = "0.9.3"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
@@ -822,6 +966,32 @@ checksum = "86f23d376431645ab366f3bcc665bb36dece18973c28b922437183c4eb6a03c6"
 dependencies = [
  "fs-kernel-interfaces",
  "fs-types",
+]
+
+[[package]]
+name = "fs-rpc"
+version = "0.7.1"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "67457bb5ad59d626722acea8ec4fae7059de27c7e34b34b31281110381880b77"
+dependencies = [
+ "capnp",
+ "capnp-rpc",
+ "chrono",
+ "fs-kernel-interfaces",
+ "fs-kernel-rights 0.7.1",
+ "fs-objects",
+ "fs-trusted-path 0.7.1",
+ "fs-types",
+ "futures",
+ "getrandom 0.4.4",
+ "hex",
+ "rustix 1.1.6",
+ "sha2",
+ "tokio",
+ "tokio-util",
+ "toml 0.8.23",
+ "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -834,9 +1004,9 @@ dependencies = [
  "capnp-rpc",
  "chrono",
  "fs-kernel-interfaces",
- "fs-kernel-rights",
+ "fs-kernel-rights 0.9.3",
  "fs-objects",
- "fs-trusted-path",
+ "fs-trusted-path 0.9.3",
  "fs-types",
  "futures",
  "getrandom 0.4.4",
@@ -847,6 +1017,28 @@ dependencies = [
  "tokio-util",
  "toml 0.8.23",
  "uuid",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "fs-trusted-path"
+version = "0.6.7"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "2a0ecbbdcfbf536d68885df4637171683479ddcb117757735e97e13ef38f024e"
+dependencies = [
+ "rustix 1.1.6",
+ "same-file",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "fs-trusted-path"
+version = "0.7.1"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "db0a5b3a4e802399989a0e384a9fca146386f5a4f7f1a6c7a7907fe492e33a9b"
+dependencies = [
+ "rustix 1.1.6",
+ "same-file",
  "windows-sys 0.61.2",
 ]
 

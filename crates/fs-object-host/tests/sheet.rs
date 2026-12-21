@@ -7,8 +7,8 @@ mod support;
 use fs_object_host::{JsonSheet, SheetSource, handlers_of, shipped_words};
 use support::*;
 
-const COMMANDS: &str = include_str!("fixtures/recipe-commands.json");
-const FORMS: &str = include_str!("fixtures/recipe-forms.json");
+const COMMANDS: &str = include_str!("fixtures/modules/recipe/catalog/commands.json");
+const FORMS: &str = include_str!("fixtures/modules/recipe/catalog/forms.json");
 
 fn sheet() -> JsonSheet {
     JsonSheet::new("recipe", COMMANDS, FORMS)
