@@ -7,6 +7,7 @@
 
 #![allow(clippy::result_large_err, clippy::unused_async_trait_impl)] // `Refusal` is the one refusal type of the contract; the contract methods are async
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use fs_kernel_interfaces::forms::FORM_SOURCE_LEVEL;
@@ -19,7 +20,7 @@ use fs_kernel_service_kit::feed::Feeds;
 use fs_objects::Store;
 use fs_record_words::RecordWord;
 use fs_rpc::handled::Parts;
-use fs_types::{PersonRef, Utc};
+use fs_types::{BasicType, PersonRef, Utc};
 
 use crate::by::by_of;
 use crate::feed::Described;
@@ -54,6 +55,7 @@ impl ObjectHost {
         words: &[Arc<dyn RecordWord<HostUnit>>],
     ) -> Result<Self, StartProblem> {
         let handlers = handlers_of(&kinds, words, &rights)?;
+        let rights = rights.guarding(secret_fields(&kinds));
         Ok(Self {
             provider: provider.into(),
             rights,
@@ -65,6 +67,16 @@ impl ObjectHost {
             feeds: Feeds::default(),
         })
     }
+}
+
+/// The names of the fields of the basic type `secret` of every hosted kind.
+fn secret_fields(kinds: &[HostedKind]) -> BTreeSet<String> {
+    kinds
+        .iter()
+        .flat_map(|k| k.kind.description().fields.iter())
+        .filter(|f| f.basic == BasicType::Secret)
+        .map(|f| f.name.clone())
+        .collect()
 }
 
 fn unsupported(what: &str) -> Refusal {
