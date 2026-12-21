@@ -152,7 +152,7 @@ fn r10_an_old_key_is_not_served_today() {
     let refused = declared
         .admit("note.make", &who(Actor::Person))
         .expect_err("unknown");
-    assert!(refused.status().code() == 404);
+    assert_eq!(refused.status().code(), 404);
 }
 
 #[test]
