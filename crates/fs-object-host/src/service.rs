@@ -22,6 +22,14 @@ use crate::{
 /// Where the installed modules keep their sheets (`<module>/catalog/commands.json`).
 pub const MODULES_DIR: &str = "/usr/libexec/freesynergy/modules";
 
+/// The grammar of a module name (the same as the shell's `ModuleName`): no separator, no dot, nothing that is a path.
+fn is_module_name(name: &str) -> bool {
+    (1..=40).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 /// The host of ONE module, whose sheet it reads.
 pub struct HostService {
     module: &'static str,
@@ -30,12 +38,20 @@ pub struct HostService {
 
 impl HostService {
     /// The service for module `name`, whose folder is under `modules_dir`. The name is kept for the life of the process.
-    #[must_use]
-    pub fn new(name: &str, modules_dir: PathBuf) -> Self {
-        Self {
+    ///
+    /// # Errors
+    /// The name is no module name (1 to 40 bytes of `a-z`, `0-9`, `-`, as the shell's `ModuleName` allows): it never reaches a path.
+    pub fn new(name: &str, modules_dir: PathBuf) -> io::Result<Self> {
+        if !is_module_name(name) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "the module name is 1 to 40 bytes of a-z, 0-9 and hyphens",
+            ));
+        }
+        Ok(Self {
             module: Box::leak(name.to_owned().into_boxed_str()),
             modules_dir,
-        }
+        })
     }
 
     fn catalog_text(&self, file: &str) -> io::Result<String> {

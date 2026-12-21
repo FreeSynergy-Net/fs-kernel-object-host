@@ -47,8 +47,15 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     let running = std::env::current_exe().unwrap_or_default();
+    let service = match HostService::new(&own.module, own.modules) {
+        Ok(service) => service,
+        Err(why) => {
+            eprintln!("fs-object-host: --module: {why}");
+            return ExitCode::from(2);
+        }
+    };
     serve_late(
-        HostService::new(&own.module, own.modules),
+        service,
         own.words,
         installation_source(&running),
         std::io::stderr(),
