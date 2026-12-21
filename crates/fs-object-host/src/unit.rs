@@ -8,7 +8,7 @@
 #![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
 use fs_kernel_interfaces::object::Reply;
@@ -33,6 +33,8 @@ pub struct HostUnit {
     store: Arc<dyn Store>,
     by: By,
     scope: Option<Scope>,
+    /// The records this unit removed in a batch of its own: the only ones it may purge. Shared by every scoped copy.
+    removed: Arc<Mutex<BTreeSet<String>>>,
 }
 
 impl HostUnit {
@@ -43,12 +45,13 @@ impl HostUnit {
             store,
             by,
             scope: None,
+            removed: Arc::default(),
         }
     }
 
-    /// The same unit for the words of `kind`; `names` is the type field that names a record (the sheet says it).
+    /// The same unit for the words of `kind`; the type field that names a record is the kind's.
     #[must_use]
-    pub fn scoped(&self, kind: &ResolvedKind, names: Option<&str>) -> Self {
+    pub fn scoped(&self, kind: &ResolvedKind) -> Self {
         let description = kind.description();
         let targets = kind
             .owned_fields()
@@ -59,7 +62,7 @@ impl HostUnit {
             scope: Some(Scope {
                 own: description.name.clone(),
                 types: types_of(&description.name, targets),
-                names: names.map(str::to_owned),
+                names: kind.names().map(ToString::to_string),
             }),
             ..self.clone()
         }
@@ -145,7 +148,25 @@ impl HostUnit {
             .write_by(&self.by, writes)
             .await
             .map_err(|e| of_error(&e))?;
-        of_outcome(outcome, &head)
+        let change = of_outcome(outcome, &head)?;
+        self.note_removed(&batch);
+        Ok(change)
+    }
+
+    fn note_removed(&self, batch: &[Write]) {
+        let gone = batch
+            .iter()
+            .filter(|w| matches!(w.kind, WriteKind::Remove))
+            .filter_map(|w| w.id.clone());
+        if let Ok(mut removed) = self.removed.lock() {
+            removed.extend(gone);
+        }
+    }
+
+    fn was_removed(&self, record: &str) -> bool {
+        self.removed
+            .lock()
+            .is_ok_and(|removed| removed.contains(record))
     }
 }
 
@@ -189,6 +210,10 @@ impl RecordUnit for HostUnit {
     fn purge<'a>(&'a self, id: &'a str) -> Reply<'a, ()> {
         Box::pin(async move {
             self.scope()?;
+            // only what this very unit just removed: a purge is never a way to forget an image of another record
+            if !self.was_removed(id) {
+                return Err(Refusal::saying(&kinds::BAD_ARGUMENTS, "not-removed"));
+            }
             let id = object_id(id)
                 .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
             self.store

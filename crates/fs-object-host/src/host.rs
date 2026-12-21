@@ -1,0 +1,136 @@
+//! The host as the parts of a module.
+//!
+//! Pattern: Strategy (`Parts`: the reading half, the handlers, the unit of work and the way back of ONE module) over the shared
+//! words. The host holds no kind name: which kinds it serves, their forms, their commands and their rights rule are data of the sheet.
+//! Deviation: `command_of` answers `None` until the command of a change is noted in the log (card), so a revert is refused
+//! (`not-revertible`), never guessed.
+
+#![allow(clippy::result_large_err, clippy::unused_async_trait_impl)] // `Refusal` is the one refusal type of the contract; the contract methods are async
+
+use std::sync::Arc;
+
+use fs_kernel_interfaces::forms::FORM_SOURCE_LEVEL;
+use fs_kernel_interfaces::module::{
+    Applied, Blob, ChangeFeed, ChangePage, ChangesQuery, ClearedRevert, Context, Declaration,
+    FeedBreak, ModuleRead, Page, PageQuery, Refusal, RightsRules, StepRef, kinds,
+};
+use fs_kernel_interfaces::object::Handlers;
+use fs_kernel_service_kit::feed::Feeds;
+use fs_objects::Store;
+use fs_record_words::RecordWord;
+use fs_rpc::handled::Parts;
+use fs_types::{PersonRef, Utc};
+
+use crate::by::by_of;
+use crate::feed::Described;
+use crate::page::page_of;
+use crate::revert::reverted;
+use crate::{HostRights, HostUnit, HostedKind, StartProblem, handlers_of};
+
+/// Pattern: Strategy (`Parts`) - the parts of the object host.
+pub struct ObjectHost {
+    provider: String,
+    rights: HostRights,
+    declared: Declaration,
+    handlers: Handlers<HostUnit>,
+    store: Arc<dyn Store>,
+    owner: PersonRef,
+    kinds: Vec<HostedKind>,
+    feeds: Feeds,
+}
+
+impl ObjectHost {
+    /// The host of `kinds` over `store` of `owner`, declaring `declared` (the commands of the sheets) under the rule `rights`.
+    ///
+    /// # Errors
+    /// [`StartProblem`]: see [`handlers_of`].
+    pub fn start(
+        provider: &str,
+        store: Arc<dyn Store>,
+        owner: PersonRef,
+        rights: HostRights,
+        declared: Declaration,
+        kinds: Vec<HostedKind>,
+        words: &[Arc<dyn RecordWord<HostUnit>>],
+    ) -> Result<Self, StartProblem> {
+        let handlers = handlers_of(&kinds, words, &rights)?;
+        Ok(Self {
+            provider: provider.into(),
+            rights,
+            declared,
+            handlers,
+            store,
+            owner,
+            kinds,
+            feeds: Feeds::default(),
+        })
+    }
+}
+
+fn unsupported(what: &str) -> Refusal {
+    Refusal::saying(&kinds::UNSUPPORTED, what)
+}
+
+impl ModuleRead for ObjectHost {
+    fn level(&self) -> u32 {
+        FORM_SOURCE_LEVEL
+    }
+
+    fn provider(&self) -> &str {
+        &self.provider
+    }
+
+    fn rules(&self) -> &dyn RightsRules {
+        self.rights.rules()
+    }
+
+    fn declared(&self) -> &Declaration {
+        &self.declared
+    }
+
+    async fn page(&self, _cx: &Context, query: PageQuery) -> Result<Page, Refusal> {
+        page_of(self.store.as_ref(), &self.kinds, &query).await
+    }
+
+    async fn blob(&self, _cx: &Context, _record: &str, _field: &str) -> Result<Blob, Refusal> {
+        Err(unsupported("blob"))
+    }
+
+    async fn changes(&self, _cx: &Context, _query: ChangesQuery) -> Result<ChangePage, Refusal> {
+        Err(unsupported("changes"))
+    }
+
+    fn feed(&self, sink: ChangeFeed) {
+        self.feeds
+            .follow(Ok::<_, ()>(self.store.subscribe()), Described, sink);
+    }
+
+    fn on_feed_break(&self, sink: FeedBreak) {
+        self.feeds.on_break(sink);
+    }
+}
+
+impl Parts for ObjectHost {
+    type Unit = HostUnit;
+
+    fn handlers(&self) -> &Handlers<HostUnit> {
+        &self.handlers
+    }
+
+    fn unit(&self, cx: &Context) -> HostUnit {
+        HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
+    }
+
+    async fn revert(
+        &self,
+        cleared: ClearedRevert<'_>,
+        step: StepRef,
+        _at: Utc,
+    ) -> Result<Applied, Refusal> {
+        reverted(self.store.as_ref(), &cleared, &step, &self.owner).await
+    }
+
+    async fn command_of(&self, _cx: &Context, _change: &str) -> Result<Option<String>, Refusal> {
+        Ok(None)
+    }
+}

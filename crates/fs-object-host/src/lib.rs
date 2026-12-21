@@ -7,12 +7,20 @@
 //! A kind NAME or a command KEY never stands in this code: both are data of the sheet (the resolved kind and the declared kind).
 //! Rights are not here: the door asked before. What this crate decides at start is only whether it can serve at all (fail closed).
 
+mod by;
 mod failure;
+mod feed;
 mod handler;
+mod host;
 mod map;
+mod page;
+mod revert;
+mod rights;
 mod start;
 mod unit;
 
 pub use self::handler::WordHandler;
+pub use self::host::ObjectHost;
+pub use self::rights::HostRights;
 pub use self::start::{HostedKind, StartProblem, handlers_of, shipped_words};
 pub use self::unit::HostUnit;

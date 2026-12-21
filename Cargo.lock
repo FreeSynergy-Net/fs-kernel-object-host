@@ -753,9 +753,11 @@ version = "0.0.1"
 dependencies = [
  "async-trait",
  "fs-kernel-interfaces",
+ "fs-kernel-rights",
  "fs-kernel-service-kit",
  "fs-objects",
  "fs-record-words",
+ "fs-rpc",
  "fs-types",
  "serde_json",
  "tokio",

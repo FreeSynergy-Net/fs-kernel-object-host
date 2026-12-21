@@ -9,9 +9,10 @@ use fs_kernel_interfaces::module::{
 use fs_kernel_interfaces::object::{
     CheckedName, Command, CommandKey, ConditionSpec, Handlers, KindName, Stamped,
 };
-use fs_object_host::{HostUnit, HostedKind, handlers_of, shipped_words};
+use fs_kernel_rights::RightsCatalog;
+use fs_object_host::{HostRights, HostUnit, HostedKind, handlers_of, shipped_words};
 use fs_objects::{By, Envelope, ObjectId, Store, StoredObject, TursoStore};
-use fs_record_words::{Fields, RecordUnit, ResolvedKind, Stored};
+use fs_record_words::{FieldName, Fields, RecordUnit, ResolvedKind, Stored};
 use fs_types::{
     BasicType, BasicValue as _, FieldDescription, PersonArt, PersonRef, Reference, TypeDescription,
     Utc,
@@ -50,7 +51,10 @@ pub fn description() -> TypeDescription {
 
 /// A sheet-only kind: no module code, only data.
 pub fn note() -> ResolvedKind {
-    let mut kind = ResolvedKind::new(description()).owning("steps");
+    let mut kind = ResolvedKind::new(description())
+        .naming(FieldName::parse("title").unwrap())
+        .expect("the field exists")
+        .owning("steps");
     for word in ["create", "update", "delete", "restore", "purge"] {
         kind = kind.joining(word);
     }
@@ -61,7 +65,7 @@ pub fn hosted(kind: ResolvedKind) -> HostedKind {
     HostedKind {
         key: KEY.into(),
         kind: Arc::new(kind),
-        names: Some("title".into()),
+        forms: vec!["notes".into()],
     }
 }
 
@@ -71,6 +75,7 @@ pub struct Host {
     pub unit: HostUnit,
     pub handlers: Handlers<HostUnit>,
     pub me: String,
+    pub owner: PersonRef,
 }
 
 pub fn host(kind: ResolvedKind) -> Host {
@@ -85,14 +90,21 @@ pub fn host(kind: ResolvedKind) -> Host {
     );
     me.envelope.id = me_id;
     rt.block_on(store.birth(&by, me)).unwrap();
+    let owner = by.owner.clone();
     let unit = HostUnit::new(store.clone(), by);
-    let handlers = handlers_of(&[hosted(kind)], &shipped_words()).expect("the host starts");
+    let handlers =
+        handlers_of(&[hosted(kind)], &shipped_words(), &rights(&owner)).expect("the host starts");
     Host {
         store,
         unit,
         handlers,
         me: format!("urn:uuid:{me_id}"),
+        owner,
     }
+}
+
+pub fn rights(owner: &PersonRef) -> HostRights {
+    HostRights::named("owner-only", &RightsCatalog::standard(), owner).expect("a named rule")
 }
 
 pub fn runtime() -> tokio::runtime::Runtime {
@@ -173,7 +185,7 @@ impl Host {
 
     /// The record as the words of the kind read it.
     pub fn stored(&self, id: &str) -> Option<Stored> {
-        let scoped = self.unit.scoped(&note(), Some("title"));
+        let scoped = self.unit.scoped(&note());
         runtime()
             .block_on(scoped.get(id))
             .expect("the unit answers")

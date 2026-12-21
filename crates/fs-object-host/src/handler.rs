@@ -1,8 +1,7 @@
 //! One shared word of one kind as a handler of the door.
 //!
 //! Pattern: Adapter - `WordHandler` is the handler of ONE command key (`<kind>.<word>`): it scopes the unit to its kind and runs the
-//! word object on it. The kind is data (an `Arc<ResolvedKind>`), the word is written once for every kind. Deviation: the handler
-//! also carries the field that names a record (`names`), because the batch of a word names no kind.
+//! word object on it. The kind is data (an `Arc<ResolvedKind>`), the word is written once for every kind. Deviation: none.
 
 use std::sync::Arc;
 
@@ -17,7 +16,6 @@ pub struct WordHandler {
     key: String,
     word: Arc<dyn RecordWord<HostUnit>>,
     kind: Arc<ResolvedKind>,
-    names: Option<String>,
 }
 
 impl WordHandler {
@@ -27,13 +25,11 @@ impl WordHandler {
         kind_key: &str,
         word: Arc<dyn RecordWord<HostUnit>>,
         kind: Arc<ResolvedKind>,
-        names: Option<String>,
     ) -> Self {
         Self {
             key: format!("{kind_key}.{}", word.key()),
             word,
             kind,
-            names,
         }
     }
 }
@@ -47,7 +43,7 @@ impl Keyed for WordHandler {
 impl Handler<HostUnit> for WordHandler {
     fn run<'a>(&'a self, state: &'a HostUnit, sent: &'a Stamped) -> Reply<'a, Applied> {
         Box::pin(async move {
-            let unit = state.scoped(&self.kind, self.names.as_deref());
+            let unit = state.scoped(&self.kind);
             self.word.run(&self.kind, &unit, sent).await
         })
     }

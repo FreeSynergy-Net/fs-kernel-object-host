@@ -12,7 +12,9 @@ Crate `fs-object-host`:
 
 No kind name and no command key stands in the code: both are data of the sheet.
 
-Not here yet: `ObjectHost: Parts` (declared, rules by name, page, revert), the binary `fs-object-host --module <name>`, and the sheet keys (`rights`, `rules`, `owned`) from the emitter. See `CHECKLIST.md`.
+- `ObjectHost` (`Parts`): the declaration of the sheets, the rights rule found by name (`HostRights`, no handlers without one), `page()` by form without the trash, revert, feed.
+
+Not here yet: `command_of` (undo through the door), `changes()`, the binary `fs-object-host --module <name>`, and the sheet keys (`rights`, `rules`, `owned`) from the emitter. See `CHECKLIST.md`.
 
 This repository is built with AI assistance (Claude), reviewed by the FreeSynergy sessions.
 

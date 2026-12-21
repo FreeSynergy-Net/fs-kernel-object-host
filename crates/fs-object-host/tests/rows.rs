@@ -142,3 +142,17 @@ fn a_record_of_another_kind_is_unknown_to_this_kind() {
         );
     }
 }
+
+#[test]
+fn a_unit_purges_only_what_it_just_removed() {
+    use fs_record_words::RecordUnit as _;
+    let host = host(note());
+    let id = host.created("Soup").record;
+    host.run(&ask("delete").on(&id)).expect("a delete");
+    let unit = host.unit.scoped(&note());
+    let refused = runtime()
+        .block_on(unit.purge(&id))
+        .expect_err("not removed here");
+    assert_eq!(refused.status().code(), 400);
+    assert!(host.stored(&id).is_some(), "the record and its images stay");
+}

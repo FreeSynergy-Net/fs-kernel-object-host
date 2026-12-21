@@ -11,7 +11,12 @@ use support::*;
 
 #[test]
 fn every_joined_word_has_a_handler_under_its_key() {
-    let handlers = handlers_of(&[hosted(note())], &shipped_words()).expect("starts");
+    let handlers = handlers_of(
+        &[hosted(note())],
+        &shipped_words(),
+        &rights(&person_of(fs_objects::ObjectId::new())),
+    )
+    .expect("starts");
     for word in ["create", "update", "delete", "restore", "purge"] {
         assert!(handlers.get(&format!("{KEY}.{word}")).is_some(), "{word}");
     }
@@ -44,8 +49,24 @@ fn two_kinds_under_one_key_do_not_start() {
 }
 
 fn refused(kinds: &[HostedKind]) -> fs_object_host::StartProblem {
-    match handlers_of(kinds, &shipped_words()) {
+    match handlers_of(
+        kinds,
+        &shipped_words(),
+        &rights(&person_of(fs_objects::ObjectId::new())),
+    ) {
         Err(problem) => problem,
         Ok(_) => panic!("the host started"),
+    }
+}
+
+#[test]
+fn a_rights_name_the_catalog_does_not_know_does_not_start() {
+    use fs_kernel_rights::RightsCatalog;
+    let owner = person_of(fs_objects::ObjectId::new());
+    for name in ["", "everyone"] {
+        let refused = fs_object_host::HostRights::named(name, &RightsCatalog::standard(), &owner)
+            .err()
+            .map(|p| p.says);
+        assert_eq!(refused, Some("host.start.unknown-rights"), "{name:?}");
     }
 }

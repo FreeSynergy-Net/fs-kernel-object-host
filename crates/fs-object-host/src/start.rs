@@ -10,7 +10,7 @@ use std::sync::Arc;
 use fs_kernel_interfaces::object::{Handlers, Keyed};
 use fs_record_words::{RecordWord, ResolvedKind, record_words};
 
-use crate::{HostUnit, WordHandler};
+use crate::{HostRights, HostUnit, WordHandler};
 
 /// One kind the host serves: the key its commands start with, its resolved description and the field that names a record.
 #[derive(Clone)]
@@ -19,8 +19,8 @@ pub struct HostedKind {
     pub key: String,
     /// The resolved kind, with the words it joined, its rules and its owned parts.
     pub kind: Arc<ResolvedKind>,
-    /// The type field that names a record, as the sheet says it.
-    pub names: Option<String>,
+    /// The forms that list this kind (`catalog/forms.json`), as the sheet says them: a page asked for one of them answers from this kind.
+    pub forms: Vec<String>,
 }
 
 /// Why the host does not start. `says` is the NAME of the text object of the operator's line; the rest is data for it.
@@ -42,7 +42,7 @@ impl fmt::Display for StartProblem {
 
 impl std::error::Error for StartProblem {}
 
-fn problem(says: &'static str, kind: &str, part: &str) -> StartProblem {
+pub(crate) fn problem(says: &'static str, kind: &str, part: &str) -> StartProblem {
     StartProblem {
         says,
         kind: kind.into(),
@@ -50,13 +50,15 @@ fn problem(says: &'static str, kind: &str, part: &str) -> StartProblem {
     }
 }
 
-/// The handlers of every joined word of `kinds`, the words being `words` (one object per word key).
+/// The handlers of every joined word of `kinds`, the words being `words` (one object per word key). `_bound` is the proof that a
+/// rights rule was found BY NAME (S1 catalog): no handler is made for a host without one.
 ///
 /// # Errors
 /// [`StartProblem`]: a joined word has no word object, a rule names an unknown maker, or a command key is taken twice.
 pub fn handlers_of(
     kinds: &[HostedKind],
     words: &[Arc<dyn RecordWord<HostUnit>>],
+    _bound: &HostRights,
 ) -> Result<Handlers<HostUnit>, StartProblem> {
     let mut handlers: Handlers<HostUnit> = Handlers::new();
     for hosted in kinds {
@@ -68,12 +70,7 @@ pub fn handlers_of(
                 .iter()
                 .find(|w| w.key() == joined)
                 .ok_or_else(|| problem("host.start.no-word", &hosted.key, joined))?;
-            let handler = WordHandler::new(
-                &hosted.key,
-                Arc::clone(word),
-                Arc::clone(&hosted.kind),
-                hosted.names.clone(),
-            );
+            let handler = WordHandler::new(&hosted.key, Arc::clone(word), Arc::clone(&hosted.kind));
             let key = handler.key().to_owned();
             handlers
                 .register(Box::new(handler))

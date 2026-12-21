@@ -10,6 +10,8 @@ publish = ["freesynergy"]
 
 [dependencies]
 fs-record-words = { path = "/srv/FreeSynergy/.scratch/c5/st/rpc/crates/fs-record-words", features = ["fake"] }
+fs-kernel-rights = { path = "/srv/FreeSynergy/.scratch/c5/st/rpc/crates/fs-kernel-rights" }
+fs-rpc = { path = "/srv/FreeSynergy/.scratch/c5/st/rpc/crates/fs-rpc" }
 fs-kernel-service-kit = { path = "/srv/FreeSynergy/.scratch/c5/st/rpc/crates/fs-kernel-service-kit" }
 fs-kernel-interfaces = { version = "0.7.10", registry = "freesynergy" }
 fs-objects = { version = "0.2", registry = "freesynergy" }
