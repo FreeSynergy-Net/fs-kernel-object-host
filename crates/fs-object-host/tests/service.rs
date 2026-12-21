@@ -5,7 +5,9 @@
 use std::path::{Path, PathBuf};
 
 mod support;
-use support::{copy_of_module, modules, set_mode, trusting};
+#[cfg(unix)]
+use support::set_mode;
+use support::{copy_of_module, modules, trusting};
 
 use fs_kernel_interfaces::module::ModuleRead as _;
 use fs_kernel_service_shell::{ModuleService as _, ServiceStart as _};

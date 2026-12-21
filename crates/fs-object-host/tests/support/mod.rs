@@ -4,7 +4,9 @@
 pub mod door;
 pub mod fixture;
 
-pub use fixture::{copy_of_module, modules, set_mode, trusting};
+#[cfg(unix)]
+pub use fixture::set_mode;
+pub use fixture::{copy_of_module, modules, trusting};
 
 use fs_trusted_path::SystemPlaces;
 use std::path::{Path, PathBuf};
