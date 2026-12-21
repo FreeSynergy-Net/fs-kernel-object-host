@@ -1,6 +1,8 @@
 //! Pattern: Object Mother (the sheet-only kind `Note`, a real store in memory, the stamped asks and the helpers the rows share).
 #![allow(clippy::result_large_err, dead_code, unused_imports)]
 
+pub mod door;
+
 use std::sync::Arc;
 
 use fs_kernel_interfaces::module::{

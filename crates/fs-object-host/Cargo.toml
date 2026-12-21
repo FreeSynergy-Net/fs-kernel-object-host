@@ -24,3 +24,4 @@ uuid = "1"
 fs-kernel-interfaces = { version = "0.7.10", registry = "freesynergy", features = ["fake"] }
 fs-objects = { version = "0.2", registry = "freesynergy", features = ["testing"] }
 tokio = { version = "1", features = ["rt", "macros"] }
+capnp = "0.27"

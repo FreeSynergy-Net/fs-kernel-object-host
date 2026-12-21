@@ -756,6 +756,7 @@ name = "fs-object-host"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "capnp",
  "fs-kernel-interfaces",
  "fs-kernel-rights",
  "fs-kernel-service-kit",
