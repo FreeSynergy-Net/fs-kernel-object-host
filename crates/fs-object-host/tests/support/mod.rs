@@ -192,3 +192,46 @@ impl Host {
             .expect("the unit answers")
     }
 }
+
+/// The stored object behind a record id, as the store keeps it (envelope name, index fields).
+pub fn object_of(host: &Host, id: &str) -> Option<StoredObject> {
+    let oid: ObjectId = id.parse().expect("a record id");
+    runtime()
+        .block_on(Store::get(host.store.as_ref(), oid))
+        .expect("the store answers")
+}
+
+/// The one-field kind `Vault` with a `secret` field, one record in a fresh store, and the parts of the host over it.
+pub fn vault_parts() -> (tokio::runtime::Runtime, fs_object_host::ObjectHost) {
+    let description = TypeDescription::new("Vault", "vaults", "as2:Note", "Vault")
+        .field(FieldDescription::new("title", BasicType::Text).required())
+        .field(FieldDescription::new("token", BasicType::Secret));
+    let kind = HostedKind {
+        key: "vault".into(),
+        kind: Arc::new(ResolvedKind::new(description)),
+        forms: vec!["vaults".into()],
+    };
+    let rt = runtime();
+    let store = Arc::new(rt.block_on(TursoStore::open_in_memory()).unwrap());
+    let id = ObjectId::new();
+    let owner = person_of(id);
+    let by = By::new("test", owner.clone());
+    let mut object = StoredObject::new(
+        Envelope::new("Vault", "v"),
+        "Vault",
+        serde_json::json!({"title": ["Key"], "token": ["s3cret"]}),
+    );
+    object.envelope.id = id;
+    rt.block_on(store.birth(&by, object)).unwrap();
+    let parts = fs_object_host::ObjectHost::start(
+        "vault",
+        store,
+        owner.clone(),
+        rights(&owner),
+        fs_object_host::declaration_of(std::slice::from_ref(&kind)).expect("a declaration"),
+        vec![kind],
+        &shipped_words(),
+    )
+    .expect("the host starts");
+    (rt, parts)
+}

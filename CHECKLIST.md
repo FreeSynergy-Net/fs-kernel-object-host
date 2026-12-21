@@ -20,3 +20,4 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 - [ ] K2 (advisor 2): mark a withheld secret field as hidden (Sensitive) in the page answer, the way the AI seat does, instead of leaving it out silently
 - [ ] K3 (advisor 2): refuse a filter or sort on a secret field for a sender who is not a person in person (order and filter leak the value)
 - [ ] K4 (advisors 22.12.): the activity of a word is data of the word in `fs-record-words`, not the table in `declare.rs`; an unknown word is refused, never silently Update; the advisors differ on restore (Update, as trash is reversible, or the AS2 Undo of the Delete): settle when it is built
+- [ ] Conformance rows: `crates/fs-object-host/tests/ROWS.md` lists covered rows and the open cards as ignored tests (K2, K3, old_keys); un-ignore each with its card
