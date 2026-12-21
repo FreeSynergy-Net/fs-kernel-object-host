@@ -13,7 +13,7 @@ publish = ["freesynergy"]
 test-support = []
 
 [dependencies]
-fs-record-words = { version = "0.12.0", registry = "freesynergy", features = ["fake"] }
+fs-record-words = { version = "0.12.0", registry = "freesynergy" }
 fs-kernel-rights = { version = "0.12.0", registry = "freesynergy" }
 fs-rpc = { version = "0.12.0", registry = "freesynergy" }
 fs-kernel-service-kit = { version = "0.12.0", registry = "freesynergy" }
@@ -34,5 +34,6 @@ fs-object-host = { path = ".", features = ["test-support"] }
 fs-trusted-path = { version = "0.12.0", registry = "freesynergy", features = ["test-support"] }
 fs-kernel-interfaces = { version = "0.7.17", registry = "freesynergy", features = ["fake"] }
 fs-objects = { version = "0.2", registry = "freesynergy", features = ["testing"] }
+fs-record-words = { version = "0.12.0", registry = "freesynergy", features = ["fake"] }
 tokio = { version = "1", features = ["rt", "macros"] }
 capnp = "0.27"
