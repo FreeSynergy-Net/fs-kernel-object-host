@@ -11,12 +11,11 @@ use fs_types::CheckedName as _;
 
 use crate::HostedKind;
 
-/// Who may send a generated shared word: the ONE place that decides it. Fail closed: only a person at their own connection
-/// (`for_people_only`), until the step that separates AI senders from runs exists (`Audience::not_ai()`, card in the host
-/// CHECKLIST). This is the ONE line that changes then.
+/// Who may send a generated shared word: the ONE place that decides it. Anyone but an AI seat (`not_for_ai`): a person at
+/// their own connection, a bot of the system, a run. A kind ceiling such as `ai_access` plugs in here and nowhere else.
 #[must_use]
 pub fn audience_of(facts: CommandFacts) -> CommandFacts {
-    facts.for_people_only()
+    facts.not_for_ai()
 }
 
 fn bad(why: &str) -> Refusal {

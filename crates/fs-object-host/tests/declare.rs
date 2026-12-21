@@ -1,23 +1,32 @@
-//! The declaration the host derives for a hosted kind: every generated shared word is for a person only (fail closed), the
+//! The declaration the host derives for a hosted kind: every generated shared word bars an AI seat, the
 //! declaration is whole, and a hand-declared native keeps its own audience. Pattern: Conformance kit - asked as the wrapper reads it.
 #![allow(clippy::result_large_err)]
 
 mod support;
 
-use fs_kernel_interfaces::module::{Audience, CommandFacts, HasAudience as _};
+use fs_kernel_interfaces::decision::Decide as _;
+use fs_kernel_interfaces::module::{Actor, Audience, CommandFacts, HasAudience as _};
 use fs_kernel_interfaces::object::{CheckedName as _, CommandKey, KindName};
 use fs_object_host::{declaration_of, facts_of};
 use support::*;
 
 #[test]
-fn every_generated_word_is_for_a_person_in_person_only() {
+fn every_generated_word_is_open_to_everyone_but_an_ai_seat() {
     let facts = facts_of(&hosted(note())).expect("the facts");
     assert_eq!(facts.len(), 5);
     for f in &facts {
-        assert_eq!(
-            f.audience(),
-            Audience::people_in_person(),
-            "{} must not be open to a bot, a run or an AI",
+        assert_eq!(f.audience(), Audience::not_ai(), "{} must bar an AI seat", f.key);
+        assert!(
+            Audience::not_ai().decide(&who(Actor::Person)).granted().is_some(),
+            "a person passes {}",
+            f.key
+        );
+        assert!(
+            Audience::not_ai()
+                .decide(&who(Actor::Person).as_ai())
+                .granted()
+                .is_none(),
+            "an AI seat is refused {}",
             f.key
         );
     }
