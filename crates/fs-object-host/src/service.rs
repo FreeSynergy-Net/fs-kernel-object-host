@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use fs_kernel_rights::RightsCatalog;
 use fs_kernel_service_shell::{About, DataDir, ModuleName, ModuleService, ServiceStart};
-use fs_objects::{ObjectId, Store, TursoStore};
+use fs_objects::{ObjectId, OpenOptions, Store, TursoStore};
 use fs_rpc::ServerIdentity;
 use fs_trusted_path::{FileRefusal, SystemPlaces, SystemRefusal};
 use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
@@ -167,19 +167,26 @@ impl ServiceStart for HostService {
     fn sample(&self) -> io::Result<(ObjectHost, PersonRef)> {
         // The shell asks for the sample from inside its runtime: a nested runtime would panic, so the future is run by a plain executor
         // (the in-memory store needs no reactor).
-        let store =
-            futures_executor::block_on(TursoStore::open_in_memory()).map_err(io::Error::other)?;
         let me = PersonRef {
             id: Reference::parse(&format!("urn:uuid:{}", ObjectId::new()))
                 .map_err(io::Error::other)?,
             art: PersonArt::Person,
             abzug: None,
         };
+        // The store is OWNED by `me` from its first open (no write is accepted by a store without an owner); no record is born.
+        let options = OpenOptions::default()
+            .with_sensitive_unencrypted()
+            .with_owner(me.clone());
+        let store = futures_executor::block_on(TursoStore::open_with(":memory:", options))
+            .map_err(io::Error::other)?;
         Ok((self.parts(Arc::new(store), &me)?, me))
     }
 
     async fn open(&self, data: &DataDir, me: &PersonRef) -> io::Result<ObjectHost> {
-        let store = TursoStore::open(data.path().join("objects.db"))
+        // The store is OWNED by the stamped installation owner `me` from its first open (idempotent: a later open must bring the same
+        // person, another one is refused by the store); `me` is never taken from anywhere else, and no record is born for it.
+        let options = OpenOptions::default().with_owner(me.clone());
+        let store = TursoStore::open_with(data.path().join("objects.db"), options)
             .await
             .map_err(io::Error::other)?;
         self.parts(Arc::new(store), me)
