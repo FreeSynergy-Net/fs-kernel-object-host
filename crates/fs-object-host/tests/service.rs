@@ -36,6 +36,10 @@ fn copy_of_recipe(test: &str) -> PathBuf {
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("host-g-{test}"));
     let _ = std::fs::remove_dir_all(&root);
     let catalog = root.join("recipe/catalog");
+    std::fs::create_dir_all(&root).expect("the folder");
+    // Closed BEFORE anything is created below, so every child inherits it (as `closed_place` of fs-trusted-path's own tests).
+    #[cfg(windows)]
+    close_acl(&root);
     std::fs::create_dir_all(&catalog).expect("the folder");
     for file in ["commands.json", "forms.json"] {
         std::fs::copy(
@@ -53,6 +57,18 @@ fn copy_of_recipe(test: &str) -> PathBuf {
     root
 }
 
+/// Windows: a temp folder inherits write rights for other users, so it is no system place; only Administrators (and so the elevated
+/// runner, whom `SystemPlaces::for_test_as_user` names as the system) may touch it. The same call as `places_windows.rs` of fs-trusted-path.
+#[cfg(windows)]
+fn close_acl(path: &Path) {
+    let out = std::process::Command::new("icacls")
+        .arg(path)
+        .args(["/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F"])
+        .output()
+        .expect("icacls runs");
+    assert!(out.status.success(), "icacls: {out:?}");
+}
+
 #[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt as _;
@@ -65,7 +81,7 @@ fn says(service: &HostService) -> String {
 
 #[test]
 fn the_sample_start_serves_the_kinds_of_a_sheet_only_module() {
-    let service = host("recipe", &modules());
+    let service = host("recipe", &copy_of_recipe("sample"));
     assert_eq!(service.module().as_str(), "recipe");
     let (parts, _me) = service.sample().expect("the sample starts");
     assert_eq!(parts.provider(), "recipe");
@@ -73,7 +89,7 @@ fn the_sample_start_serves_the_kinds_of_a_sheet_only_module() {
 
 #[test]
 fn a_module_with_no_sheet_does_not_start() {
-    let service = host("no-such-module", &modules());
+    let service = host("no-such-module", &copy_of_recipe("no-sheet"));
     assert!(service.sample().is_err());
 }
 
@@ -150,6 +166,17 @@ fn a_sheet_file_over_the_ceiling_is_no_start_and_exactly_the_ceiling_is_read() {
     assert!(says(&service).contains(reason::TOO_LARGE));
     // the default ceiling is data of the host, one MiB
     assert_eq!(SHEET_FILE_MAX, 1 << 20);
+}
+
+/// K1 (advisor): a cap only LOWERS the ceiling; a bigger one is clamped, so no caller can raise it.
+#[test]
+fn a_bigger_cap_is_clamped_to_the_ceiling() {
+    let root = copy_of_recipe("clamp");
+    let commands = root.join("recipe/catalog/commands.json");
+    let big = vec![b' '; usize::try_from(SHEET_FILE_MAX).expect("fits") + 1];
+    std::fs::write(&commands, big).expect("written");
+    let service = host("recipe", &root).with_cap(u64::MAX);
+    assert!(says(&service).contains(reason::TOO_LARGE));
 }
 
 #[test]

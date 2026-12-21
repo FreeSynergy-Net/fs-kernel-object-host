@@ -859,6 +859,7 @@ dependencies = [
  "fs-kernel-rights 0.9.3",
  "fs-kernel-service-kit 0.9.3",
  "fs-kernel-service-shell",
+ "fs-object-host",
  "fs-objects",
  "fs-person-service",
  "fs-record-words",

@@ -48,14 +48,20 @@ impl HostService {
     /// # Errors
     /// The name is no module name (1 to 40 bytes of `a-z`, `0-9`, `-`, as the shell's `ModuleName` allows): it never reaches a path.
     pub fn new(name: &str, modules_dir: PathBuf) -> io::Result<Self> {
-        Self::with_places(name, modules_dir, SystemPlaces::standard())
+        Self::build(name, modules_dir, SystemPlaces::standard())
     }
 
     /// [`Self::new`] with other system places (a test names its own folder as the system's; the real places are the default).
+    /// Only with the `test-support` feature: no composition can hand the host a permissive place policy.
     ///
     /// # Errors
     /// As [`Self::new`].
+    #[cfg(feature = "test-support")]
     pub fn with_places(name: &str, modules_dir: PathBuf, places: SystemPlaces) -> io::Result<Self> {
+        Self::build(name, modules_dir, places)
+    }
+
+    fn build(name: &str, modules_dir: PathBuf, places: SystemPlaces) -> io::Result<Self> {
         if !is_module_name(name) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -70,10 +76,10 @@ impl HostService {
         })
     }
 
-    /// The same service with another ceiling for a sheet file (the default is [`SHEET_FILE_MAX`]).
+    /// The same service with a LOWER ceiling for a sheet file: a bigger cap is clamped to [`SHEET_FILE_MAX`], so no caller can raise it.
     #[must_use]
     pub fn with_cap(mut self, cap: u64) -> Self {
-        self.cap = cap;
+        self.cap = cap.min(SHEET_FILE_MAX);
         self
     }
 
