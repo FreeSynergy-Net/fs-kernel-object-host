@@ -105,7 +105,7 @@ impl<'a> HostOffers<'a> {
                 .bindings()
                 .answer(kind, &command, self.workflows.ancestry());
             match found {
-                Err(_) => answers.push(self.locked(command, BINDING_CONFLICT)),
+                Err(_) => answers.push(Self::locked(command, BINDING_CONFLICT)),
                 Ok(None) => {}
                 Ok(Some(workflow)) => answers.push(match self.locks.locked(&key) {
                     Some(reason) => Resolved::Locked(Locked::new(command, reason)),
@@ -116,7 +116,7 @@ impl<'a> HostOffers<'a> {
         answers
     }
 
-    fn locked(&self, word: CommandWord, reason: &str) -> Resolved {
+    fn locked(word: CommandWord, reason: &str) -> Resolved {
         match ObjectName::parse(reason) {
             Ok(name) => Resolved::Locked(Locked::new(word, name)),
             Err(_) => Resolved::Absent(word),
