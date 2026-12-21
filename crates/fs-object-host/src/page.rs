@@ -9,6 +9,7 @@ use fs_kernel_interfaces::module::{
     Page, PageQuery, RecordView, Refusal, RevisionToken, Value, kinds,
 };
 use fs_objects::{Query, Store};
+use fs_types::BasicType;
 
 use crate::HostedKind;
 use crate::map::{fields_of, is_trashed, record_id};
@@ -19,6 +20,7 @@ pub(crate) async fn page_of(
     store: &dyn Store,
     hosted: &[HostedKind],
     query: &PageQuery,
+    person: bool,
 ) -> Result<Page, Refusal> {
     let kind = hosted
         .iter()
@@ -37,6 +39,16 @@ pub(crate) async fn page_of(
     } else {
         query.limit as usize
     };
+    // Floor, no profile may weaken it: a field of the basic type `secret` is shown only to a person at their own connection
+    // (never to a bot, a run, an AI or a module), whatever the rights say.
+    let hidden: Vec<&str> = kind
+        .kind
+        .description()
+        .fields
+        .iter()
+        .filter(|f| f.basic == BasicType::Secret && !person)
+        .map(|f| f.name.as_str())
+        .collect();
     let found = store
         .query(&Query::new().of_type(&kind.kind.description().name))
         .await
@@ -52,6 +64,9 @@ pub(crate) async fn page_of(
             view.id = record_id(object.envelope.id);
             view.revision = RevisionToken::from_wire_text(&object.rev.to_string());
             for (name, texts) in fields_of(&object.content) {
+                if hidden.contains(&name.as_str()) {
+                    continue;
+                }
                 view.values
                     .extend(texts.iter().map(|text| Value::new(&name, text)));
             }

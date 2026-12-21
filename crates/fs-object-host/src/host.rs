@@ -88,8 +88,8 @@ impl ModuleRead for ObjectHost {
         &self.declared
     }
 
-    async fn page(&self, _cx: &Context, query: PageQuery) -> Result<Page, Refusal> {
-        page_of(self.store.as_ref(), &self.kinds, &query).await
+    async fn page(&self, cx: &Context, query: PageQuery) -> Result<Page, Refusal> {
+        page_of(self.store.as_ref(), &self.kinds, &query, cx.in_person()).await
     }
 
     async fn blob(&self, _cx: &Context, _record: &str, _field: &str) -> Result<Blob, Refusal> {
