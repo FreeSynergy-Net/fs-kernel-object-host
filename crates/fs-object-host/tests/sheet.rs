@@ -1,0 +1,53 @@
+//! The host reads the sheet a module ships: the emitted `commands.json` and `forms.json` of the recipe module (a sheet-only module,
+//! no Rust of its own). Pattern: Conformance kit - what the loader hands the host must start the host.
+#![allow(clippy::result_large_err)]
+
+mod support;
+
+use fs_object_host::{JsonSheet, SheetSource, handlers_of, shipped_words};
+use support::*;
+
+const COMMANDS: &str = include_str!("fixtures/recipe-commands.json");
+const FORMS: &str = include_str!("fixtures/recipe-forms.json");
+
+fn sheet() -> JsonSheet {
+    JsonSheet::new("recipe", COMMANDS, FORMS)
+}
+
+#[test]
+fn the_sheet_names_its_kind_its_words_and_its_forms() {
+    let kinds = sheet().kinds().expect("the sheet reads");
+    assert_eq!(kinds.len(), 1);
+    let recipe = &kinds[0];
+    assert_eq!(recipe.key, "recipes");
+    assert!(recipe.forms.iter().any(|f| f.starts_with("rows@")));
+    let words: Vec<&str> = recipe.kind.words().collect();
+    for word in ["create", "update", "delete", "restore", "purge"] {
+        assert!(words.contains(&word), "{word} is not joined");
+    }
+    assert!(
+        recipe
+            .kind
+            .description()
+            .find_field("recipeYield")
+            .is_some()
+    );
+}
+
+#[test]
+fn the_sheet_names_a_rights_rule() {
+    assert!(sheet().rights_name().expect("reads").is_some());
+}
+
+#[test]
+fn what_the_sheet_gives_starts_the_host() {
+    let kinds = sheet().kinds().expect("the sheet reads");
+    let owner = person_of(fs_objects::ObjectId::new());
+    let handlers = handlers_of(&kinds, &shipped_words(), &rights(&owner)).expect("the host starts");
+    assert!(handlers.keys().any(|k| k == "recipes.create"));
+}
+
+#[test]
+fn a_sheet_that_is_no_json_does_not_start() {
+    assert!(JsonSheet::new("recipe", "not json", "[]").kinds().is_err());
+}

@@ -17,6 +17,7 @@ mod map;
 mod page;
 mod revert;
 mod rights;
+mod sheet;
 mod start;
 mod unit;
 
@@ -24,5 +25,6 @@ pub use self::declare::{audience_of, declaration_of, facts_of};
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
 pub use self::rights::HostRights;
+pub use self::sheet::{JsonSheet, SheetSource};
 pub use self::start::{HostedKind, StartProblem, handlers_of, shipped_words};
 pub use self::unit::HostUnit;
