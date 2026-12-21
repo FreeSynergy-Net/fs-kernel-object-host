@@ -92,3 +92,11 @@ pub async fn changes(c: &form_source::Client) -> Result<Vec<String>, capnp::Erro
         .map(|i| Ok(i.get_object()?.to_string()?))
         .collect()
 }
+
+/// `changes` with a scope and a named run: whether the door refused it.
+pub async fn changes_refused(c: &form_source::Client, scope: &str, run: &str) -> bool {
+    let mut req = c.changes_request();
+    req.get().set_scope(scope);
+    req.get().set_run(run);
+    req.send().promise.await.is_err()
+}

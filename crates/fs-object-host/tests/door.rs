@@ -73,3 +73,23 @@ fn a_connection_that_is_nobody_gets_nothing() {
         assert!(records(&nobody, "").await.is_err());
     });
 }
+
+#[test]
+fn a_scope_and_a_named_run_on_changes_are_refused_through_the_door() {
+    let host = host(note());
+    run(async {
+        let door = door(&host, &bob());
+        let alice = connect(&door, "alice");
+        introduce(&alice, "notes-app").await;
+        assert!(create(&alice, "A").await);
+        assert!(changes_refused(&alice, "board-1", "").await, "a scope");
+        assert!(
+            changes_refused(&alice, "", "someone-elses-run").await,
+            "a named run"
+        );
+        assert!(
+            !changes_refused(&alice, "", "").await,
+            "the plain ask still works"
+        );
+    });
+}
