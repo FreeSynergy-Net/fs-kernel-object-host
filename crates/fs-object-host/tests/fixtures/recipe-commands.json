@@ -1,0 +1,171 @@
+{
+  "commands": [
+    {
+      "access": "read",
+      "activity": "View",
+      "capability": "recipe.get",
+      "help": {
+        "text": "recipe.help.get",
+        "topic": "recipe-get"
+      },
+      "label": "recipe.cmd.get",
+      "object": "Recipe",
+      "params": [],
+      "reads": "get"
+    },
+    {
+      "access": "read",
+      "activity": "View",
+      "capability": "recipe.list",
+      "help": {
+        "text": "recipe.help.list",
+        "topic": "recipe-list"
+      },
+      "label": "recipe.cmd.list",
+      "object": "Recipe",
+      "params": [
+        {
+          "hint": "recipe.hint.limit",
+          "label": "recipe.param.limit",
+          "max": 500,
+          "min": 1,
+          "order": 1,
+          "path": "limit",
+          "type": "number"
+        }
+      ],
+      "reads": "list"
+    },
+    {
+      "access": "read",
+      "activity": "Read",
+      "call": "FormSource.invoke",
+      "capability": "recipe.scale",
+      "help": {
+        "text": "recipe.help.scale",
+        "topic": "recipe-scale"
+      },
+      "label": "recipe.cmd.scale",
+      "object": "Recipe",
+      "one_of": [
+        [
+          "id",
+          "record"
+        ]
+      ],
+      "params": [
+        {
+          "hint": "recipe.hint.id",
+          "label": "recipe.param.id",
+          "order": 1,
+          "path": "id",
+          "type": "text"
+        },
+        {
+          "hint": "recipe.hint.servings",
+          "label": "recipe.param.servings",
+          "min": 1,
+          "order": 2,
+          "path": "servings",
+          "required": true,
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "contract": "recipe",
+  "contract_version": "0.1.0",
+  "form_source_level": 1,
+  "generated": "by `fs-blueprint commands` from commands.toml: do not edit",
+  "kinds": [
+    {
+      "extends": [
+        "CreativeWork"
+      ],
+      "fields": [
+        {
+          "basic": "objectId",
+          "label": "object.id",
+          "name": "id",
+          "read_only": true,
+          "required": true
+        },
+        {
+          "basic": "dateTime",
+          "label": "object.published",
+          "name": "published",
+          "read_only": true
+        },
+        {
+          "basic": "dateTime",
+          "label": "object.updated",
+          "name": "updated",
+          "read_only": true
+        },
+        {
+          "basic": "text",
+          "label": "creative-work.name",
+          "name": "name"
+        },
+        {
+          "basic": "multilineText",
+          "label": "creative-work.description",
+          "name": "description"
+        },
+        {
+          "basic": "date",
+          "label": "creative-work.date-published",
+          "name": "datePublished"
+        },
+        {
+          "basic": "language",
+          "label": "creative-work.in-language",
+          "name": "inLanguage"
+        },
+        {
+          "basic": "text",
+          "label": "creative-work.licence",
+          "name": "licence"
+        },
+        {
+          "basic": "measure",
+          "dimension": "number",
+          "label": "recipe.recipe-yield",
+          "name": "recipeYield",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "recipe.recipe-instructions",
+          "name": "recipeInstructions"
+        }
+      ],
+      "kind": "recipes",
+      "label": "recipe",
+      "names": "name",
+      "object": "Recipe",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "https://schema.org/Recipe"
+    }
+  ],
+  "module": "recipe",
+  "requires": [
+    {
+      "at_least": "0.7.0",
+      "module": "person",
+      "required": true
+    }
+  ],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

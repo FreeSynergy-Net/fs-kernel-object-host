@@ -1,0 +1,213 @@
+//! The kind sheet of a module, read from the files it ships (`catalog/commands.json`, `catalog/forms.json`).
+//!
+//! Pattern: Adapter behind a Port (`SheetSource` is the port; [`JsonSheet`] is the adapter over the emitted JSON). The typed reader
+//! of `fs-kernel-module` gives the kinds, their sets, names, owned parts and rules; what it does not expose yet (the resolved
+//! `fields` of a kind) is read from the same text as plain JSON (Tolerant Reader). A later `read_sheet` of `fs-kernel-module`
+//! replaces this adapter, not the port. Deviation: none.
+
+use fs_kernel_interfaces::function_sets::FunctionSets;
+use fs_kernel_module::{DeclaredKind, read_kinds, read_rights};
+use fs_record_words::ResolvedKind;
+use fs_types::{
+    BasicType, CheckedName as _, DimensionName, FieldDescription, PartName, TypeDescription,
+};
+use serde_json::Value;
+
+use crate::start::problem;
+use crate::{HostedKind, StartProblem};
+
+/// Pattern: Port - where the kinds a host serves come from.
+pub trait SheetSource {
+    /// The kinds the sheet describes, ready to host.
+    ///
+    /// # Errors
+    /// [`StartProblem`]: the sheet is not whole (fail closed: the host does not start on a half-read sheet).
+    fn kinds(&self) -> Result<Vec<HostedKind>, StartProblem>;
+
+    /// The NAME of the rights rule the sheet asks for; `None`: it names none (then the host does not start).
+    ///
+    /// # Errors
+    /// [`StartProblem`]: the sheet cannot be read.
+    fn rights_name(&self) -> Result<Option<String>, StartProblem>;
+}
+
+/// The adapter over the emitted files of one module.
+pub struct JsonSheet {
+    program: String,
+    commands: String,
+    forms: String,
+}
+
+impl JsonSheet {
+    /// The sheet of module `program` from the text of its `commands.json` and `forms.json`.
+    #[must_use]
+    pub fn new(program: &str, commands: &str, forms: &str) -> Self {
+        Self {
+            program: program.into(),
+            commands: commands.into(),
+            forms: forms.into(),
+        }
+    }
+}
+
+fn bad(says: &'static str, kind: &str, detail: &str) -> StartProblem {
+    problem(says, kind, detail)
+}
+
+impl SheetSource for JsonSheet {
+    fn rights_name(&self) -> Result<Option<String>, StartProblem> {
+        read_rights(&self.commands).map_err(|e| bad("host.sheet.rights", "", &e.to_string()))
+    }
+
+    fn kinds(&self) -> Result<Vec<HostedKind>, StartProblem> {
+        let declared =
+            read_kinds(&self.commands).map_err(|e| bad("host.sheet.kinds", "", &e.to_string()))?;
+        let root: Value = serde_json::from_str(&self.commands)
+            .map_err(|e| bad("host.sheet.json", "", &e.to_string()))?;
+        let raw = root
+            .get("kinds")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let forms: Value = serde_json::from_str(&self.forms).unwrap_or(Value::Null);
+        let sets = FunctionSets::shipped();
+        let mut hosted = Vec::new();
+        for kind in &declared {
+            let key = kind.kind.to_string();
+            let entry = raw
+                .iter()
+                .find(|e| e.get("kind").and_then(Value::as_str) == Some(key.as_str()))
+                .ok_or_else(|| bad("host.sheet.no-entry", &key, "the kind has no entry"))?;
+            let resolved = resolved_of(&self.program, kind, entry, &sets, &key)?;
+            hosted.push(HostedKind {
+                key: key.clone(),
+                kind: std::sync::Arc::new(resolved),
+                forms: forms_of(&forms, entry),
+            });
+        }
+        Ok(hosted)
+    }
+}
+
+/// The forms that list the type of `entry` (`type` of the form is the type name).
+fn forms_of(forms: &Value, entry: &Value) -> Vec<String> {
+    let object = entry
+        .get("object")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    forms
+        .as_array()
+        .map(|all| {
+            all.iter()
+                .filter(|f| f.get("type").and_then(Value::as_str) == Some(object))
+                .filter_map(|f| {
+                    let name = f.get("name").and_then(Value::as_str)?;
+                    let version = f.get("version").and_then(Value::as_str)?;
+                    Some(format!("{name}@{version}"))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn resolved_of(
+    program: &str,
+    kind: &DeclaredKind,
+    entry: &Value,
+    sets: &FunctionSets,
+    key: &str,
+) -> Result<ResolvedKind, StartProblem> {
+    let object = kind
+        .object
+        .as_ref()
+        .map(ToString::to_string)
+        .ok_or_else(|| bad("host.sheet.no-object", key, "the kind names no type"))?;
+    let text = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
+    let mut description = TypeDescription::new(&object, program, text("standard"), text("label"));
+    for field in entry
+        .get("fields")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        description = description.field(field_of(field, key)?);
+    }
+    let mut resolved = ResolvedKind::new(description);
+    for word in words_of(kind, sets) {
+        resolved = resolved.joining(&word);
+    }
+    for rule in &kind.rules {
+        resolved = resolved.ruling(rule.word.as_str(), rule.spec.clone(), &rule.says);
+    }
+    for part in &kind.owned {
+        resolved = resolved.owning(part.as_str());
+    }
+    if let Some(names) = &kind.names {
+        let field =
+            PartName::parse(names).map_err(|e| bad("host.sheet.names", key, &e.to_string()))?;
+        resolved = resolved
+            .naming(field)
+            .map_err(|f| bad("host.sheet.names", key, &format!("no field {}", f.as_str())))?;
+    }
+    Ok(resolved)
+}
+
+/// The write words the kind joined: the functions of its sets, less what it declares absent. A word the host has no object for (a
+/// read word) is left to the read door.
+fn words_of(kind: &DeclaredKind, sets: &FunctionSets) -> Vec<String> {
+    let written: Vec<String> = crate::shipped_words()
+        .iter()
+        .map(|w| w.key().to_owned())
+        .collect();
+    let mut words = std::collections::BTreeSet::new();
+    for set in &kind.sets {
+        for function in sets.functions_of(&set.name, set.version) {
+            words.insert(function.word.clone());
+        }
+    }
+    words
+        .into_iter()
+        .filter(|w| written.contains(w) && !kind.absent.iter().any(|a| &a.function == w))
+        .collect()
+}
+
+fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> {
+    let name = field
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let word = field
+        .get("basic")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let basic = BasicType::from_word(word).ok_or_else(|| {
+        bad(
+            "host.sheet.basic",
+            key,
+            &format!("field {name}: unknown basic type {word}"),
+        )
+    })?;
+    let flag = |f: &str| field.get(f).and_then(Value::as_bool).unwrap_or(false);
+    let mut out = FieldDescription::new(name, basic);
+    if flag("required") {
+        out = out.required();
+    }
+    if flag("multiple") {
+        out = out.multiple();
+    }
+    if flag("read_only") {
+        out = out.read_only();
+    }
+    if let Some(label) = field.get("label").and_then(Value::as_str) {
+        out = out.label(label);
+    }
+    if let Some(target) = field.get("target").and_then(Value::as_str) {
+        out = out.target(target);
+    }
+    if let Some(dimension) = field.get("dimension").and_then(Value::as_str) {
+        let dimension = DimensionName::parse(dimension)
+            .map_err(|e| bad("host.sheet.dimension", key, &e.to_string()))?;
+        out = out.dimension(dimension);
+    }
+    Ok(out)
+}

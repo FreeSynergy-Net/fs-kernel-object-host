@@ -655,9 +655,9 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "fs-kernel-decision"
-version = "0.7.11"
+version = "0.7.14"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "50de0cc59ce1ed14df1158b1c5c6ec67487d32bff85e2cef0130f2bf67178ba4"
+checksum = "1cf28e842f349e038fce6a64c3d8e2e727e8e8fdd902d39df0182b72c12186f5"
 dependencies = [
  "fs-kernel-registry",
  "fs-types",
@@ -665,9 +665,9 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-formats"
-version = "0.7.11"
+version = "0.7.14"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "1606073f751a3b04c9977c47cfa0c09f255ea85bd55197f1a55c9f0899c92211"
+checksum = "8c33d2da2228e9a89ba011dd0ed4dacf89e7c70ca032971a07145d92df64f57c"
 dependencies = [
  "fs-kernel-registry",
  "fs-types",
@@ -675,9 +675,9 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-interfaces"
-version = "0.7.11"
+version = "0.7.14"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "8fde19f620217e4c396e93ab72c32285c7c7bf5478fe1fa798ac3a93d987a3fb"
+checksum = "42a41cbdacbda6bf9edb7f2239107d343b69beff7f2efceaf384729640b5401a"
 dependencies = [
  "async-trait",
  "capnp",
@@ -691,10 +691,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "fs-kernel-registry"
-version = "0.7.11"
+name = "fs-kernel-module"
+version = "0.7.14"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "09074290e82a7da5cb035d5d575a6f79936dedca55b537872d6ef83344f1b9a4"
+checksum = "4a9d6d84bb633071121da9b8efec2055253e945f1ad20cc20b602e1b436f6594"
+dependencies = [
+ "fs-kernel-interfaces",
+ "fs-types",
+ "serde_json",
+]
+
+[[package]]
+name = "fs-kernel-registry"
+version = "0.7.14"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "644695eebd3ecf0f6566447cd1205240394a8e42b3eb778475fd92da28f2682c"
 
 [[package]]
 name = "fs-kernel-rights"
@@ -758,6 +769,7 @@ dependencies = [
  "async-trait",
  "capnp",
  "fs-kernel-interfaces",
+ "fs-kernel-module",
  "fs-kernel-rights",
  "fs-kernel-service-kit",
  "fs-objects",
