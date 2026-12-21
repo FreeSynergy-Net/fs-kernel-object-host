@@ -145,7 +145,9 @@ fn resolved_of(
     {
         description = description.field(field_of(field, key)?);
     }
-    let mut resolved = ResolvedKind::new(description);
+    // Fail loud: a host whose standard dimension registry does not build must not start (measure fields need it).
+    let mut resolved = ResolvedKind::try_new(description)
+        .map_err(|e| bad("host.sheet.dimensions", key, &e.to_string()))?;
     for word in words_of(kind, sets) {
         resolved = resolved.joining(&word);
     }
