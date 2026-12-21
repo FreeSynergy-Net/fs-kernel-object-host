@@ -33,11 +33,11 @@ pub fn copy_of_module(module: &str, test: &str) -> PathBuf {
     close_acl(&root);
     std::fs::create_dir_all(&catalog).expect("the folder");
     for file in ["commands.json", "forms.json"] {
-        std::fs::copy(
-            modules().join(module).join("catalog").join(file),
-            catalog.join(file),
-        )
-        .expect("a copy");
+        let from = modules().join(module).join("catalog").join(file);
+        // A module may ship no `forms.json` (allowed): only a file that exists is copied.
+        if from.exists() {
+            std::fs::copy(from, catalog.join(file)).expect("a copy");
+        }
     }
     #[cfg(unix)]
     set_mode(&root, 0o755);
