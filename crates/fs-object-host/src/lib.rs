@@ -12,6 +12,7 @@ mod changes;
 mod declare;
 mod failure;
 mod feed;
+mod format_chars;
 mod handler;
 mod host;
 mod limits;
@@ -23,6 +24,7 @@ mod service;
 mod sheet;
 mod shelf;
 mod start;
+mod store_shelf;
 mod unit;
 
 pub use self::declare::{audience_of, declaration_of, facts_of};
@@ -36,4 +38,5 @@ pub use self::shelf::{
     Layer, LayeredRecord, RecordName, RecordShelf, ShelfFuture, ShippedShelf, Source, Sourced,
 };
 pub use self::start::{HostedKind, StartProblem, handlers_of, shipped_words};
+pub use self::store_shelf::StoreShelf;
 pub use self::unit::HostUnit;

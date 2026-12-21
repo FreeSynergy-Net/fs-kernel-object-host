@@ -14,6 +14,8 @@ use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_kernel_interfaces::object::KindName;
 use fs_record_words::Fields;
 
+use crate::format_chars::is_format;
+
 /// Which layer a write goes to. A closed set of two, matched in ONE place ([`LayeredRecord::with`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
@@ -64,6 +66,16 @@ impl Sourced {
 pub struct LayeredRecord {
     shipped: Fields,
     own: Fields,
+}
+
+impl Layer {
+    /// The value of the layer index field in the store (a fact of the store format, written ONCE here).
+    pub(crate) fn index_value(self) -> &'static str {
+        match self {
+            Layer::Shipped => "shipped",
+            Layer::Own => "own",
+        }
+    }
 }
 
 impl LayeredRecord {
@@ -129,6 +141,8 @@ impl LayeredRecord {
 pub type ShelfFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, Refusal>> + 'a>>;
 
 /// The name of one record of a layered kind: checked once at the edge, then only this type travels (parse, don't validate).
+/// A format character (Unicode category Cf: bidi controls, zero width, byte order mark) is refused like in a vault label: such a
+/// name looks like another one.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RecordName(String);
 
@@ -136,7 +150,7 @@ impl RecordName {
     /// The longest a record name may be, in bytes (a ceiling of the code, not a choice of a kind).
     pub const MAX: usize = 128;
 
-    /// The name `text`: 1 to [`RecordName::MAX`] bytes, no control character, no space at either end.
+    /// The name `text`: 1 to [`RecordName::MAX`] bytes, no control or format character, no space at either end.
     ///
     /// # Errors
     /// `bad-arguments`: the text is none of that.
@@ -144,7 +158,7 @@ impl RecordName {
         let whole = !text.is_empty()
             && text.len() <= Self::MAX
             && text.trim() == text
-            && !text.chars().any(char::is_control);
+            && !text.chars().any(|c| c.is_control() || is_format(c));
         if whole {
             Ok(Self(text.to_owned()))
         } else {
@@ -164,7 +178,7 @@ impl RecordName {
 /// resolution reads and for the OWN layer a person wrote in person. The shipped layer has its own port ([`ShippedShelf`]), so a piece
 /// of code that is only handed this one cannot write it.
 ///
-/// Rules every shelf keeps (kit rows follow with the store adapter): the layer is written ONLY through these ports and never by a word
+/// Rules every shelf keeps (kit rows in `tests/shelf_kit.rs`, run against the store adapter `StoreShelf`): the layer is written ONLY through these ports and never by a word
 /// of the door (read-only like `describes`); `(kind, name, layer)` is unique; a write replaces ONE layer of ONE record atomically;
 /// `names` answers in a stable sorted order; the shipped layer keeps the shipped version as an ordinary field named by the sheet; a
 /// shipped layer that goes away while an own layer is left leaves the own layer as a record that shows as an orphan (shown, never
@@ -199,5 +213,16 @@ pub trait ShippedShelf {
         kind: &'a KindName,
         name: &'a RecordName,
         fields: Fields,
+    ) -> ShelfFuture<'a, ()>;
+
+    /// Removes the SHIPPED layer of the record `name` of `kind` (an uninstall, or a package update that drops the record). The own
+    /// layer stays and shows as an orphan: the record lives on as the person's own, never dropped silently.
+    ///
+    /// # Errors
+    /// `unknown-record` (detail `not-shipped`): the record has no shipped layer; nothing is silently skipped.
+    fn remove_shipped<'a>(
+        &'a self,
+        kind: &'a KindName,
+        name: &'a RecordName,
     ) -> ShelfFuture<'a, ()>;
 }

@@ -18,6 +18,7 @@ use fs_types::BasicValue as _;
 
 use crate::failure::{of_error, of_outcome};
 use crate::map::{content_of, fields_of, object_id, record_id, stored_of, trashing, types_of};
+use crate::store_shelf::{refuse_layer_named, refuse_shipped_row};
 
 /// What a unit may touch while a word of ONE kind runs: the types of the kind and of its owned parts, and the field that names a record.
 #[derive(Clone)]
@@ -89,6 +90,7 @@ impl HostUnit {
     }
 
     fn created(&self, fields: &Fields) -> Result<StoreWrite, Refusal> {
+        refuse_layer_named(fields)?;
         let scope = self.scope()?;
         let envelope = Envelope::new(&scope.own, name_of(scope, fields, &scope.own));
         let object = StoredObject::new(envelope, &scope.own, content_of(fields));
@@ -106,8 +108,10 @@ impl HostUnit {
             .await?
             .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
         let expect = expected(write)?;
+        refuse_shipped_row(&object)?;
         match kind {
             WriteKind::Update(edit) => {
+                refuse_layer_named(edit)?;
                 let mut fields = fields_of(&object.content);
                 fields.extend(edit.clone());
                 object.envelope.name = name_of(scope, &fields, &object.envelope.name);
