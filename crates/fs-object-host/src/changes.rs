@@ -1,4 +1,4 @@
-//! The changes of the asking program, or of one run, newest first.
+//! The changes of the asking program, newest first (a named run is refused until the door stamps the run of a connection).
 //!
 //! Pattern: Adapter (`Store::changes_by` -> `ChangePage`) - the store lists the head of every unit of change ascending by id; this turns
 //! one page of it into the contract's pages, newest first. A change whose command is not known still reads (its kind says what it
@@ -39,6 +39,14 @@ pub(crate) async fn changes_of(
             "changes by scope or form",
         ));
     }
+    // A named run is taken from nobody's say-so: any connection could name any run. Until the door stamps the run a connection belongs
+    // to, every named run is refused (the changes of the asking program are the only changes read here).
+    if !query.run.is_empty() {
+        return Err(Refusal::saying(
+            &kinds::UNSUPPORTED,
+            "changes of a named run",
+        ));
+    }
     let offset: usize = if query.cursor.is_empty() {
         0
     } else {
@@ -49,11 +57,7 @@ pub(crate) async fn changes_of(
         n => n.min(MAX_LIMIT),
     };
     let mut filter = ChangeFilter::default();
-    if query.run.is_empty() {
-        filter.program = Some(cx.claimed().program.clone());
-    } else {
-        filter.run = Some(query.run.clone());
-    }
+    filter.program = Some(cx.claimed().program.clone());
     let mut heads = store.changes_by(&filter).await.map_err(|e| of_error(&e))?;
     heads.reverse();
     let total = heads.len();

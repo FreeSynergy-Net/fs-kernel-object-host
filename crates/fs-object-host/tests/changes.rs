@@ -70,7 +70,7 @@ fn the_changes_come_newest_first_in_pages() {
 }
 
 #[test]
-fn a_bad_cursor_a_scope_and_a_form_are_refused() {
+fn a_bad_cursor_a_named_run_a_scope_and_a_form_are_refused() {
     let host = host(note());
     let parts = parts(&host);
     let cx = who(Actor::Person);
@@ -81,6 +81,10 @@ fn a_bad_cursor_a_scope_and_a_form_are_refused() {
     scoped.scope = "board-1".into();
     let refused = rt.block_on(parts.changes(&cx, scoped));
     assert!(refused.expect_err("a scope").is(kinds::UNSUPPORTED));
+    let mut named = ChangesQuery::default();
+    named.run = "someone-elses-run".into();
+    let refused = rt.block_on(parts.changes(&cx, named));
+    assert!(refused.expect_err("a named run").is(kinds::UNSUPPORTED));
     let mut formed = ChangesQuery::default();
     formed.form = "notes@1.0".into();
     assert!(rt.block_on(parts.changes(&cx, formed)).is_err());
