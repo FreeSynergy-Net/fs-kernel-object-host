@@ -13,16 +13,16 @@ publish = ["freesynergy"]
 test-support = []
 
 [dependencies]
-fs-record-words = { version = "0.11.0", registry = "freesynergy", features = ["fake"] }
-fs-kernel-rights = { version = "0.11.0", registry = "freesynergy" }
-fs-rpc = { version = "0.11.0", registry = "freesynergy" }
-fs-kernel-service-kit = { version = "0.11.0", registry = "freesynergy" }
+fs-record-words = { version = "0.12.0", registry = "freesynergy", features = ["fake"] }
+fs-kernel-rights = { version = "0.12.0", registry = "freesynergy" }
+fs-rpc = { version = "0.12.0", registry = "freesynergy" }
+fs-kernel-service-kit = { version = "0.12.0", registry = "freesynergy" }
 fs-kernel-interfaces = { version = "0.7.17", registry = "freesynergy" }
-fs-kernel-service-shell = { version = "0.11.0", registry = "freesynergy" }
+fs-kernel-service-shell = { version = "0.12.0", registry = "freesynergy" }
 fs-person-service = { version = "0.7.2", registry = "freesynergy", default-features = false, features = ["client"] }
 fs-kernel-module = { version = "0.7.17", registry = "freesynergy" }
 fs-objects = { version = "0.2", registry = "freesynergy" }
-fs-trusted-path = { version = "0.11.0", registry = "freesynergy" }
+fs-trusted-path = { version = "0.12.0", registry = "freesynergy" }
 fs-types = { version = "0.1.21", registry = "freesynergy" }
 async-trait = "0.1"
 futures-executor = "0.3"
@@ -31,7 +31,7 @@ uuid = "1"
 
 [dev-dependencies]
 fs-object-host = { path = ".", features = ["test-support"] }
-fs-trusted-path = { version = "0.11.0", registry = "freesynergy", features = ["test-support"] }
+fs-trusted-path = { version = "0.12.0", registry = "freesynergy", features = ["test-support"] }
 fs-kernel-interfaces = { version = "0.7.17", registry = "freesynergy", features = ["fake"] }
 fs-objects = { version = "0.2", registry = "freesynergy", features = ["testing"] }
 tokio = { version = "1", features = ["rt", "macros"] }
