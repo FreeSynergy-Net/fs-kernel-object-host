@@ -15,9 +15,17 @@ fn every_generated_word_is_open_to_everyone_but_an_ai_seat() {
     let facts = facts_of(&hosted(note())).expect("the facts");
     assert_eq!(facts.len(), 5);
     for f in &facts {
-        assert_eq!(f.audience(), Audience::not_ai(), "{} must bar an AI seat", f.key);
+        assert_eq!(
+            f.audience(),
+            Audience::not_ai(),
+            "{} must bar an AI seat",
+            f.key
+        );
         assert!(
-            Audience::not_ai().decide(&who(Actor::Person)).granted().is_some(),
+            Audience::not_ai()
+                .decide(&who(Actor::Person))
+                .granted()
+                .is_some(),
             "a person passes {}",
             f.key
         );
