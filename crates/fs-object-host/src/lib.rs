@@ -8,6 +8,7 @@
 //! Rights are not here: the door asked before. What this crate decides at start is only whether it can serve at all (fail closed).
 
 mod by;
+mod declare;
 mod failure;
 mod feed;
 mod handler;
@@ -19,6 +20,7 @@ mod rights;
 mod start;
 mod unit;
 
+pub use self::declare::{audience_of, declaration_of, facts_of};
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
 pub use self::rights::HostRights;

@@ -14,3 +14,4 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 - [ ] Card C3 (review): the sheet side (`rights`, `rules`, `owned = true`) from slice S2 replaces the hand-built test sheet
 - [ ] Gate: no kind name inside host code; old-stock list of hand-written create/update/delete handlers only shrinks
 - [ ] Full test and security review before V1 (door and permission code)
+- [ ] Audience of the generated shared words (advisors 21.12.): `facts_of(kind)` gives every generated word `PeopleInPerson` (fail closed, ONE line, hand-declared natives keep their own Audience; a `secret` field is never AI-visible). BEFORE the workflow runner is wired to the host (S4) the line switches to `Audience::not_ai()` (needs the fs-kernel-interfaces card of the same name; the run is judged by its ORIGIN, the actor that started it, stamped by the door)
