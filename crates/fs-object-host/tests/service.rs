@@ -4,75 +4,20 @@
 
 use std::path::{Path, PathBuf};
 
+mod support;
+use support::{copy_of_module, modules, set_mode, trusting};
+
 use fs_kernel_interfaces::module::ModuleRead as _;
 use fs_kernel_service_shell::{ModuleService as _, ServiceStart as _};
 use fs_object_host::{HostService, SHEET_FILE_MAX, reason};
-use fs_trusted_path::SystemPlaces;
-
-fn modules() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/modules")
-}
 
 /// The folder `root` as the system's (a test folder is never the system's: the owner of the process stands in for root).
-fn trusting(root: &Path) -> SystemPlaces {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        let uid = std::fs::metadata(root).expect("the test folder").uid();
-        SystemPlaces::for_test_uid(vec![root.to_path_buf()], uid)
-    }
-    #[cfg(windows)]
-    {
-        SystemPlaces::for_test_as_user(vec![root.to_path_buf()])
-    }
-}
-
 fn host(name: &str, root: &Path) -> HostService {
     HostService::with_places(name, root.to_path_buf(), trusting(root)).expect("a module name")
 }
 
-/// A fresh copy of the recipe module under the target folder of the tests (never `/tmp`): its files may be changed by a test.
 fn copy_of_recipe(test: &str) -> PathBuf {
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("host-g-{test}"));
-    let _ = std::fs::remove_dir_all(&root);
-    let catalog = root.join("recipe/catalog");
-    std::fs::create_dir_all(&root).expect("the folder");
-    // Closed BEFORE anything is created below, so every child inherits it (as `closed_place` of fs-trusted-path's own tests).
-    #[cfg(windows)]
-    close_acl(&root);
-    std::fs::create_dir_all(&catalog).expect("the folder");
-    for file in ["commands.json", "forms.json"] {
-        std::fs::copy(
-            modules().join("recipe/catalog").join(file),
-            catalog.join(file),
-        )
-        .expect("a copy");
-    }
-    #[cfg(unix)]
-    set_mode(&root, 0o755);
-    #[cfg(unix)]
-    set_mode(&root.join("recipe"), 0o755);
-    #[cfg(unix)]
-    set_mode(&catalog, 0o755);
-    root
-}
-
-/// Windows: a temp folder inherits write rights for other users, so it is no system place; only Administrators (and so the elevated
-/// runner, whom `SystemPlaces::for_test_as_user` names as the system) may touch it. The same call as `places_windows.rs` of fs-trusted-path.
-#[cfg(windows)]
-fn close_acl(path: &Path) {
-    let out = std::process::Command::new("icacls")
-        .arg(path)
-        .args(["/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F"])
-        .output()
-        .expect("icacls runs");
-    assert!(out.status.success(), "icacls: {out:?}");
-}
-
-#[cfg(unix)]
-fn set_mode(path: &Path, mode: u32) {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).expect("the mode");
+    copy_of_module("recipe", test)
 }
 
 fn says(service: &HostService) -> String {

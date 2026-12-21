@@ -4,7 +4,7 @@
 
 mod support;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use fs_kernel_interfaces::formsource_capnp::form_source;
 use fs_kernel_interfaces::module::Actor;
@@ -12,35 +12,12 @@ use fs_kernel_service_shell::{DataDir, ServiceStart as _};
 use fs_object_host::{HostService, ObjectHost};
 use fs_rpc::handled::Handled;
 use fs_rpc::{Caller, Guarded, Ports};
-use fs_trusted_path::SystemPlaces;
 use fs_types::PersonRef;
-use support::{person_of, runtime};
+use support::{copy_of_module, person_of, runtime, trusting};
 
-fn modules() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/modules")
-}
-
-fn trusting(root: &Path) -> SystemPlaces {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        let uid = std::fs::metadata(root).expect("the test folder").uid();
-        SystemPlaces::for_test_uid(vec![root.to_path_buf()], uid)
-    }
-    #[cfg(windows)]
-    {
-        SystemPlaces::for_test_as_user(vec![root.to_path_buf()])
-    }
-}
-
-/// The fixture folder is read in place: it is only read, never written.
-fn service() -> HostService {
-    let root = modules();
-    #[cfg(unix)]
-    for dir in [root.clone(), root.join("memo"), root.join("memo/catalog")] {
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).expect("the mode");
-    }
+/// A closed copy of the fixture (Windows: a closed-ACL folder), one per test.
+fn service(test: &str) -> HostService {
+    let root = copy_of_module("memo", test);
     HostService::with_places("memo", root.clone(), trusting(&root)).expect("a module name")
 }
 
@@ -95,7 +72,7 @@ fn run<F: std::future::Future>(f: F) -> F::Output {
 #[test]
 fn the_sample_start_lets_its_owner_write() {
     run(async {
-        let (parts, me) = service().sample().expect("the sample starts");
+        let (parts, me) = service("sample").sample().expect("the sample starts");
         let door = door(parts, &me, &person_of(fs_objects::ObjectId::new()));
         assert_eq!(create(&door, "alice", "Soup").await, Ok(()));
     });
@@ -108,7 +85,7 @@ fn a_start_on_an_empty_data_folder_lets_the_owner_write_and_a_second_start_chang
     let dir = DataDir::prepare(&data).expect("a private folder");
     let me = person_of(fs_objects::ObjectId::new());
     let nobody = person_of(fs_objects::ObjectId::new());
-    let service = service();
+    let service = service("open");
     run(async {
         let first = service.open(&dir, &me).await.expect("the first start");
         assert_eq!(
@@ -128,7 +105,7 @@ fn a_start_on_an_empty_data_folder_lets_the_owner_write_and_a_second_start_chang
 #[test]
 fn a_foreign_person_and_a_bot_seat_cannot_write() {
     run(async {
-        let (parts, me) = service().sample().expect("the sample starts");
+        let (parts, me) = service("foreign").sample().expect("the sample starts");
         let bob = person_of(fs_objects::ObjectId::new());
         let door = door(parts, &me, &bob);
         assert!(

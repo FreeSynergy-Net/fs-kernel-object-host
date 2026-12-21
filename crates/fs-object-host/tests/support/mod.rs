@@ -2,7 +2,12 @@
 #![allow(clippy::result_large_err, dead_code, unused_imports)]
 
 pub mod door;
+pub mod fixture;
 
+pub use fixture::{copy_of_module, modules, set_mode, trusting};
+
+use fs_trusted_path::SystemPlaces;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fs_kernel_interfaces::module::{
