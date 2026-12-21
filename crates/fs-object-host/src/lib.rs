@@ -30,6 +30,8 @@ pub use self::host::ObjectHost;
 pub use self::rights::HostRights;
 pub use self::service::{HostService, MODULES_DIR};
 pub use self::sheet::{JsonSheet, SheetSource};
-pub use self::shelf::{Layer, LayeredRecord, RecordShelf, ShelfFuture, Source, Sourced};
+pub use self::shelf::{
+    Layer, LayeredRecord, RecordName, RecordShelf, ShelfFuture, ShippedShelf, Source, Sourced,
+};
 pub use self::start::{HostedKind, StartProblem, handlers_of, shipped_words};
 pub use self::unit::HostUnit;

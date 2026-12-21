@@ -1,7 +1,7 @@
 //! What a layered record shows: the own layer wins field by field, an empty own field leaves the shipped one.
 //! Pattern: Conformance kit - one rule, asked the same way for every shelf.
 
-use fs_object_host::{Layer, LayeredRecord, Source};
+use fs_object_host::{Layer, LayeredRecord, RecordName, Source};
 use fs_record_words::Fields;
 
 fn fields(pairs: &[(&str, &[&str])]) -> Fields {
@@ -62,4 +62,12 @@ fn each_layer_is_kept_as_written() {
         .with(Layer::Own, fields(&[("a", &["2"])]));
     assert_eq!(record.layer(Layer::Shipped)["a"], ["1"]);
     assert_eq!(record.layer(Layer::Own)["a"], ["2"]);
+}
+
+#[test]
+fn a_record_name_is_checked_once() {
+    assert!(RecordName::parse("install-package").is_ok());
+    for bad in ["", " lead", "trail ", "line\nbreak", &"a".repeat(129)] {
+        assert!(RecordName::parse(bad).is_err(), "{bad:?} passed");
+    }
 }

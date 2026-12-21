@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## Unreleased
+
+- Additive (AI help, Claude Sonnet 5.5): `LayeredRecord`, `Layer`, `Source`/`Sourced` (what a reader of a shipped plus own record sees, each field with its source: inherited, own or cleared), `RecordName` (a checked record name) and the ports `RecordShelf` (get, names, put_own) and `ShippedShelf` (put_shipped, handed only to the install path). The store adapter and the kit rows follow.
+
 ## 0.1.0
 
 - Working version, only lightly tested, may change (written with AI help, Claude Sonnet 5.5). First release of `fs-object-host`, the one host that serves any kind a module describes as a sheet, with no module code (object layer step 1, order 1b, S3):

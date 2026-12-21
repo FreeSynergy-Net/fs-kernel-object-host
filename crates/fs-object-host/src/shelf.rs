@@ -4,12 +4,13 @@
 //! behind it; "a lock is a floor" stays the settings' rule, not this one). The port that stores and lists such records (`RecordShelf`)
 //! comes with the decision where a layer lives; this file is only the value and the rule of what wins, so every shelf resolves the same.
 //! Deviation: none.
+#![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
 
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 
-use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_kernel_interfaces::object::KindName;
 use fs_record_words::Fields;
 
@@ -127,31 +128,76 @@ impl LayeredRecord {
 /// What a shelf call answers (the local futures of the contract: no `Send`, like a `Handler`).
 pub type ShelfFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, Refusal>> + 'a>>;
 
+/// The name of one record of a layered kind: checked once at the edge, then only this type travels (parse, don't validate).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RecordName(String);
+
+impl RecordName {
+    /// The longest a record name may be, in bytes (a ceiling of the code, not a choice of a kind).
+    pub const MAX: usize = 128;
+
+    /// The name `text`: 1 to [`RecordName::MAX`] bytes, no control character, no space at either end.
+    ///
+    /// # Errors
+    /// `bad-arguments`: the text is none of that.
+    pub fn parse(text: &str) -> Result<Self, Refusal> {
+        let whole = !text.is_empty()
+            && text.len() <= Self::MAX
+            && text.trim() == text
+            && !text.chars().any(char::is_control);
+        if whole {
+            Ok(Self(text.to_owned()))
+        } else {
+            Err(Refusal::saying(&kinds::BAD_ARGUMENTS, "record-name"))
+        }
+    }
+
+    /// The name as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// Pattern: Port (Repository) - the records of the kinds a sheet says are LAYERED, as the host's own composition reaches them. It is
 /// NOT a way around the door: every read or write by a person, a run, a bot or an AI goes through the door's words; this port is for
-/// the install path (writes the shipped layer from a package's files, as the install identity) and for resolution reads.
+/// resolution reads and for the OWN layer a person wrote in person. The shipped layer has its own port ([`ShippedShelf`]), so a piece
+/// of code that is only handed this one cannot write it.
 ///
-/// Rules every shelf keeps (kit rows follow): the layer is written ONLY here and never by a word of the door (read-only like
-/// `describes`); `(kind, name, layer)` is unique; a `put` replaces ONE layer of ONE record atomically; `names` answers in a stable
-/// sorted order; the shipped layer keeps the shipped version as an ordinary field named by the sheet; a shipped layer that goes away
-/// while an own layer is left leaves the own layer as a record that shows as an orphan (shown, never dropped silently).
+/// Rules every shelf keeps (kit rows follow with the store adapter): the layer is written ONLY through these ports and never by a word
+/// of the door (read-only like `describes`); `(kind, name, layer)` is unique; a write replaces ONE layer of ONE record atomically;
+/// `names` answers in a stable sorted order; the shipped layer keeps the shipped version as an ordinary field named by the sheet; a
+/// shipped layer that goes away while an own layer is left leaves the own layer as a record that shows as an orphan (shown, never
+/// dropped silently).
 pub trait RecordShelf {
     /// The record `name` of `kind` with both layers; `None`: neither layer exists.
     fn get<'a>(
         &'a self,
         kind: &'a KindName,
-        name: &'a str,
+        name: &'a RecordName,
     ) -> ShelfFuture<'a, Option<LayeredRecord>>;
 
-    /// `fields` become the whole content of `layer` of the record `name` of `kind` (one atomic replace of that layer).
-    fn put<'a>(
+    /// `fields` become the whole content of the OWN layer of the record `name` of `kind` (one atomic replace). An empty `fields`
+    /// removes the own row: the record is back to what is shipped.
+    fn put_own<'a>(
         &'a self,
         kind: &'a KindName,
-        name: &'a str,
-        layer: Layer,
+        name: &'a RecordName,
         fields: Fields,
     ) -> ShelfFuture<'a, ()>;
 
     /// The names of every record of `kind` that has a layer, stable sorted.
-    fn names<'a>(&'a self, kind: &'a KindName) -> ShelfFuture<'a, Vec<String>>;
+    fn names<'a>(&'a self, kind: &'a KindName) -> ShelfFuture<'a, Vec<RecordName>>;
+}
+
+/// Pattern: Port - the way into the SHIPPED layer, handed only to the install path (the install identity writes what a package ships,
+/// from the package's own files). A door word's handler is never given this port, so the type system keeps it off the shipped layer.
+pub trait ShippedShelf {
+    /// `fields` become the whole content of the SHIPPED layer of the record `name` of `kind` (one atomic replace); the own layer stays.
+    fn put_shipped<'a>(
+        &'a self,
+        kind: &'a KindName,
+        name: &'a RecordName,
+        fields: Fields,
+    ) -> ShelfFuture<'a, ()>;
 }
