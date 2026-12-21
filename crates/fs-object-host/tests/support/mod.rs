@@ -12,11 +12,12 @@ use fs_kernel_interfaces::object::{
 use fs_kernel_rights::RightsCatalog;
 use fs_object_host::{HostRights, HostUnit, HostedKind, handlers_of, shipped_words};
 use fs_objects::{By, Envelope, ObjectId, Store, StoredObject, TursoStore};
-use fs_record_words::{FieldName, Fields, RecordUnit, ResolvedKind, Stored};
+use fs_record_words::{Fields, RecordUnit, ResolvedKind, Stored};
 use fs_types::{
     BasicType, BasicValue as _, FieldDescription, PersonArt, PersonRef, Reference, TypeDescription,
     Utc,
 };
+use fs_types::{CheckedName as _, PartName};
 
 /// The type name of the sheet-only test kind; the host never sees it spelled in code.
 pub const TYPE: &str = "Note";
@@ -52,7 +53,7 @@ pub fn description() -> TypeDescription {
 /// A sheet-only kind: no module code, only data.
 pub fn note() -> ResolvedKind {
     let mut kind = ResolvedKind::new(description())
-        .naming(FieldName::parse("title").unwrap())
+        .naming(PartName::parse("title").unwrap())
         .expect("the field exists")
         .owning("steps");
     for word in ["create", "update", "delete", "restore", "purge"] {
