@@ -16,6 +16,7 @@ mod feed;
 mod format_chars;
 mod handler;
 mod host;
+mod host_offers;
 mod limits;
 mod map;
 mod page;
@@ -36,6 +37,9 @@ pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
 pub use self::declare::{audience_of, declaration_of, facts_of};
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
+pub use self::host_offers::{
+    BINDING_CONFLICT, HostOffers, NoLocks, SeatLocks, StaticBindings, WorkflowBindings,
+};
 pub use self::limits::{PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SHEET_FILE_MAX, reason};
 pub use self::parts::{Composed, PartKinds, PartLimits};
 pub use self::rights::HostRights;
