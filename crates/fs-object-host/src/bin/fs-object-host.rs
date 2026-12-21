@@ -1,0 +1,56 @@
+//! The program `fs-object-host --module <name>`: the one host that serves the kinds a module ships as a sheet, with no code of the
+//! module's own. All of it is in the library and in the shell of every module service.
+//!
+//! Pattern: Facade - one call, with the owner source of the module person. The service stays up while it waits for its owner.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use fs_kernel_service_shell::{Words, serve_late};
+use fs_object_host::{HostService, MODULES_DIR};
+use fs_person_service::installation_source;
+
+/// What the start says of the host itself: the module (`--module`) and the folder of the modules (`--modules`, default the system
+/// one), and the words without them (the shell refuses a word it does not know).
+struct Own {
+    module: String,
+    modules: PathBuf,
+    words: Words,
+}
+
+fn own_of(args: Vec<std::ffi::OsString>) -> Option<Own> {
+    let mut module = None;
+    let mut modules = PathBuf::from(MODULES_DIR);
+    let mut rest = Vec::new();
+    let mut words = args.into_iter();
+    while let Some(word) = words.next() {
+        if word == "--module" {
+            module = words.next().and_then(|v| v.into_string().ok());
+        } else if word == "--modules" {
+            modules = words.next().map(PathBuf::from)?;
+        } else {
+            rest.push(word);
+        }
+    }
+    module.map(|module| Own {
+        module,
+        modules,
+        words: rest.into_iter().collect(),
+    })
+}
+
+fn main() -> ExitCode {
+    let Some(own) = own_of(std::env::args_os().skip(1).collect()) else {
+        eprintln!(
+            "fs-object-host: --module <name> [--modules DIR] says which module's sheet is served"
+        );
+        return ExitCode::from(2);
+    };
+    let running = std::env::current_exe().unwrap_or_default();
+    serve_late(
+        HostService::new(&own.module, own.modules),
+        own.words,
+        installation_source(&running),
+        std::io::stderr(),
+    )
+}
