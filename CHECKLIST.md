@@ -45,8 +45,8 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 
 
 ## Packaging of a sheet-only module (cards, 22.12.2026, from the installer facts of C3)
-- [ ] Package manifest: a service kind "host-of-sheet": the binary is named by reference (`fs-object-host`), the module name reaches it as `--module <name>` (the installer owns this; today a package carries one service binary per module).
-- [ ] The sheet files (`catalog/commands.json`, `forms.json`) are installed by rpm/msi into the trusted system place that `--modules DIR` accepts (outside it the host refuses with `host.sheet.not-trusted`).
-- [ ] A kit row in `fs-module-packages`: a package declares its sheet and the host version it needs.
+- [ ] How the host binary starts for a sheet-only module (C7, 22.12.: the installer has NO notion of a service; starting is the starter's and the host's job, one binary per module in the rpm file list today): decide where the module name reaches `--module <name>` from (the package manifest or the sheet) and who starts it (starter). A decision card for the advisors.
+- [ ] The sheet files (`catalog/commands.json`, `forms.json`) are plain package files in the file list, installed into the trusted system place `/usr/share/freesynergy/...` (Windows `Program Files\FreeSynergy\...`) that `--modules DIR` accepts; the installer needs no code (C7). Cheap today.
+- [ ] A kit row in `fs-module-packages`: the catalog's package record names `requires = fs-object-host >= x` (the requires mechanism exists; the host-version row is new; C3 owns the catalog words).
 - [ ] A Windows leg of the same (`<exe folder>/modules/<name>/service.exe` today; the host binary per person, owner passed by the shell).
 - [ ] When the above runs for `recipe`: delete the old recipe service code (rows.rs, memory.rs, store.rs, core.rs parts).
