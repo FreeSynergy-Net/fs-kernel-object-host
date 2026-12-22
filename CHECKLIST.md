@@ -27,3 +27,4 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 - [x] (21.12.2026, unreleased, `limits::SHEET_FILE_MAX`) Read the sheet files with a size cap (data, a code ceiling) (advisors 22.12.)
 - [ ] Card: the sheet ceiling becomes a settings key (profile data), and the host reason words (`reason::*`, `host.start.*`, `host.sheet.*`) become text objects in text files of the host: the crate has none yet, the names are consts today
 - [x] (21.12.2026, unreleased, `host.sheet.forms-unreadable`) A `forms.json` that does not parse gives no forms silently: log a reason word (advisors 22.12.)
+- [ ] 22.12. Hybrid modules (c10, groups/person): `with_natives` + `ObjectHost::start_with(.., natives)` refuse a native key taken by a shared word, a native handler the sheet does not declare and a declared word without a handler (kit rows tests/hybrid.rs); local branch c10/hybrid-start, waits for both advisors' security rows before landing

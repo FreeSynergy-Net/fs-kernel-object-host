@@ -15,7 +15,7 @@ use fs_kernel_interfaces::module::{
     Applied, Blob, ChangeFeed, ChangePage, ChangesQuery, ClearedRevert, Context, Declaration,
     FeedBreak, ModuleRead, Page, PageQuery, Refusal, RightsRules, StepRef, kinds,
 };
-use fs_kernel_interfaces::object::Handlers;
+use fs_kernel_interfaces::object::{Handler, Handlers};
 use fs_kernel_service_kit::feed::Feeds;
 use fs_objects::Store;
 use fs_record_words::RecordWord;
@@ -27,7 +27,7 @@ use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
-use crate::{HostRights, HostUnit, HostedKind, StartProblem, handlers_of};
+use crate::{HostRights, HostUnit, HostedKind, StartProblem, handlers_of, with_natives};
 
 /// Pattern: Strategy (`Parts`) - the parts of the object host.
 pub struct ObjectHost {
@@ -45,7 +45,7 @@ impl ObjectHost {
     /// The host of `kinds` over `store` of `owner`, declaring `declared` (the commands of the sheets) under the rule `rights`.
     ///
     /// # Errors
-    /// [`StartProblem`]: see [`handlers_of`].
+    /// [`StartProblem`]: see [`handlers_of`] and [`with_natives`].
     pub fn start(
         provider: &str,
         store: Arc<dyn Store>,
@@ -55,7 +55,35 @@ impl ObjectHost {
         kinds: Vec<HostedKind>,
         words: &[Arc<dyn RecordWord<HostUnit>>],
     ) -> Result<Self, StartProblem> {
-        let handlers = handlers_of(&kinds, words, &rights)?;
+        Self::start_with(
+            provider,
+            store,
+            owner,
+            rights,
+            declared,
+            kinds,
+            words,
+            Vec::new(),
+        )
+    }
+
+    /// As [`ObjectHost::start`] for a hybrid module: `natives` are the handlers of the words the module answers itself; they run on
+    /// the same unit (one store, one write path).
+    ///
+    /// # Errors
+    /// [`StartProblem`]: see [`handlers_of`] and [`with_natives`].
+    #[allow(clippy::too_many_arguments)] // the parts of one start; a struct would only rename them
+    pub fn start_with(
+        provider: &str,
+        store: Arc<dyn Store>,
+        owner: PersonRef,
+        rights: HostRights,
+        declared: Declaration,
+        kinds: Vec<HostedKind>,
+        words: &[Arc<dyn RecordWord<HostUnit>>],
+        natives: Vec<Box<dyn Handler<HostUnit>>>,
+    ) -> Result<Self, StartProblem> {
+        let handlers = with_natives(handlers_of(&kinds, words, &rights)?, natives, &declared)?;
         let rights = rights.guarding(secret_fields(&kinds));
         Ok(Self {
             provider: provider.into(),

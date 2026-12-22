@@ -7,9 +7,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use fs_kernel_interfaces::object::{Handlers, Keyed};
+use fs_kernel_interfaces::module::Declaration;
+use fs_kernel_interfaces::object::{Handler, Handlers, Keyed};
 use fs_record_words::{RecordWord, ResolvedKind, record_words};
 
+use crate::limits::reason;
 use crate::{HostRights, HostUnit, WordHandler};
 
 /// One kind the host serves: the key its commands start with, its resolved description and the field that names a record.
@@ -87,4 +89,31 @@ pub fn shipped_words() -> Vec<Arc<dyn RecordWord<HostUnit>>> {
         .into_iter()
         .map(Arc::from)
         .collect()
+}
+
+/// Adds the native handlers of a hybrid module (a module that serves hosted kinds AND words of its own) to `handlers`, then checks that
+/// the handlers and `declared` say the same (fail closed): a native key that a shared word already holds does not start
+/// (`host.start.key-taken`), a native handler the sheet does not declare does not start, and a declared word with no handler does not
+/// start. With no natives this is the check of a host of sheets only.
+///
+/// # Errors
+/// [`StartProblem`]: one of the three cases above.
+pub fn with_natives(
+    mut handlers: Handlers<HostUnit>,
+    natives: Vec<Box<dyn Handler<HostUnit>>>,
+    declared: &Declaration,
+) -> Result<Handlers<HostUnit>, StartProblem> {
+    for native in natives {
+        let key = native.key().to_owned();
+        if declared.get(&key).is_none() {
+            return Err(problem(reason::NATIVE_UNDECLARED, "", &key));
+        }
+        handlers
+            .register(native)
+            .map_err(|_| problem("host.start.key-taken", "", &key))?;
+    }
+    if let Some(key) = declared.keys().find(|key| handlers.get(key).is_none()) {
+        return Err(problem(reason::DECLARED_WITHOUT_HANDLER, "", key));
+    }
+    Ok(handlers)
 }

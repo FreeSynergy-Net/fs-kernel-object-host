@@ -20,4 +20,9 @@ pub mod reason {
     pub const MISSING: &str = "host.sheet.missing";
     /// `forms.json` is there but does not parse (a missing one is allowed).
     pub const FORMS_UNREADABLE: &str = "host.sheet.forms-unreadable";
+
+    /// A hybrid module's native handler whose word the sheet does not declare (the sheet is the one list of what the module answers).
+    pub const NATIVE_UNDECLARED: &str = "host.start.native-undeclared";
+    /// A word the sheet declares that no handler answers (neither a shared word nor a native one).
+    pub const DECLARED_WITHOUT_HANDLER: &str = "host.start.declared-without-handler";
 }
