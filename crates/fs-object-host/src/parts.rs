@@ -9,7 +9,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use fs_record_words::ResolvedKind;
-use fs_types::{BasicRules, Dimensions, UcumTable};
 
 use crate::HostedKind;
 use crate::limits::{PARTS_DEFAULT_MAX, PARTS_HARD_MAX};
@@ -72,16 +71,6 @@ pub struct Composed {
 pub struct PartKinds {
     by_parent: BTreeMap<String, Vec<Composed>>,
     part_types: BTreeSet<String>,
-    basic: Arc<BasicRules>,
-}
-
-fn standard_rules() -> Arc<BasicRules> {
-    let plain = BasicRules::standard();
-    // Fail closed like the kinds do: rules without the dimension registry refuse every measure with a dimension.
-    Arc::new(
-        Dimensions::standard(&UcumTable)
-            .map_or(plain, |d| BasicRules::standard().with_dimensions(d)),
-    )
 }
 
 impl Default for PartKinds {
@@ -97,7 +86,6 @@ impl PartKinds {
         Self {
             by_parent: BTreeMap::new(),
             part_types: BTreeSet::new(),
-            basic: standard_rules(),
         }
     }
 
@@ -144,9 +132,5 @@ impl PartKinds {
     #[must_use]
     pub fn is_part_type(&self, name: &str) -> bool {
         self.part_types.contains(name)
-    }
-
-    pub(crate) fn basic(&self) -> &BasicRules {
-        &self.basic
     }
 }

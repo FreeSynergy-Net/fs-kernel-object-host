@@ -46,7 +46,7 @@ impl HostUnit {
         let existing = self
             .parts_stored(&ids, &composed.part.description().name, &parent.id)
             .await?;
-        PartPlan::empty().with_field(&self.parts, composed, &existing, keep)
+        PartPlan::empty().with_field(composed, &existing, keep)
     }
 
     fn keeping(parent: &Stored, field: &str) -> Vec<Entry> {
@@ -151,7 +151,7 @@ impl HostUnit {
             if entries.is_empty() && !composed.required {
                 continue;
             }
-            plan = plan.with_field(&self.parts, composed, &[], entries)?;
+            plan = plan.with_field(composed, &[], entries)?;
         }
         if parts
             .iter()

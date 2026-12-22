@@ -2,21 +2,22 @@
 //!
 //! Pattern: Plan (Command prepared before it runs) - built from the parts a caller sent, the part objects stored now and the limits;
 //! every refusal happens while it is built, so a bad part writes nothing (all or nothing). Applying it puts the ids into the parent
-//! and gives the writes of the parts; they follow the parent in the one batch. Deviation: the field checks are those of the shared
-//! words (`check_typed` of the field, required, one value, read-only) written again here, because the words keep theirs private.
+//! and gives the writes of the parts; they follow the parent in the one batch. Deviation: none. The field checks are the ones the shared
+//! words use (`fs_record_words::{checked_fields, require_complete}`), asked here with the part kind: a part that is stored refuses a
+//! read-only field (`ReadOnly::Refused`), a new part may set it once (`ReadOnly::OnceStored`, never for the parent of a generic create).
 
 #![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
 
 use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_objects::{Envelope, ObjectId, StoredObject, Write as StoreWrite};
-use fs_record_words::Fields;
+use fs_record_words::{Fields, ReadOnly, checked_fields, require_complete};
 use serde_json::Value;
 
 use crate::map::{DROPPED, PART_OF, content_of, fields_of, object_id, record_id};
-use crate::parts::{Composed, PartKinds};
+use crate::parts::Composed;
 use crate::store_shelf::refuse_layer_named;
 
-/// The one field the store makes itself; never written by a part list.
+/// The one field the store makes itself; never written by a part list (the host answers it as an unknown field).
 const MADE_BY_THE_STORE: &str = "id";
 
 /// One part as a caller sent it: the id of a part that is there already (none: a new part) and the values it sets.
@@ -63,7 +64,6 @@ impl PartPlan {
     /// The field `composed` as the caller sent it: `entries` replace the whole list, in order. `existing` are the parts stored now.
     pub(crate) fn with_field(
         mut self,
-        kinds: &PartKinds,
         composed: &Composed,
         existing: &[StoredObject],
         entries: Vec<Entry>,
@@ -79,7 +79,7 @@ impl PartPlan {
         }
         let mut parts: Vec<Planned> = Vec::new();
         for entry in entries {
-            parts.push(planned(kinds, composed, existing, &entry, &parts)?);
+            parts.push(planned(composed, existing, &entry, &parts)?);
         }
         let dropped = existing
             .iter()
@@ -135,7 +135,6 @@ impl PartPlan {
 }
 
 fn planned(
-    kinds: &PartKinds,
     composed: &Composed,
     existing: &[StoredObject],
     entry: &Entry,
@@ -157,41 +156,21 @@ fn planned(
         None => (ObjectId::new(), None),
     };
     refuse_layer_named(&entry.values)?;
-    let description = composed.part.description();
+    // The host's part has no `id` field a caller may name (the id is the entry's, `field[N].id`): an unknown field under every lock.
+    if entry.values.contains_key(MADE_BY_THE_STORE) {
+        return Err(bad("an unknown field"));
+    }
+    let lock = if was.is_some() {
+        ReadOnly::Refused
+    } else {
+        ReadOnly::OnceStored
+    };
     let mut content = was
         .as_ref()
         .map(|o| fields_of(&o.content))
         .unwrap_or_default();
-    for (name, texts) in &entry.values {
-        let field = description
-            .find_field(name)
-            .filter(|_| name != MADE_BY_THE_STORE)
-            .ok_or_else(|| bad("an unknown field"))?;
-        if field.read_only && was.is_some() {
-            return Err(bad("read-only-field"));
-        }
-        if texts.len() > 1 && !field.multiple {
-            return Err(bad("two values for a one-value field"));
-        }
-        let mut values = Vec::new();
-        for text in texts {
-            values.push(
-                field
-                    .check_typed(kinds.basic(), text)
-                    .map_err(|_| bad("a value the field refuses"))?,
-            );
-        }
-        content.insert(name.clone(), values);
-    }
-    for field in &description.fields {
-        let has = content
-            .get(&field.name)
-            .is_some_and(|v| v.iter().any(|t| !t.is_empty()));
-        let made = field.read_only && field.name == MADE_BY_THE_STORE;
-        if field.required && !made && !has {
-            return Err(bad("a required field is missing"));
-        }
-    }
+    content.extend(checked_fields(&composed.part, &entry.values, lock)?);
+    require_complete(&composed.part, &content)?;
     Ok(Planned {
         id,
         before: was,

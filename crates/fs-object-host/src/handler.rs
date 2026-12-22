@@ -98,7 +98,7 @@ impl WordHandler {
             let existing = unit
                 .parts_stored(&listed, &composed.part.description().name, &owner)
                 .await?;
-            plan = plan.with_field(&self.parts, composed, &existing, entries)?;
+            plan = plan.with_field(composed, &existing, entries)?;
             rest.extend(plan.ids(&field).iter().map(|id| Value::new(&field, id)));
         }
         Ok(Some((unit.planned(plan), restamped(sent, rest))))
@@ -134,12 +134,9 @@ impl Handler<HostUnit> for WordHandler {
     }
 }
 
-/// The ONE call site of `Command::stamped_by_connection` in this crate (`WordHandler::composed` is the caller): the same command with
-/// the same sender (`who`) and time (`at`), only the arguments differ (the part lists became the ids of the parts the unit writes with
-/// the record). Gate `doors` (fs-tool-release `configs/doors/allow.toml`) needs ONE `[[open]]` entry for it, count 1.
-/// Removed-by: the additive `Stamped::with_args` of fs-kernel-interfaces (card C6); then this function is one line without the door path.
+/// The same command with the same sender (`who`) and time (`at`), only the arguments differ (the part lists became the ids of the
+/// parts the unit writes with the record). `Stamped::with_args` keeps `who` and `at` by construction and drops every proof (the new
+/// arguments may name another object, so the re-argued command asks for its proofs anew).
 fn restamped(sent: &Stamped, args: Vec<Value>) -> Stamped {
-    let mut command = sent.command().clone();
-    command.what.args = args;
-    command.stamped_by_connection(sent.who().clone(), sent.at())
+    sent.with_args(args)
 }

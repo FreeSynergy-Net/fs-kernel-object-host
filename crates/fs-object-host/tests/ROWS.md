@@ -34,8 +34,10 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | R-O14 | undo of an update brings the dropped part back with the parent; a purged unit is not revertible | owned_parts_native.rs `undoing_an_update_...` | covered (built) |
 | R-O15 | a purge of the parent purges every part an update dropped before (no object and no old image with `part_of` = parent remains); undo of a drop works before the purge | owned_parts_fix.rs `m2_...` | covered (built) |
 | R-O16 | a parent list that names a foreign id (a part of another parent, another kind) deletes nothing foreign; the update is refused `unknown-record` | owned_parts_fix.rs `m3_...` | covered (built) |
-| R-O17 | the re-stamp of a composed create/update keeps `who` and `at`; only the arguments differ (the part values become the ids) | owned_parts_fix.rs `the_restamp_...` | covered (built) |
+| R-O17 | the re-stamp of a composed create/update (`Stamped::with_args`) keeps `who` and `at`; only the arguments differ (the part values become the ids); every proof of the sent command is dropped after the re-argue | owned_parts_restamp.rs `the_restamp_...` | covered (built) |
 | R-O18 | a purge of the parent never purges a listed dropped id that was not a part of this parent (kind and `part_of` checked from its last image first) | owned_parts_fix.rs `a_purge_never_purges_...` | covered (built) |
 | R-O19 | a poisoned `dropped` lock refuses the purge (fail closed) | src/unit/tests.rs unit test `a_poisoned_dropped_lock_refuses_the_purge` (needs the private state) | covered (built) |
+| R-O20 | a generic create that names a read-only field of the PARENT kind is refused under the strict lock (`ReadOnly::Refused`), never the once-stored lock of a new part | owned_parts_ids.rs `r_o20_...` | covered (built) |
+| R-O21 | the id the store makes is refused by name under every lock (new part and stored part): the host answers it as an unknown field | owned_parts_ids.rs `r_o21_...` | covered (built) |
 
 Not testable without a change in src/: a Run-origin sender (`in_run`) on the shared words (the `Audience::not_ai()` card needs it).

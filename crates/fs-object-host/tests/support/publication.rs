@@ -64,9 +64,17 @@ impl Handler<HostUnit> for Native {
                 Op::Open => {
                     let mut fields = Fields::new();
                     fields.insert("title".into(), arg(sent, "title"));
+                    // `made-id` lets a row hand the part a value for the field the store makes
+                    let made = arg(sent, "made-id").pop();
                     let parts = arg(sent, "path")
                         .iter()
-                        .map(|p| ("files".to_owned(), file(p, stamp.as_deref())))
+                        .map(|p| {
+                            let mut part = file(p, stamp.as_deref());
+                            if let Some(id) = &made {
+                                part.insert("id".into(), vec![id.clone()]);
+                            }
+                            ("files".to_owned(), part)
+                        })
                         .collect();
                     let added = unit.create_with_parts(fields, parts).await?;
                     done.record = added.id;
@@ -88,6 +96,9 @@ impl Handler<HostUnit> for Native {
                     }
                     if let Some(stamp) = stamp {
                         values.insert("stamp".into(), vec![stamp]);
+                    }
+                    if let Some(id) = arg(sent, "made-id").pop() {
+                        values.insert("id".into(), vec![id]);
                     }
                     done.change = Some(unit.set_part(&record, &part, values).await?);
                     done.record = record;

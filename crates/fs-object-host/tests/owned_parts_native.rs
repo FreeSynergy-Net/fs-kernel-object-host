@@ -118,6 +118,11 @@ fn add_part_and_set_part_write_under_the_parents_revision() {
     )
     .expect_err("read-only on update");
     assert_eq!(refused.status().code(), 400);
+    assert!(
+        refused.detail().contains("a read-only field"),
+        "{}",
+        refused.detail()
+    );
     // a part of nobody's: refused like an id that is not there
     let ghost = run(
         &w,
