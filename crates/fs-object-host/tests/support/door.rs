@@ -21,7 +21,7 @@ pub fn bob() -> PersonRef {
 pub fn door(host: &Host, other: &PersonRef) -> Guarded<Handled<ObjectHost>> {
     let store: Arc<dyn fs_objects::Store> = host.store.clone();
     let kind = hosted(note());
-    let host_parts = ObjectHost::start(
+    let host_parts = ObjectHost::start_open(
         KEY,
         store,
         host.owner.clone(),

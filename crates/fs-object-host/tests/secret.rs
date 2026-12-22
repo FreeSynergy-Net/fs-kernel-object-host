@@ -38,7 +38,7 @@ fn a_secret_field_is_shown_to_a_person_only() {
     );
     object.envelope.id = id;
     rt.block_on(store.birth(&by, object)).unwrap();
-    let parts = ObjectHost::start(
+    let parts = ObjectHost::start_open(
         "vault",
         store,
         owner.clone(),
@@ -77,7 +77,7 @@ fn a_secret_field_is_hidden_as_sensitive_from_whoever_is_no_person() {
     );
     object.envelope.id = id;
     rt.block_on(store.birth(&by, object)).unwrap();
-    let parts = ObjectHost::start(
+    let parts = ObjectHost::start_open(
         "vault",
         store,
         owner.clone(),

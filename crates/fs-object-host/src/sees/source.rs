@@ -82,6 +82,8 @@ impl Session {
 pub enum GrantKind {
     /// Names people or groups: the writer may not put themselves in.
     People,
+    /// Names owned parts that name the people (`via = "seats.player"`): the part list is the grant.
+    Part,
     /// Names a record whose rule this record follows: the writer must see it.
     Record,
     /// Names the one reader: it can only be the writer.

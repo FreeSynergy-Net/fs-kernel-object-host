@@ -2,7 +2,9 @@
 //!
 //! Pattern: Conformance kit rows (one function per row family) over the in-memory world; the words are run as the door would run them.
 
-use fs_kernel_interfaces::module::{Actor, AiAccess as DoorAi, Initiator, ModuleRead as _};
+use fs_kernel_interfaces::module::{
+    Actor, AiAccess as DoorAi, Initiator, ModuleRead as _, RevisionToken,
+};
 use fs_kernel_interfaces::object::{CheckedName as _, Command, CommandKey, KindName};
 use fs_rpc::handled::Parts as _;
 use fs_types::{BasicType, Utc};
@@ -94,6 +96,7 @@ pub(super) fn words(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
             declared == Some(opens),
         ));
     }
+    grant_rows(world, hosted, entry, out);
     if hosted.kind.words().any(|w| w == "create") {
         let ok_args: Vec<(String, String)> = plain_fields(entry)
             .into_iter()
@@ -140,4 +143,70 @@ fn secret(hosted: &HostedKind, name: &str) -> bool {
         .description()
         .find_field(name)
         .is_some_and(|f| f.basic == BasicType::Secret)
+}
+
+/// The fields of the kind's `sees` that grant sight by a plain reference field (`via`, `group`, `through`, `by = "self"` `who`).
+fn grant_fields(entry: &serde_json::Value) -> Vec<String> {
+    let specs: Vec<&serde_json::Value> = match entry.get("sees") {
+        Some(serde_json::Value::Array(all)) => all.iter().collect(),
+        Some(one @ serde_json::Value::Object(_)) => vec![one],
+        _ => Vec::new(),
+    };
+    specs
+        .into_iter()
+        .filter_map(|spec| {
+            let by_self = spec.get("by").and_then(serde_json::Value::as_str) == Some("self");
+            let name = ["via", "group", "through"]
+                .iter()
+                .find_map(|k| spec.get(*k))
+                .or_else(|| by_self.then(|| spec.get("who")).flatten())?;
+            name.as_str()
+                .filter(|n| !n.contains('.'))
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+/// M4: an AI that writes a grant field is refused (`ai-grant`), where the ceiling opens `update` for it at all.
+fn grant_rows(world: &World, hosted: &HostedKind, entry: &serde_json::Value, out: &mut Vec<Line>) {
+    let ty = hosted.kind.description().name.clone();
+    let opens = world
+        .host
+        .ceilings()
+        .is_some_and(|c| c.opens_word(&ty, "update"));
+    if !opens || !hosted.kind.words().any(|w| w == "update") {
+        return;
+    }
+    let key = format!("{}.update", hosted.key);
+    for field in grant_fields(entry) {
+        let record = world.record(&ty, &plain_fields(entry));
+        let oid = record.envelope.id;
+        let id = crate::map::record_id(oid);
+        world.put(record);
+        let rev = futures_executor::block_on(world.store.get(oid))
+            .ok()
+            .flatten()
+            .and_then(|o| RevisionToken::from_wire_text(&o.rev.to_string()));
+        let ai = World::person_cx(&world.me).as_ai();
+        let (Ok(kind), Ok(command_key)) = (KindName::parse(&ty), CommandKey::parse(&key)) else {
+            continue;
+        };
+        let mut command = Command::new(kind, "Update", &command_key)
+            .arg(&field, &format!("urn:uuid:{}", fs_objects::ObjectId::new()))
+            .on(&id);
+        command.what.expect = rev;
+        let sent = command.stamped_by_connection(ai.clone(), Utc::from_millis(0));
+        let handler = world.host.handlers().get(&key);
+        let said = handler.and_then(|h| {
+            futures_executor::block_on(h.run(&world.host.unit(&ai), &sent))
+                .err()
+                .map(|r| r.detail().to_owned())
+        });
+        out.push(line(
+            "ai.grant",
+            &hosted.key,
+            &field,
+            said.as_deref() == Some("ai-grant"),
+        ));
+    }
 }

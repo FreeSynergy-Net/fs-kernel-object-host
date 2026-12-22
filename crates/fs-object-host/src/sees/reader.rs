@@ -2,7 +2,8 @@
 //!
 //! Pattern: Value Object (made ONCE from the context of the connection, in this one place) - a person-started run reads as that
 //! person, an AI seat or an AI-started run reads as the AI actor (it must itself pass `sees` AND `ai_access`), a run never reads as the
-//! union of both (W-3). A module seat, a bot and a sender the door could not place read as nobody. Deviation: none.
+//! union of both (W-3). An AI passes `owner` only for records its initiator owns and every other source only where the AI ACTOR itself is
+//! named (invited): it never rides on the initiating person's grants. A module seat, a bot and a sender the door could not place read as nobody. Deviation: none.
 
 use fs_kernel_interfaces::module::{Context, Initiator};
 use fs_types::BasicValue as _;
@@ -22,6 +23,8 @@ pub enum Seat {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reader {
     person: String,
+    /// The name the sources match: the person for a person, the AI ACTOR for an AI (never the initiating person).
+    named: String,
     seat: Seat,
 }
 
@@ -34,8 +37,15 @@ impl Reader {
             Initiator::Ai => Seat::Ai,
             _ => Seat::Unplaced,
         };
+        let person = cx.person().id.canonical();
+        let named = if seat == Seat::Ai {
+            crate::by::actor_of(cx)
+        } else {
+            person.clone()
+        };
         Self {
-            person: cx.person().id.canonical(),
+            person,
+            named,
             seat,
         }
     }
@@ -46,10 +56,14 @@ impl Reader {
         Self::new(person, Seat::Person)
     }
 
-    /// An AI acting for `person`.
+    /// An AI acting for `person`, named `actor` (the AI actor id a record can invite).
     #[must_use]
-    pub fn ai_for(person: &str) -> Self {
-        Self::new(person, Seat::Ai)
+    pub fn ai_for(person: &str, actor: &str) -> Self {
+        Self {
+            person: person.into(),
+            named: actor.into(),
+            seat: Seat::Ai,
+        }
     }
 
     /// A reader of `person` in `seat`.
@@ -57,6 +71,7 @@ impl Reader {
     pub fn new(person: &str, seat: Seat) -> Self {
         Self {
             person: person.into(),
+            named: person.into(),
             seat,
         }
     }
@@ -65,6 +80,12 @@ impl Reader {
     #[must_use]
     pub fn person(&self) -> Option<&str> {
         (self.seat != Seat::Unplaced).then_some(self.person.as_str())
+    }
+
+    /// The name the field-matching sources compare: the person for a person, the AI actor for an AI; `None` for a reader nobody can place.
+    #[must_use]
+    pub fn named(&self) -> Option<&str> {
+        (self.seat != Seat::Unplaced).then_some(self.named.as_str())
     }
 
     /// The seat.

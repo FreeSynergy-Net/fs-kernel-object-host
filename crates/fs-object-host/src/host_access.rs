@@ -33,13 +33,18 @@ impl ObjectHost {
         &self.texts
     }
 
-    /// The `ai_access` ceilings of the sheet (`None`: a host with no policy).
+    /// The `ai_access` ceilings in force (`None`: the open policy of the tests).
     pub(crate) fn ceilings(&self) -> Option<&crate::sees::AiCeilings> {
-        self.policy.as_ref().map(Policy::ceilings)
+        self.enforcing().map(Policy::ceilings)
     }
 
     /// The composed fields of the kinds.
     pub(crate) fn part_kinds(&self) -> &PartKinds {
         &self.parts
+    }
+
+    /// The policy in force: `None` only for the open policy (feature `test-support`).
+    pub(crate) fn enforcing(&self) -> Option<&Policy> {
+        (!self.policy.is_open()).then_some(&self.policy)
     }
 }

@@ -246,7 +246,7 @@ pub fn vault_parts() -> (tokio::runtime::Runtime, fs_object_host::ObjectHost) {
     );
     object.envelope.id = id;
     rt.block_on(store.birth(&by, object)).unwrap();
-    let parts = fs_object_host::ObjectHost::start(
+    let parts = fs_object_host::ObjectHost::start_open(
         "vault",
         store,
         owner.clone(),

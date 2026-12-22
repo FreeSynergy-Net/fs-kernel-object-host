@@ -8,7 +8,7 @@ use fs_objects::{By, Origin};
 use fs_types::PersonRef;
 
 /// The actor text of a connection; a context that is no connection has none.
-fn actor_of(cx: &Context) -> String {
+pub(crate) fn actor_of(cx: &Context) -> String {
     match cx.caller() {
         // A.2: an AI never acts in a person's name: what it writes is stamped with the AI actor (so versions and activity say it).
         Caller::Connection { system_id, .. } if cx.initiator() == Initiator::Ai => {

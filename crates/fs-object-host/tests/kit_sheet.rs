@@ -63,3 +63,15 @@ fn a_sheet_that_cannot_be_read_is_exit_2() {
     let missing = HostService::with_places("nothing", root.clone(), support::trusting(&root));
     assert!(missing.is_ok());
 }
+
+/// M4 in the generated kit: an AI that writes a grant field is refused, as a row per grant field.
+#[test]
+fn the_kit_has_an_ai_grant_row_per_grant_field() {
+    let out = outcome("tasks", "ai-grant");
+    let all = lines(&out);
+    assert!(
+        all.iter().any(|l| l == "ok ai.grant tasks.assignee"),
+        "{all:?}"
+    );
+    assert!(all.iter().any(|l| l == "ok ai.grant tasks.team"), "{all:?}");
+}

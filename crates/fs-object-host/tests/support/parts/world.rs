@@ -87,7 +87,7 @@ pub fn world_of(
     rt.block_on(store.birth(&by, object)).unwrap();
     let (kinds, limits) = load(name);
     let (made, keys) = natives(&kinds);
-    let host = ObjectHost::start_composed(
+    let host = ObjectHost::start_composed_open(
         name,
         store.clone(),
         owner.clone(),

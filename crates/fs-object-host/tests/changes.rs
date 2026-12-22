@@ -24,7 +24,7 @@ fn parts(host: &Host) -> ObjectHost {
             )
         })
         .to_vec();
-    ObjectHost::start(
+    ObjectHost::start_open(
         KEY,
         store,
         host.owner.clone(),

@@ -66,7 +66,7 @@ impl People {
 #[async_trait(?Send)]
 impl SeesSource for People {
     async fn admits(&self, look: Look<'_>, record: &StoredObject) -> bool {
-        let Some(person) = look.reader.person() else {
+        let Some(person) = look.reader.named() else {
             return false;
         };
         let ai = look.reader.seat() == super::Seat::Ai;
@@ -82,6 +82,11 @@ impl SeesSource for People {
     }
 
     fn grants(&self) -> Vec<Grant> {
-        vec![Grant::new(&self.field, GrantKind::People)]
+        let kind = if self.part.is_some() {
+            GrantKind::Part
+        } else {
+            GrantKind::People
+        };
+        vec![Grant::new(&self.field, kind)]
     }
 }

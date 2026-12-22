@@ -16,7 +16,7 @@ use support::*;
 
 fn parts(host: &Host, declared: Declaration) -> ObjectHost {
     let store: Arc<dyn fs_objects::Store> = host.store.clone();
-    ObjectHost::start(
+    ObjectHost::start_open(
         KEY,
         store,
         host.owner.clone(),

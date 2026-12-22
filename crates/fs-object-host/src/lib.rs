@@ -19,6 +19,8 @@ mod handler;
 mod host;
 mod host_access;
 mod host_offers;
+#[cfg(feature = "test-support")]
+mod host_open;
 mod kit;
 mod limits;
 mod map;

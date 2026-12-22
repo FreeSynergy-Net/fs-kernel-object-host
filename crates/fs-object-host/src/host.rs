@@ -20,7 +20,7 @@ use fs_kernel_service_kit::feed::Feeds;
 use fs_objects::Store;
 use fs_record_words::RecordWord;
 use fs_rpc::handled::Parts;
-use fs_types::{BasicType, PersonRef, Utc};
+use fs_types::{BasicType, BasicValue as _, PersonRef, Utc};
 
 use crate::by::by_of;
 use crate::changes::changes_of;
@@ -46,7 +46,7 @@ pub struct ObjectHost {
     pub(crate) parts: Arc<PartKinds>,
     pub(crate) texts: Arc<TextFields>,
     feeds: Feeds,
-    pub(crate) policy: Option<Policy>,
+    pub(crate) policy: Policy,
 }
 
 impl ObjectHost {
@@ -121,15 +121,17 @@ impl ObjectHost {
         natives: Natives,
         limits: &PartLimits,
     ) -> Result<Self, StartProblem> {
+        // No policy handed in: the SAFE default (owner only, no AI). A hybrid module moves to `start_policed` to say more.
+        let policy = Policy::closed(&owner.id.canonical());
         Self::start_policed(
-            provider, store, owner, rights, declared, kinds, words, natives, limits, None,
+            provider, store, owner, rights, declared, kinds, words, natives, limits, policy,
         )
     }
 
     /// As [`ObjectHost::start_composed`], under `policy`: the per-record `sees` rules and the `ai_access` ceilings. EVERY read path asks
     /// the rule once per record (a record the reader does not see is not there), every write and every native on the unit asks it too,
-    /// and the shared words refuse a sender the ceiling does not open. `None` serves as before (only for a host that has no sheet policy;
-    /// the service that reads a sheet always passes one, so a sheet with no `sees` is owner only).
+    /// and the shared words refuse a sender the ceiling does not open. The service that reads a sheet always passes one, so a sheet with
+    /// no `sees` is owner only.
     ///
     /// # Errors
     /// [`StartProblem`]: see [`handlers_policed`] and [`with_natives`].
@@ -144,7 +146,7 @@ impl ObjectHost {
         words: &[Arc<dyn RecordWord<HostUnit>>],
         natives: Natives,
         limits: &PartLimits,
-        policy: Option<Policy>,
+        policy: Policy,
     ) -> Result<Self, StartProblem> {
         let secrets = SecretArgs::from_kinds(&kinds);
         let parts = Arc::new(PartKinds::of(&kinds, limits));
@@ -154,7 +156,7 @@ impl ObjectHost {
                 words,
                 &rights,
                 limits,
-                policy.as_ref().map(Policy::ceilings),
+                (!policy.is_open()).then(|| policy.ceilings()),
             )?,
             natives,
             &declared,
@@ -209,7 +211,7 @@ impl ModuleRead for ObjectHost {
     }
 
     async fn page(&self, cx: &Context, query: PageQuery) -> Result<Page, Refusal> {
-        let reading = Reading::of(self.policy.as_ref(), &self.store, cx);
+        let reading = Reading::of(self.enforcing(), &self.store, cx);
         page_of(
             self.store.as_ref(),
             &self.kinds,
@@ -224,7 +226,7 @@ impl ModuleRead for ObjectHost {
 
     async fn blob(&self, cx: &Context, record: &str, _field: &str) -> Result<Blob, Refusal> {
         // The byte path asks `sees` before anything else: a record the reader does not see answers as one that is not there.
-        let reading = Reading::of(self.policy.as_ref(), &self.store, cx);
+        let reading = Reading::of(self.enforcing(), &self.store, cx);
         if !reading.admits_record(self.store.as_ref(), record).await {
             return Err(Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"));
         }
@@ -232,11 +234,18 @@ impl ModuleRead for ObjectHost {
     }
 
     async fn changes(&self, cx: &Context, query: ChangesQuery) -> Result<ChangePage, Refusal> {
-        let reading = Reading::of(self.policy.as_ref(), &self.store, cx);
+        let reading = Reading::of(self.enforcing(), &self.store, cx);
         changes_of(self.store.as_ref(), cx, &query, &reading).await
     }
 
     fn feed(&self, sink: ChangeFeed) {
+        // M3: the contract hands the feed no context, so it cannot be cut by `sees` per follower, and a `ChangeRef` names the record. A
+        // host under a policy therefore pushes NOTHING (followers poll `changes()`, which is cut per reader); no record id, kind or
+        // content leaves through here. Only the open policy of the tests follows the store.
+        if self.enforcing().is_some() {
+            drop(sink);
+            return;
+        }
         self.feeds
             .follow(Ok::<_, ()>(self.store.subscribe()), Described, sink);
     }
@@ -257,7 +266,7 @@ impl Parts for ObjectHost {
         let unit = HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
             .with_parts(Arc::clone(&self.parts))
             .with_texts(Arc::clone(&self.texts));
-        match &self.policy {
+        match self.enforcing() {
             Some(policy) => unit.with_guard(Guard::new(
                 Arc::clone(policy.sees()),
                 Arc::clone(&self.store),

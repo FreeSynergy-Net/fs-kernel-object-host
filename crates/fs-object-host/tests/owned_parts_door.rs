@@ -21,7 +21,7 @@ fn run<F: std::future::Future>(f: F) -> F::Output {
 fn door_of(w: &World) -> Guarded<Handled<ObjectHost>> {
     let (kinds, limits) = load("movie");
     let store: Arc<dyn fs_objects::Store> = w.store.clone();
-    let host = ObjectHost::start_composed(
+    let host = ObjectHost::start_composed_open(
         "movie",
         store,
         w.owner.clone(),

@@ -11,7 +11,7 @@
 use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_record_words::Fields;
 
-use super::{GrantKind, Guard, Session};
+use super::{GrantKind, Guard, Seat, Session};
 
 fn missing() -> Refusal {
     Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record")
@@ -29,7 +29,7 @@ impl Guard {
         old: Option<&Fields>,
         new: &Fields,
     ) -> Result<(), Refusal> {
-        let Some(person) = self.reader().person() else {
+        let (Some(person), Some(named)) = (self.reader().person(), self.reader().named()) else {
             return Err(missing());
         };
         let session = Session::default();
@@ -41,12 +41,23 @@ impl Guard {
                     .into_iter()
                     .flatten()
                     .filter(|v| !was.is_some_and(|w| w.contains(v)));
+                // M4: an AI never widens or narrows who sees a person's data: any change of a grant field is refused, adding AND removing,
+                // on create and on update. Only a person does that.
+                if self.reader().seat() == Seat::Ai {
+                    let gone = was
+                        .into_iter()
+                        .flatten()
+                        .any(|v| new.contains_key(&grant.field) && !new[&grant.field].contains(v));
+                    if added.clone().next().is_some() || gone {
+                        return Err(Refusal::saying(&kinds::FORBIDDEN, "ai-grant"));
+                    }
+                }
                 for value in added {
                     match grant.kind {
-                        GrantKind::People if value == person => {
+                        GrantKind::People if value == person || value == named => {
                             return Err(Refusal::saying(&kinds::FORBIDDEN, "sees-self-grant"));
                         }
-                        GrantKind::Reader if value != person => {
+                        GrantKind::Reader if value != named => {
                             return Err(Refusal::saying(&kinds::FORBIDDEN, "sees-reader"));
                         }
                         GrantKind::Record => {
@@ -62,6 +73,25 @@ impl Guard {
                     }
                 }
             }
+        }
+        Ok(())
+    }
+}
+
+impl Guard {
+    /// M4 for owned parts: an AI writer may not write the parts of a kind whose rule names its people through them (`via = "seats.player"`):
+    /// a part IS a grant there, and only a person widens or narrows who sees.
+    ///
+    /// # Errors
+    /// `forbidden` `ai-grant`: the writer is an AI and `kind` grants sight through its parts.
+    pub(crate) fn parts_ok(&self, kind: &str) -> Result<(), Refusal> {
+        let grants = self
+            .sees()
+            .sources_of(kind)
+            .iter()
+            .any(|s| s.grants().iter().any(|g| g.kind == GrantKind::Part));
+        if grants && self.reader().seat() == Seat::Ai {
+            return Err(Refusal::saying(&kinds::FORBIDDEN, "ai-grant"));
         }
         Ok(())
     }

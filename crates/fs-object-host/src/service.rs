@@ -201,7 +201,7 @@ impl HostService {
             &shipped_words(),
             Natives::none(),
             &limits,
-            Some(policy),
+            policy,
         )
         .map_err(unusable)
     }

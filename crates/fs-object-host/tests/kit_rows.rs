@@ -12,7 +12,7 @@ use support::*;
 
 fn ids_of(host: &Host) -> Vec<String> {
     let store: Arc<dyn fs_objects::Store> = host.store.clone();
-    let parts = ObjectHost::start(
+    let parts = ObjectHost::start_open(
         KEY,
         store,
         host.owner.clone(),
@@ -80,7 +80,7 @@ fn r8_a_revert_of_an_unknown_change_is_refused_never_guessed() {
     let host = host(note());
     let made = host.created("Soup");
     let real = made.change.expect("a change").object;
-    let parts = ObjectHost::start(
+    let parts = ObjectHost::start_open(
         KEY,
         host.store.clone(),
         host.owner.clone(),

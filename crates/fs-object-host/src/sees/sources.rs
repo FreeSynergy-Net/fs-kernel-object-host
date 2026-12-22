@@ -25,7 +25,7 @@ impl SelfOnly {
 #[async_trait(?Send)]
 impl SeesSource for SelfOnly {
     async fn admits(&self, look: Look<'_>, record: &StoredObject) -> bool {
-        let Some(person) = look.reader.person() else {
+        let Some(person) = look.reader.named() else {
             return false;
         };
         fields_of(&record.content)
