@@ -109,6 +109,17 @@ impl PartPlan {
         Ok(self)
     }
 
+    /// Whether the plan CHANGES or DROPS a part (a new one is fine) whose part kind is one of `history`: an entry is never rewritten or
+    /// taken away through the list of its owner.
+    pub(crate) fn rewrites(&self, history: &std::collections::BTreeSet<String>) -> bool {
+        self.fields
+            .iter()
+            .filter(|f| history.contains(&f.composed.part.description().name))
+            .any(|f| {
+                !f.dropped.is_empty() || f.parts.iter().any(|p| p.before.is_some() && p.changed())
+            })
+    }
+
     /// The ids of the parts of `field` after the write, in order.
     pub(crate) fn ids(&self, field: &str) -> Vec<String> {
         self.fields
@@ -214,3 +225,6 @@ fn stored(composed: &Composed, part: &Planned, owner: &str) -> StoredObject {
     object.index.insert(PART_OF.into(), vec![owner.to_owned()]);
     object
 }
+
+#[cfg(test)]
+mod tests;

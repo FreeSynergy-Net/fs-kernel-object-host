@@ -4,7 +4,7 @@ Version = tag.
 
 ## 0.4.5
 
-- Fixed (history cut, Advisor1 card): the append-only floor of a history kind judges the TARGET record too (`HostUnit::refuse_entry`): a record of a history kind is never changed or removed through the unit of ANOTHER kind that owns it as a part either (the scope check passed it before). Row `a_native_cannot_update_trash_or_remove_an_entry` (`entries.via`), mutant without the target check killed.
+- Fixed (history cut, Advisor1 card): the append-only floor of a history kind judges the TARGET record too (`HostUnit::refuse_entry`): a record of a history kind is never changed or removed through the unit of ANOTHER kind that owns it as a part either (the scope check passed it before). Row `a_native_cannot_update_trash_or_remove_an_entry` (`entries.via`), mutant without the target check killed. And through the part list of an OWNER: a write whose plan changes or drops a part of a history kind is refused `history-append-only` (`PartPlan::rewrites`, checked in `written()`); a NEW entry part is still fine. Rows `tests/history_parts.rs` (append yes, rewrite through the owner no, mutant killed) and the unit test in `part_plan.rs` (drop, change, keep and append).
 
 ## 0.4.4
 

@@ -26,6 +26,19 @@ pub(crate) struct Running {
 }
 
 impl HostUnit {
+    /// The same floor for the part list of an owner: a write whose plan changes or drops a part of a history kind is refused.
+    ///
+    /// # Errors
+    /// `forbidden` `history-append-only`.
+    pub(super) fn append_only_plan(&self) -> Result<(), Refusal> {
+        match &self.plan {
+            Some(plan) if plan.rewrites(&self.facts.history) => {
+                Err(Refusal::saying(&kinds::FORBIDDEN, "history-append-only"))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// The same floor by the TARGET record: a record of a history kind is never changed or removed, whatever kind the unit is scoped to
     /// (a history kind owned as a part of another kind passes the scope check but not this one).
     ///

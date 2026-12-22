@@ -211,6 +211,7 @@ impl HostUnit {
     }
 
     async fn written(&self, batch: Vec<Write>) -> Result<ChangeRef, Refusal> {
+        self.append_only_plan()?;
         let mut writes = Vec::with_capacity(batch.len());
         let mut head = String::new();
         let mut parts = Vec::new();
