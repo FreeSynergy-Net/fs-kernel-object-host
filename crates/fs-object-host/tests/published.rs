@@ -130,7 +130,7 @@ fn the_seat_may_read_and_may_not_send_a_write_word() {
 fn a_record_born_later_is_read_and_a_trashed_one_is_gone() {
     let w = publishing("pub-life", &["conversations"]);
     let (n, _live) = neighbour(&w);
-    assert!(w.ids(&n, "conversations").is_empty());
+    assert_eq!(w.ids(&n, "conversations"), Vec::<String>::new());
     let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
     assert!(w.sees(&n, "conversations", &c), "born later, read at once");
     assert!(
