@@ -29,6 +29,18 @@ pub mod reason {
     pub const NATIVE_SECRET_PARAM: &str = "host.start.native-secret-param";
     /// A word the sheet declares that no handler answers (neither a shared word nor a native one).
     pub const DECLARED_WITHOUT_HANDLER: &str = "host.start.declared-without-handler";
+    /// The sheet's `host` line is not `>= x[.y[.z]]`.
+    pub const HOST_LINE: &str = "host.sheet.host-line";
+    /// The sheet needs a newer host than this binary.
+    pub const HOST_TOO_OLD: &str = "host.sheet.host-too-old";
+    /// The sheet's `module` differs from the name the signed catalog entry grants (or the name asked at the start).
+    pub const NAME_MISMATCH: &str = "host.sheet.name-mismatch";
+    /// The module name is reserved (vault, account, person, every native module).
+    pub const RESERVED_NAME: &str = "host.sheet.reserved-name";
+    /// The module name is claimed by more than one package.
+    pub const DUPLICATE_CLAIM: &str = "host.sheet.duplicate-claim";
+    /// The sheet's file does not belong to the package that was granted the name.
+    pub const NOT_THE_OWNER: &str = "host.sheet.not-the-owner";
 }
 
 /// The most parts one owned field of a record holds when its sheet names no `max_parts` of its own. A default as data; a sheet may

@@ -7,6 +7,7 @@
 //! A kind NAME or a command KEY never stands in this code: both are data of the sheet (the resolved kind and the declared kind).
 //! Rights are not here: the door asked before. What this crate decides at start is only whether it can serve at all (fail closed).
 
+mod admit;
 mod bindings;
 mod by;
 mod changes;
@@ -33,6 +34,7 @@ mod start;
 mod store_shelf;
 mod unit;
 
+pub use self::admit::{Grants, HostVersion, SheetClaim, StaticGrants, admit, host_need};
 pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
 pub use self::declare::{audience_of, declaration_of, facts_of};
 pub use self::handler::WordHandler;
