@@ -94,3 +94,25 @@ fn the_path_match_names_segments_not_prefixes_and_a_native_param_can_be_asked() 
     let other = KindName::parse("Elsewhere").unwrap();
     assert!(secrets.names_secret(&other, "token") && !secrets.names_secret(&other, "title"));
 }
+
+#[test]
+fn a_secret_that_belongs_to_an_owned_part_is_refused_through_the_parent() {
+    use fs_kernel_interfaces::object::KindName;
+    use fs_object_host::{HostedKind, SecretArgs};
+    use std::sync::Arc;
+    let part = TypeDescription::new("Part", "parts", "as2:Note", "Part")
+        .field(FieldDescription::new("pin", BasicType::Secret));
+    let parent = TypeDescription::new("Holder", "holders", "as2:Note", "Holder")
+        .field(FieldDescription::new("title", BasicType::Text).required());
+    let hosted = |key: &str, d: TypeDescription| HostedKind {
+        key: key.into(),
+        kind: Arc::new(ResolvedKind::new(d)),
+        forms: vec![],
+    };
+    let secrets = SecretArgs::from_kinds(&[hosted("part", part), hosted("holder", parent)]);
+    let holder = KindName::parse("Holder").unwrap();
+    for path in ["pin", "parts[0].pin", "parts.pin", "parts[3].x.pin"] {
+        assert!(secrets.names_secret(&holder, path), "{path}");
+    }
+    assert!(!secrets.names_secret(&holder, "title"));
+}

@@ -62,14 +62,16 @@ impl SecretArgs {
     }
 
     /// Whether `path` names a secret field of the kind `kind` at any depth: resolved like the words resolve an argument (`find_field`, so an
-    /// alias counts), or a segment of the path (split at `.`, `[` and `]`) is a secret field name. A kind that is not known is judged against
-    /// the secret names of ALL kinds (fail closed).
+    /// alias counts), or a segment of the path (split at `.`, `[` and `]`) is a secret field name. Every name is also judged against the secret
+    /// names of ALL kinds (fail closed: an owned part's secret is reached through the parent).
     #[must_use]
     pub fn names_secret(&self, kind: &KindName, param: &str) -> bool {
         let known = self.kinds.get(kind.as_str());
-        let hit = |name: &str| match known {
-            Some(k) => resolves_to_secret(k, name) || secret_names(k).any(|n| n == name),
-            None => self.all.contains(name),
+        // A name is judged against the kind itself (resolved like the words resolve it) AND against the secret names of ALL kinds: a path
+        // that reaches an owned part (`parts[0].pin`) names a field of ANOTHER kind. Fail closed: a plain field that shares its name with
+        // the secret of another hosted kind is refused too.
+        let hit = |name: &str| {
+            self.all.contains(name) || known.is_some_and(|k| resolves_to_secret(k, name))
         };
         hit(param)
             || param
