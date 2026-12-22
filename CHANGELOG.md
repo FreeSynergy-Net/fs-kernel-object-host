@@ -4,7 +4,7 @@ Version = tag.
 
 ## 0.4.6
 
-- Added: a kind of the sheet may list its forms in the key `forms = ["<name>@<version>", ...]` (a sheet module without a `forms.json`, such as task and clock); a page asked for one of them answers from that kind. Added `derived_forms(commands)`: the entries such a form would have in a `forms.json` (name, version, type word, map with items/label/columns, fields as Basic words; a secret field is never listed). The carrier to the starter is a new interfaces word (card, C6).
+- Added: a kind of the sheet may list its forms in the key `forms = ["<name>@<version>", ...]` (a sheet module without a `forms.json`, such as task and clock); a page asked for one of them answers from that kind. Added `derived_forms(commands)`: the entries such a form would have in a `forms.json` (name, version, type word, map with items/label/columns, fields as Basic words; a secret field is never listed). The label of a derived form is a listed field (a secret or unknown `names` falls back to the first listed one); a secret field by either mark (basic `secret` or `"secret": true`) is never listed. Changed (behaviour): a form named by two kinds does not start (`host.sheet.form-twice`), and a `forms` entry without `@` is no form. The carrier to the starter is a new interfaces word (card, C6).
 
 ## 0.4.5
 

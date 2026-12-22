@@ -102,3 +102,65 @@ fn a_kind_without_forms_key_derives_no_entry_and_a_listed_one_derives_its_entry(
     assert_eq!(entries[0]["type"], "Recipe");
     assert!(entries[0]["fields"]["recipeYield"].is_string());
 }
+
+fn with_fields(extra: serde_json::Value) -> String {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
+    let fields = root["kinds"][0]["fields"].as_array_mut().expect("fields");
+    fields.push(extra);
+    root.to_string()
+}
+
+#[test]
+fn a_secret_field_by_either_mark_is_in_no_column_and_no_field_of_a_derived_form() {
+    for field in [
+        serde_json::json!({"name": "pin", "basic": "secret"}),
+        serde_json::json!({"name": "pin", "basic": "text", "secret": true}),
+    ] {
+        let entries = fs_object_host::derived_forms(&with_fields(field));
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0]["fields"].get("pin").is_none());
+        assert!(!entries[0].to_string().contains("pin"));
+    }
+}
+
+#[test]
+fn a_secret_naming_field_never_becomes_the_label() {
+    let mut root: serde_json::Value = serde_json::from_str(&with_fields(
+        serde_json::json!({"name": "pin", "basic": "secret"}),
+    ))
+    .expect("parses");
+    root["kinds"][0]["names"] = serde_json::json!("pin");
+    let entries = fs_object_host::derived_forms(&root.to_string());
+    assert_ne!(entries[0]["map"]["label"], "pin");
+    assert!(
+        entries[0]["fields"]
+            .get(entries[0]["map"]["label"].as_str().unwrap())
+            .is_some()
+    );
+}
+
+#[test]
+fn a_form_without_an_at_is_no_form() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    root["kinds"][0]["forms"] = serde_json::json!(["plain"]);
+    let kinds = JsonSheet::new("recipe", &root.to_string(), "")
+        .kinds()
+        .expect("reads");
+    assert!(kinds[0].forms.iter().all(|f| f.contains('@')));
+}
+
+#[test]
+fn a_form_listed_by_two_kinds_is_refused() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    let mut second = root["kinds"][0].clone();
+    second["kind"] = serde_json::json!("others");
+    second["object"] = serde_json::json!("Other");
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
+    second["forms"] = serde_json::json!(["rows@1.0.0"]);
+    root["kinds"].as_array_mut().expect("kinds").push(second);
+    let said = JsonSheet::new("recipe", &root.to_string(), "")
+        .kinds()
+        .err();
+    assert!(said.is_some(), "two kinds listing one form must not start");
+}

@@ -160,46 +160,18 @@ impl SheetSource for JsonSheet {
             hosted.push(HostedKind {
                 key: key.clone(),
                 kind: std::sync::Arc::new(resolved),
-                forms: forms_of(&forms, entry),
+                forms: crate::form_entries::forms_of(&forms, entry),
             });
+        }
+        // One form belongs to ONE kind: a page asked for it must not guess between two.
+        let mut seen = BTreeSet::new();
+        for h in &hosted {
+            if let Some(twice) = h.forms.iter().find(|f| !seen.insert((*f).clone())) {
+                return Err(bad("host.sheet.form-twice", &h.key, twice));
+            }
         }
         Ok(hosted)
     }
-}
-
-/// The forms that list the type of `entry`: those of `forms.json` whose `type` is the type name, and the names the kind itself
-/// lists in its `forms` key (a sheet module without a `forms.json`).
-fn forms_of(forms: &Value, entry: &Value) -> Vec<String> {
-    let object = entry
-        .get("object")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let own = entry
-        .get("forms")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(String::from);
-    let mut listed: Vec<String> = forms
-        .as_array()
-        .map(|all| {
-            all.iter()
-                .filter(|f| f.get("type").and_then(Value::as_str) == Some(object))
-                .filter_map(|f| {
-                    let name = f.get("name").and_then(Value::as_str)?;
-                    let version = f.get("version").and_then(Value::as_str)?;
-                    Some(format!("{name}@{version}"))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    for name in own {
-        if !listed.contains(&name) {
-            listed.push(name);
-        }
-    }
-    listed
 }
 
 fn resolved_of(

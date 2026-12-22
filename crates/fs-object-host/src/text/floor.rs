@@ -20,3 +20,13 @@ pub(crate) fn is_secret_text(field: &Value) -> bool {
             .and_then(Value::as_bool)
             .unwrap_or(false)
 }
+
+/// Whether this field entry of the sheet is secret by EITHER mark (the basic type `secret`, or `"secret": true` on any field): one
+/// test for everything that LISTS fields (the derived form entries); such a field is never named, never a column, never in `fields`.
+pub(crate) fn is_secret_field(field: &Value) -> bool {
+    field.get("basic").and_then(Value::as_str) == Some("secret")
+        || field
+            .get("secret")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+}

@@ -6,6 +6,8 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::text::floor::is_secret_field;
+
 /// The entries of every form the kinds of `commands` (the text of `commands.json`) list in their `forms` key.
 /// Text that is not the emitted JSON gives none: the kinds of the sheet refuse it first.
 #[must_use]
@@ -31,11 +33,13 @@ fn entries_of(kind: &Value) -> Vec<Value> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
+        // Floor: a secret field (either mark) is never listed in a form (it is shown only to a person at their own connection).
+        .filter(|f| !is_secret_field(f))
         .filter_map(|f| Some((f.get("name")?.as_str()?, f.get("basic")?.as_str()?)))
-        // Floor: a secret field is never listed in a form (it is shown only to a person at their own connection).
-        .filter(|(_, basic)| *basic != "secret")
         .collect();
+    // The label is a LISTED field: `names` only when it is one (a secret or unknown naming field falls back to the first listed one).
     let label = text("names")
+        .filter(|n| fields.iter().any(|(name, _)| name == n))
         .or_else(|| fields.first().map(|(name, _)| *name))
         .unwrap_or_default();
     let columns: Vec<&str> = fields
@@ -63,4 +67,41 @@ fn entries_of(kind: &Value) -> Vec<Value> {
             })
         })
         .collect()
+}
+
+/// The forms that list the type of `entry`: those of `forms.json` whose `type` is the type name, and the names the kind itself
+/// lists in its `forms` key (a sheet module without a `forms.json`).
+pub(crate) fn forms_of(forms: &Value, entry: &Value) -> Vec<String> {
+    let object = entry
+        .get("object")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let own = entry
+        .get("forms")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        // A form is `name@version`; a name without the `@` is no form (the derived entries skip it too).
+        .filter(|n| n.contains('@'))
+        .map(String::from);
+    let mut listed: Vec<String> = forms
+        .as_array()
+        .map(|all| {
+            all.iter()
+                .filter(|f| f.get("type").and_then(Value::as_str) == Some(object))
+                .filter_map(|f| {
+                    let name = f.get("name").and_then(Value::as_str)?;
+                    let version = f.get("version").and_then(Value::as_str)?;
+                    Some(format!("{name}@{version}"))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    for name in own {
+        if !listed.contains(&name) {
+            listed.push(name);
+        }
+    }
+    listed
 }
