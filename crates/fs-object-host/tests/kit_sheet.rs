@@ -30,7 +30,7 @@ fn lines(outcome: &KitOutcome) -> Vec<String> {
 
 #[test]
 fn every_derived_row_holds_on_the_fixture_modules() {
-    for module in ["messaging", "tasks", "games", "memo", "film"] {
+    for module in ["messaging", "tasks", "games", "memo", "film", "recipe"] {
         let out = outcome(module, "all-ok");
         let all = lines(&out);
         assert!(all.len() > 8, "{module}: {all:?}");

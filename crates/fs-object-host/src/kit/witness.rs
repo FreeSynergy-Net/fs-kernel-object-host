@@ -194,3 +194,24 @@ fn build(
         id,
     })
 }
+
+/// A fitting sample of a `measure` field of `hosted`: `1` in the first unit of its dimension (a dimensionless field takes the plain
+/// `1`); `None` for any other field. The plain sample of [`plain_fields`] cannot know the dimension registry of the kind.
+pub(crate) fn measure_sample(hosted: &crate::HostedKind, field: &str) -> Option<String> {
+    let described = hosted.kind.description().find_field(field)?;
+    if described.basic != fs_kernel_types::BasicType::Measure {
+        return None;
+    }
+    let unit = described
+        .dimension
+        .as_ref()
+        .and_then(|name| {
+            let all = fs_kernel_types::Dimensions::standard(&fs_kernel_types::UcumTable).ok()?;
+            all.get(name)?
+                .units()
+                .next()
+                .map(|(unit, _)| unit.to_string())
+        })
+        .unwrap_or_else(|| "ucum:1".to_owned());
+    Some(format!("1 {unit}"))
+}

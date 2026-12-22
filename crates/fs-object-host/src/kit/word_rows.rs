@@ -104,7 +104,12 @@ pub(super) fn words(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
             .into_iter()
             .filter(|(name, _)| !read_only(hosted, name) && !secret(hosted, name))
             .filter(|(name, _)| required(hosted, name))
-            .map(|(n, v)| (n, v.concat()))
+            .map(|(n, v)| {
+                (
+                    n.clone(),
+                    super::witness::measure_sample(hosted, &n).unwrap_or_else(|| v.concat()),
+                )
+            })
             .collect();
         for field in hosted
             .kind
@@ -143,7 +148,10 @@ pub(super) fn required_args(
         .filter(|(name, _)| {
             !read_only(hosted, name) && !secret(hosted, name) && required(hosted, name)
         })
-        .map(|(n, v)| (n, v.concat()))
+        .map(|(n, v)| {
+            let value = super::witness::measure_sample(hosted, &n).unwrap_or_else(|| v.concat());
+            (n, value)
+        })
         .collect()
 }
 
