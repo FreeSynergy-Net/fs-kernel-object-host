@@ -257,12 +257,12 @@ impl ServiceStart for HostService {
 }
 
 impl HostService {
-    /// The in-memory host of the kit: the sheet's host over an empty store owned by a fresh person, no sample rows, group membership asked
-    /// of `groups` (a fake). Never a host a user talks to.
+    /// The in-memory host of the kit and of the rows: the sheet's host over an empty store owned by a fresh person, no sample rows, group
+    /// membership asked of `groups` (a fake). Never a host a user talks to.
     ///
     /// # Errors
     /// The sheet is not readable or not a start (the text names the reason word).
-    pub(crate) fn kit_host(
+    pub fn in_memory(
         &self,
         groups: Arc<dyn GroupRights>,
     ) -> io::Result<(ObjectHost, Arc<dyn Store>, PersonRef)> {

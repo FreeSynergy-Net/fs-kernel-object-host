@@ -47,7 +47,7 @@ impl World {
         let group = format!("urn:uuid:{}", ObjectId::new());
         let groups = StaticGroups::default().with(&group, &alice.id.canonical());
         let (host, store, me) = service
-            .kit_host(Arc::new(groups))
+            .in_memory(Arc::new(groups))
             .map_err(|e| e.to_string())?;
         let sheet = service.kit_sheet().map_err(|e| e.to_string())?;
         let sheet = serde_json::from_str(&sheet.commands).map_err(|e| e.to_string())?;

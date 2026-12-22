@@ -6,6 +6,7 @@ pub mod fixture;
 pub mod parts;
 pub mod publication;
 pub mod samples;
+pub mod sees;
 pub mod texts;
 
 #[cfg(unix)]

@@ -190,7 +190,7 @@ impl ObjectHost {
     }
 
     /// The kinds the host serves.
-    pub(crate) fn hosted(&self) -> &[HostedKind] {
+    pub fn hosted(&self) -> &[HostedKind] {
         &self.kinds
     }
 
