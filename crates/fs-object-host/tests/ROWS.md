@@ -18,5 +18,19 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | R9 | naming field names the envelope; `trashed` is an index field, not content | kit_rows.rs `r9_...` | covered |
 | R10 | an old key is not served today | kit_rows.rs `r10_an_old_key_is_not_served_today` | covered |
 | R10 | old key resolves to its primary BEFORE the door check, never bypasses a right | kit_rows.rs `r10_an_old_key_resolves_...` | IGNORED (security must `old_keys`) |
+| R-O1 | create a parent with 3 parts: three distinct ids, in order (Movie credits, ShownText languages) | owned_parts.rs `r_o1_...` | covered (built) |
+| R-O2 | read the parent: parts nested in order, no flat id list | owned_parts.rs `r_o2_...` | covered (built) |
+| R-O3 | a part is not readable alone: its form is an unknown form; update/delete/restore/purge on a part id answer like an id that is not there | owned_parts.rs `r_o3_...` | covered (built; fails without the gate in `HostUnit::object`) |
+| R-O4 | update: one changed, one added, one dropped: list equals the sent list, unchanged ids stay, the dropped part is gone | owned_parts.rs `r_o4_...` | covered (built) |
+| R-O5 | a bad part (missing required, wrong choice) refuses the whole write, nothing stored (create and update) | owned_parts.rs `r_o5_...` | covered (built) |
+| R-O6 | stale `expect` of the parent writes nothing | owned_parts.rs `r_o6_...` | covered (built) |
+| R-O7 | trash/restore/purge move parent and parts together; the parts are gone after purge | owned_parts.rs `r_o7_...`; owned_parts_native.rs `trash_restore_purge_carry_parts_...` | covered (words already did it; proven for composed parts) |
+| R-O8 | the parts follow the parent's rights through the door; a person who sees no parent sees no part; changes name the parent only | owned_parts_door.rs `r_o8_...` | covered (built) |
+| R-O9 | the secret floor through the parent (`context[0].pin`) | owned_parts.rs `r_o9_...`; kit_secret_rows.rs, secret_through_host.rs | covered (already worked) |
+| R-O10 | a part id is valid only together with its parent (another parent's part id, an id on a create) | owned_parts.rs `r_o10_...` | covered (built) |
+| R-O11 | `max_parts` is data under a floor (`PARTS_HARD_MAX`), default `PARTS_DEFAULT_MAX` | owned_parts.rs `r_o11_...`; owned_parts_native.rs `the_most_parts_hold_for_the_helpers_too` | covered (built) |
+| R-O12 | a one-value owned field takes one part (help-context-like) | owned_parts.rs `r_o12_...` | covered (built) |
+| R-O13 | route B: a plain create/update carrying a `read_only` owned field is refused; natives write parts in one unit (`create_with_parts`, `add_part`, `set_part`), a read-only part field is set at create and refused on update | owned_parts_native.rs | covered (built) |
+| R-O14 | undo of an update brings the dropped part back with the parent; a purged unit is not revertible | owned_parts_native.rs `undoing_an_update_...` | covered (built) |
 
 Not testable without a change in src/: a Run-origin sender (`in_run`) on the shared words (the `Audience::not_ai()` card needs it).
