@@ -47,7 +47,7 @@ impl Handler<HostUnit> for WordHandler {
         Box::pin(async move {
             // Floor (H3): a field of the basic type `secret` never goes through the host. The value would enter the store, the revision, the
             // change log and the feed; only a native handler of the module touches it. Refused BEFORE the word runs, nothing is written.
-            if self.secrets.carries(sent) {
+            if self.secrets.carries_command(sent) {
                 return Err(Refusal::saying(
                     &kinds::BAD_ARGUMENTS,
                     "secret-through-host",

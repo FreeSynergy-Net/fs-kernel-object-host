@@ -79,13 +79,18 @@ fn a_nested_or_structured_path_of_the_secret_is_refused_too() {
 }
 
 #[test]
-fn the_path_match_names_segments_not_prefixes() {
+fn the_path_match_names_segments_not_prefixes_and_a_native_param_can_be_asked() {
+    use fs_kernel_interfaces::object::KindName;
     use fs_object_host::SecretArgs;
     let secrets = SecretArgs::of_kind(&std::sync::Arc::new(kind_with_secret()));
+    let note = KindName::parse("Note").unwrap();
     for yes in ["token", "token.x", "token[0]", "a.token", "a[1].token.b"] {
-        assert!(secrets.names(yes), "{yes}");
+        assert!(secrets.names_secret(&note, yes), "{yes}");
     }
     for no in ["title", "tokens", "mytoken", "title.token_hint", ""] {
-        assert!(!secrets.names(no), "{no}");
+        assert!(!secrets.names_secret(&note, no), "{no}");
     }
+    // a kind that is not known is judged against every secret name (fail closed)
+    let other = KindName::parse("Elsewhere").unwrap();
+    assert!(secrets.names_secret(&other, "token") && !secrets.names_secret(&other, "title"));
 }

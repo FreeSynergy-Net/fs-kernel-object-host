@@ -5,67 +5,100 @@
 //! `token.x`, `token[0]`, `owned.token` and `owned[2].token` all name the field `token`, so a nested or structured form of the path
 //! never gets round the exact-name check.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use fs_kernel_interfaces::object::Stamped;
+use fs_kernel_interfaces::object::{CheckedName as _, KindName, Stamped};
 use fs_record_words::ResolvedKind;
 use fs_types::BasicType;
 
-/// The names of the secret fields a command must not carry.
+use crate::HostedKind;
+
+/// The secret fields of every hosted kind, asked by the NAME of the kind a command is for.
 #[derive(Clone, Default)]
 pub struct SecretArgs {
-    names: BTreeSet<String>,
-    /// The kind itself: a name is also resolved the way the words resolve an argument (`find_field`), so any spelling the words accept
-    /// for a secret field is refused here too, now or later.
-    kind: Option<Arc<ResolvedKind>>,
+    kinds: BTreeMap<String, Arc<ResolvedKind>>,
+    /// Every secret field name of every kind: a command for a kind that is not known is judged against all of them (fail closed).
+    all: BTreeSet<String>,
+}
+
+fn secret_names(kind: &ResolvedKind) -> impl Iterator<Item = String> + '_ {
+    kind.description()
+        .fields
+        .iter()
+        .filter(|f| f.basic == BasicType::Secret)
+        .map(|f| f.name.clone())
+}
+
+fn resolves_to_secret(kind: &ResolvedKind, name: &str) -> bool {
+    kind.description()
+        .find_field(name)
+        .is_some_and(|f| f.basic == BasicType::Secret)
 }
 
 impl SecretArgs {
-    /// The secret fields of one hosted kind.
+    /// The floor of the hosted kinds.
+    #[must_use]
+    pub fn from_kinds(kinds: &[HostedKind]) -> Self {
+        let mut out = Self::default();
+        for k in kinds {
+            out.add(&k.kind);
+        }
+        out
+    }
+
+    /// The floor of ONE kind (the word handler of that kind asks it).
     #[must_use]
     pub fn of_kind(kind: &Arc<ResolvedKind>) -> Self {
-        let names = kind
-            .description()
-            .fields
-            .iter()
-            .filter(|f| f.basic == BasicType::Secret)
-            .map(|f| f.name.as_str().to_owned())
-            .collect();
-        Self {
-            names,
-            kind: Some(Arc::clone(kind)),
-        }
+        let mut out = Self::default();
+        out.add(kind);
+        out
     }
 
-    /// Whether `path` names a secret field, at any depth: a segment of the path (split at `.`, `[` and `]`) is a secret field name.
+    fn add(&mut self, kind: &Arc<ResolvedKind>) {
+        self.all.extend(secret_names(kind));
+        self.kinds
+            .insert(kind.description().name.clone(), Arc::clone(kind));
+    }
+
+    /// Whether `path` names a secret field of the kind `kind` at any depth: resolved like the words resolve an argument (`find_field`, so an
+    /// alias counts), or a segment of the path (split at `.`, `[` and `]`) is a secret field name. A kind that is not known is judged against
+    /// the secret names of ALL kinds (fail closed).
     #[must_use]
-    pub fn names(&self, path: &str) -> bool {
-        let resolves_to_secret = |name: &str| {
-            self.kind.as_ref().is_some_and(|k| {
-                k.description()
-                    .find_field(name)
-                    .is_some_and(|f| f.basic == BasicType::Secret)
-            })
+    pub fn names_secret(&self, kind: &KindName, param: &str) -> bool {
+        let known = self.kinds.get(kind.as_str());
+        let hit = |name: &str| match known {
+            Some(k) => resolves_to_secret(k, name) || secret_names(k).any(|n| n == name),
+            None => self.all.contains(name),
         };
-        resolves_to_secret(path)
-            || path
+        hit(param)
+            || param
                 .split(['.', '[', ']'])
                 .filter(|s| !s.is_empty())
-                .any(|segment| self.names.contains(segment) || resolves_to_secret(segment))
+                .any(hit)
     }
 
-    /// Whether the command carries an argument for a secret field.
+    /// Whether the command carries an argument for a secret field of the kind it is for.
     #[must_use]
-    pub fn carries(&self, sent: &Stamped) -> bool {
-        sent.command().what.args.iter().any(|a| self.names(&a.path))
+    pub fn carries(&self, kind: &KindName, sent: &Stamped) -> bool {
+        sent.command()
+            .what
+            .args
+            .iter()
+            .any(|a| self.names_secret(kind, &a.path))
+    }
+
+    /// Whether the command carries one, by the kind the command itself names (the word handler of a kind asks this).
+    #[must_use]
+    pub fn carries_command(&self, sent: &Stamped) -> bool {
+        self.carries(&sent.command().kind, sent)
     }
 }
 
 impl std::fmt::Debug for SecretArgs {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SecretArgs")
-            .field("names", &self.names)
+            .field("kinds", &self.kinds.keys().collect::<Vec<_>>())
             .finish_non_exhaustive()
     }
 }
