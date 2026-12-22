@@ -73,18 +73,36 @@ fn an_unrelated_extends_changes_nothing() {
     .expect("starts");
 }
 
-/// An extension of an extension is a history kind too: it must obey the same rules.
+/// Both spellings of the base (its word and its object name) mark a history kind: neither escapes the rules.
+#[test]
+fn both_spellings_of_the_base_mark_a_history_kind() {
+    for spelling in ["history-entry", "HistoryEntry"] {
+        // started with no word and stamped fields: it starts
+        started(&format!("hist-spell-ok-{spelling}"), |marks| {
+            marks["extends"] = json!([spelling]);
+        })
+        .expect("starts");
+        // the same spelling on a kind that keeps its words: no start
+        let said = started(&format!("hist-spell-bad-{spelling}"), |marks| {
+            marks["extends"] = json!([spelling]);
+            marks["sets"] = json!([{ "set": "records", "version": 1 }]);
+        })
+        .err()
+        .expect("no start");
+        assert!(said.contains("host.sheet.history"), "{spelling}: {said}");
+    }
+}
+
+/// An extension of an extension is a history kind too: the FIRST sheet starts, the SECOND (a kind that extends the first by its object name
+/// and keeps its words) does not.
 #[test]
 fn an_extension_of_an_extension_obeys_the_same_rules() {
-    let said = started("hist-chain", |marks| {
-        marks["object"] = json!("LogEntry");
-    })
-    .and_then(|_| {
-        world_edited("messaging", "hist-chain-2", |sheet| {
-            entry(sheet, |marks| marks["object"] = json!("LogEntry"));
-            // a second kind that extends the first by its object name keeps a shared word: no start
-            sheet["kinds"][0]["extends"] = json!(["LogEntry"]);
-        })
+    let extension = |marks: &mut Value| marks["object"] = json!("LogEntry");
+    started("hist-chain", extension).expect("the first extension starts");
+    let said = world_edited("messaging", "hist-chain-2", |sheet| {
+        entry(sheet, extension);
+        // the kind `conversations` keeps its words and extends the extension by its object name
+        sheet["kinds"][0]["extends"] = json!(["LogEntry"]);
     })
     .err()
     .expect("no start");
@@ -132,4 +150,18 @@ fn an_entry_kind_is_read_by_the_ordinary_paths_under_sees() {
             "no write word {word} is offered"
         );
     }
+}
+
+/// A nested path of a secret is stripped, and so is a plain field that carries the secret name of ANOTHER hosted kind (fail closed).
+#[test]
+fn the_guard_strips_nested_paths_and_the_names_of_other_kinds() {
+    let w = world("messaging", "hist-guard-2");
+    let guard = SecretArgs::from_kinds(w.parts.hosted());
+    let mut fields = Fields::new();
+    fields.insert("title".into(), vec!["kept".into()]);
+    fields.insert("parts[0].secretNote".into(), vec!["s3cret".into()]);
+    fields.insert("secretNote".into(), vec!["also".into()]);
+    // `secretNote` is a secret of the kind Message; on the kind Conversation it is stripped too
+    let kept = guard.stripped(&KindName::parse("Conversation").unwrap(), &fields);
+    assert_eq!(kept.keys().collect::<Vec<_>>(), vec!["title"]);
 }

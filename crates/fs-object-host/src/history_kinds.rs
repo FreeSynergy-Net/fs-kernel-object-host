@@ -15,8 +15,9 @@ use crate::limits::reason;
 use crate::start::problem;
 use crate::{HostedKind, JsonSheet, StartProblem};
 
-/// The word of the sheet that names the base kind.
-const BASE: &str = "history-entry";
+/// The two spellings that name the base kind in an `extends` list: its word and its object name (a sheet may write either; neither
+/// may escape the rules).
+const BASES: [&str; 2] = ["history-entry", "HistoryEntry"];
 
 /// The stamped fields of the base kind and their types.
 const STAMPED: [(&str, BasicType); 2] = [("at", BasicType::DateTime), ("by", BasicType::Reference)];
@@ -48,7 +49,7 @@ impl JsonSheet {
                 .filter_map(|v| v.as_str().map(str::to_owned))
                 .collect()
         };
-        let mut names: BTreeSet<String> = BTreeSet::from([BASE.to_owned()]);
+        let mut names: BTreeSet<String> = BASES.iter().map(|b| (*b).to_owned()).collect();
         let mut found = BTreeSet::new();
         loop {
             let before = found.len();
