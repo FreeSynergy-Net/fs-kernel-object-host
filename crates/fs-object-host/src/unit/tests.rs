@@ -1,4 +1,7 @@
 //! The one row that needs the private state of the unit: a poisoned `dropped` lock refuses the purge (fail closed).
+//!
+//! Pattern: Guard - a lock that cannot be read refuses the purge, never an empty list.
+//! Deviation: none.
 use super::*;
 
 #[test]
