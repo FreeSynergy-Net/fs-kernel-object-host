@@ -8,11 +8,11 @@ use fs_kernel_interfaces::module::{
     Actor, Applied, Caller, ChangesQuery, Context, ModuleRead as _, PageQuery, Refusal,
 };
 use fs_kernel_interfaces::object::{CheckedName as _, Command, CommandKey, Handler as _, KindName};
+use fs_kernel_types::{BasicValue as _, PersonArt, PersonRef, Reference, Utc};
 use fs_object_host::{HostService, ObjectHost, StaticGroups};
 use fs_objects::{By, Envelope, ObjectId, Store, StoredObject, Write};
 use fs_record_words::RecordUnit as _;
 use fs_rpc::handled::Parts as _;
-use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference, Utc};
 use serde_json::Value;
 
 use super::{copy_of_module, runtime, trusting};

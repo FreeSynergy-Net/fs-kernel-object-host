@@ -15,9 +15,9 @@ use fs_kernel_interfaces::object::{
 };
 use std::collections::BTreeMap;
 
+use fs_kernel_types::{ProviderName, Utc};
 use fs_object_host::{AiAccess, AiCeilings, declaration_under};
 use fs_rpc::{AiName, AiReaderProfile, Attested, Caller, Ports, START_COMMAND, Seat, Shipped};
-use fs_types::{ProviderName, Utc};
 use support::*;
 
 struct Profiles(HashMap<String, Permit>);
@@ -37,7 +37,7 @@ fn key(word: &str) -> String {
     format!("{KEY}.{word}")
 }
 
-fn ports(person: &fs_types::PersonRef) -> Ports {
+fn ports(person: &fs_kernel_types::PersonRef) -> Ports {
     let budget = Budget::of([(STEPS, 100), (DEPTH, 5), (SECONDS, 3600)]);
     let keys = WORDS
         .iter()

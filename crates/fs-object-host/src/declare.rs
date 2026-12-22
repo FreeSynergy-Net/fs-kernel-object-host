@@ -7,7 +7,7 @@
 use fs_kernel_interfaces::module::{CommandFacts, Declaration, Refusal, kinds};
 use fs_kernel_interfaces::object::{CommandKey, KindName};
 
-use fs_types::CheckedName as _;
+use fs_kernel_types::CheckedName as _;
 
 use crate::HostedKind;
 use crate::sees::AiCeilings;

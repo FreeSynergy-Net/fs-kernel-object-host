@@ -4,8 +4,8 @@
 
 use std::collections::BTreeSet;
 
+use fs_kernel_types::{BasicType, FieldDescription, TypeDescription};
 use fs_record_words::{Fields, ResolvedKind};
-use fs_types::{BasicType, FieldDescription, TypeDescription};
 use serde_json::json;
 
 use super::*;

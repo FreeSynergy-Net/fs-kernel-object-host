@@ -9,8 +9,10 @@ use fs_kernel_interfaces::function_sets::FunctionSets;
 use fs_kernel_module::{DeclaredKind, read_kinds, read_rights};
 use std::collections::BTreeSet;
 
+use fs_kernel_types::{
+    CheckedName as _, DimensionName, FieldDescription, PartName, TypeDescription,
+};
 use fs_record_words::ResolvedKind;
-use fs_types::{CheckedName as _, DimensionName, FieldDescription, PartName, TypeDescription};
 use serde_json::Value;
 
 use crate::limits::reason;

@@ -11,13 +11,14 @@ fn a_poisoned_dropped_lock_refuses_the_purge() {
     );
     let by = By::new(
         "test",
-        fs_types::PersonRef {
-            id: fs_types::Reference::parse(&format!("urn:uuid:{}", ObjectId::new())).unwrap(),
-            art: fs_types::PersonArt::Person,
+        fs_kernel_types::PersonRef {
+            id: fs_kernel_types::Reference::parse(&format!("urn:uuid:{}", ObjectId::new()))
+                .unwrap(),
+            art: fs_kernel_types::PersonArt::Person,
             abzug: None,
         },
     );
-    let kind = ResolvedKind::new(fs_types::TypeDescription::new(
+    let kind = ResolvedKind::new(fs_kernel_types::TypeDescription::new(
         "Note", "notes", "as2:Note", "Note",
     ));
     let unit = HostUnit::new(store, by).scoped(&kind);

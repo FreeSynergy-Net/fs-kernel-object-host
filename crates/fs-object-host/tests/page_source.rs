@@ -10,9 +10,9 @@ use async_trait::async_trait;
 use fs_kernel_interfaces::module::{
     Actor, Declaration, ModuleRead as _, Page, PageQuery, RecordView, Refusal,
 };
+use fs_kernel_types::CheckedName as _;
 use fs_object_host::{HostUnit, Natives, ObjectHost, PageSource, facts_of, shipped_words};
 use fs_objects::{By, ObjectId, TursoStore};
-use fs_types::CheckedName as _;
 use support::*;
 
 struct Named(&'static str);
@@ -66,7 +66,7 @@ fn started(pages: Vec<Box<dyn PageSource>>) -> Result<ObjectHost, String> {
 
 fn note_kind() -> fs_record_words::ResolvedKind {
     let mut kind = fs_record_words::ResolvedKind::new(description())
-        .naming(fs_types::PartName::parse("title").unwrap())
+        .naming(fs_kernel_types::PartName::parse("title").unwrap())
         .expect("the field exists");
     for word in ["create", "update", "delete", "restore", "purge"] {
         kind = kind.joining(word);

@@ -1,12 +1,12 @@
 //! A field value that IS the text object: one text in every language (`line` / `prose`), parsed once at the edge.
 //!
 //! Pattern: Parse, don't validate (one edge parser, [`TextEdit`], for a door write and a sample) over a Value Object
-//! (`fs_types::Translated<V>`, AS2 `nameMap` / `contentMap`; no type of its own, no parts per language, never one picked language).
+//! (`fs_kernel_types::Translated<V>`, AS2 `nameMap` / `contentMap`; no type of its own, no parts per language, never one picked language).
 //! Deviation: none. The stored side keeps one index key per language in the same object
 //! (see `CHANGELOG.md`); until it is, a `line` or `prose` field is read as a plain text field by the sheet reader.
 //!
 //! The host never picks a language for the caller and never applies a fallback chain (M8): every answer carries the FULL map; which
-//! language a person reads is the text object's job ([`fs_types::Translated::show`]), told the viewer's chain by the form host.
+//! language a person reads is the text object's job ([`fs_kernel_types::Translated::show`]), told the viewer's chain by the form host.
 
 pub(crate) mod args;
 pub mod codec;

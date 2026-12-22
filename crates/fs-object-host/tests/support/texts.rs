@@ -52,7 +52,12 @@ pub fn title(w: &World, id: &str) -> (String, Vec<(String, String)>) {
     let tagged = map
         .entries()
         .iter()
-        .filter_map(|(l, t)| Some((fs_types::BasicValue::canonical(l.as_ref()?), t.clone())))
+        .filter_map(|(l, t)| {
+            Some((
+                fs_kernel_types::BasicValue::canonical(l.as_ref()?),
+                t.clone(),
+            ))
+        })
         .collect();
     (value.text.clone(), tagged)
 }

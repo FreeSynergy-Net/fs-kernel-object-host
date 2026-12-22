@@ -7,10 +7,10 @@
 use std::io;
 use std::sync::Arc;
 
+use fs_kernel_types::PersonRef;
 use fs_objects::Store;
 use fs_rpc::handled::Handled;
 use fs_rpc::{Guarded, Ports};
-use fs_types::PersonRef;
 
 use crate::{HostService, ObjectHost, sees::NoGroups};
 

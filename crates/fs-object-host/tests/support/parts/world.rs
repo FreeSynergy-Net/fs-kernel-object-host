@@ -11,13 +11,13 @@ use fs_kernel_interfaces::module::{
 use fs_kernel_interfaces::object::{
     CheckedName as _, Command, CommandKey, Handler, KindName, Stamped,
 };
+use fs_kernel_types::Utc;
 use fs_object_host::{
     HostedKind, JsonSheet, Natives, ObjectHost, SheetSource as _, declaration_of, facts_of,
     shipped_words,
 };
 use fs_objects::{By, Envelope, ObjectId, Store, StoredObject, TursoStore};
 use fs_rpc::handled::Parts as _;
-use fs_types::Utc;
 
 use super::super::{person_of, rights, runtime, who};
 
@@ -27,7 +27,7 @@ use super::spec::{Sent, Spec, args, fresh};
 pub struct World {
     pub store: Arc<TursoStore>,
     pub host: ObjectHost,
-    pub owner: fs_types::PersonRef,
+    pub owner: fs_kernel_types::PersonRef,
     pub kinds: Vec<HostedKind>,
     pub name: &'static str,
     natives: Vec<&'static str>,

@@ -11,9 +11,9 @@ use fs_kernel_interfaces::module::{Actor, Applied, CommandFacts, Declaration, Re
 use fs_kernel_interfaces::object::{
     CheckedName as _, Command, CommandKey, Handler, Keyed, KindName, Reply, Stamped,
 };
+use fs_kernel_types::Utc;
 use fs_object_host::{HostUnit, Natives, ObjectHost, facts_of, shipped_words};
 use fs_objects::{By, ObjectId, TursoStore};
-use fs_types::Utc;
 use support::*;
 
 struct Native(&'static str);
@@ -33,7 +33,7 @@ impl Handler<HostUnit> for Native {
 /// The kind with every shared word but `delete` (the native replaces it).
 fn kind_without_delete() -> fs_record_words::ResolvedKind {
     let mut kind = fs_record_words::ResolvedKind::new(description())
-        .naming(fs_types::PartName::parse("title").unwrap())
+        .naming(fs_kernel_types::PartName::parse("title").unwrap())
         .expect("the field exists");
     for word in ["create", "update", "restore", "purge"] {
         kind = kind.joining(word);

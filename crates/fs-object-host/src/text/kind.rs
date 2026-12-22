@@ -3,14 +3,14 @@
 //! Pattern: Value object (a kind with its basic type; the ceilings are DATA of the field's sheet entry with a code floor no sheet
 //! lifts). Deviation: none (the sheet words are read in `sheet_words.rs`).
 
-use fs_types::{BasicType, BasicValue as _, MultilineText, Text, TypeProblem};
+use fs_kernel_types::{BasicType, BasicValue as _, MultilineText, Text, TypeProblem};
 
 use crate::limits::{
     TEXT_LANGUAGES_DEFAULT, TEXT_LANGUAGES_HARD_MAX, TEXT_LINE_BYTES, TEXT_PROSE_BYTES,
     TEXT_TOTAL_DEFAULT, TEXT_TOTAL_HARD_MAX,
 };
 
-/// Which text object a field holds: a [`fs_types::Line`] or a [`fs_types::Prose`].
+/// Which text object a field holds: a [`fs_kernel_types::Line`] or a [`fs_kernel_types::Prose`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextKind {
     /// One line in every language (`Translated<Text>`): AS2 `nameMap`.

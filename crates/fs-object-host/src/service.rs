@@ -12,10 +12,10 @@ use std::sync::Arc;
 
 use fs_kernel_rights::RightsCatalog;
 use fs_kernel_service_shell::{About, DataDir, ModuleName, ModuleService, ServiceStart};
+use fs_kernel_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use fs_objects::{ObjectId, OpenOptions, Store, TursoStore};
 use fs_rpc::ServerIdentity;
 use fs_trusted_path::{FileRefusal, SystemPlaces, SystemRefusal};
-use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 
 use crate::limits::{SAMPLES_FILE_MAX, SHEET_FILE_MAX, reason};
 use crate::sample::SampleSet;

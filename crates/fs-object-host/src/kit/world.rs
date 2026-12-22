@@ -11,8 +11,8 @@ use std::sync::Arc;
 use fs_kernel_interfaces::module::{
     Actor, Caller, Context, ModuleRead as _, Page, PageQuery, Refusal,
 };
+use fs_kernel_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use fs_objects::{Envelope, ObjectId, Store, StoredObject, Write};
-use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use serde_json::Value;
 
 use crate::by::by_of;

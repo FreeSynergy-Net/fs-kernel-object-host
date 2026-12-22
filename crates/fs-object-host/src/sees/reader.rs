@@ -6,7 +6,7 @@
 //! named (invited): it never rides on the initiating person's grants. A module seat, a bot and a sender the door could not place read as nobody. Deviation: none.
 
 use fs_kernel_interfaces::module::{Context, Initiator};
-use fs_types::BasicValue as _;
+use fs_kernel_types::BasicValue as _;
 
 /// The seat a reader sits in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

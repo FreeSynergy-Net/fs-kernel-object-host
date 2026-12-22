@@ -8,7 +8,7 @@
 use fs_kernel_interfaces::object::{
     CheckedName as _, KindName, Locked, Offer, Offers, OffersScope, OffersSource, Reply, Resolved,
 };
-use fs_types::{CommandWord, ObjectName};
+use fs_kernel_types::{CommandWord, ObjectName};
 
 use crate::bindings::{Ancestry, Bindings};
 use crate::{HostedKind, shipped_words};

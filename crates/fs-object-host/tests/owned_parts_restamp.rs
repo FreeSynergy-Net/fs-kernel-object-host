@@ -15,10 +15,10 @@ use fs_kernel_interfaces::module::{Actor, Applied, Refusal};
 use fs_kernel_interfaces::object::{
     CheckedName as _, Command, CommandKey, Keyed, KindName, Proof, Reply, Stamped,
 };
+use fs_kernel_types::Utc;
 use fs_object_host::{HostUnit, PartLimits, handlers_with_parts, shipped_words};
 use fs_objects::By;
 use fs_record_words::{RecordWord, ResolvedKind};
-use fs_types::Utc;
 use support::parts::*;
 use support::{rights, runtime, who};
 

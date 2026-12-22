@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use fs_kernel_interfaces::formsource_capnp::form_source;
 use fs_kernel_interfaces::module::Actor;
+use fs_kernel_types::PersonRef;
 use fs_object_host::{ObjectHost, declaration_of, shipped_words};
 use fs_rpc::handled::Handled;
 use fs_rpc::{Caller, FixedPerson, Guarded, Ports};
-use fs_types::PersonRef;
 
 use super::*;
 

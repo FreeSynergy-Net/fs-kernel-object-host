@@ -12,9 +12,9 @@ use fs_kernel_interfaces::object::{
     Budget, CheckedName as _, CommandKey, DEPTH, Frame, Permit, Permits, ProfileRef, Reply,
     SECONDS, STEPS,
 };
+use fs_kernel_types::{ProviderName, Utc};
 use fs_object_host::declaration_of;
 use fs_rpc::{AiName, AiReaderProfile, Attested, Caller, Ports, START_COMMAND, Seat, Shipped};
-use fs_types::{ProviderName, Utc};
 use support::*;
 
 struct Profiles(HashMap<String, Permit>);
@@ -32,7 +32,7 @@ fn word() -> String {
     format!("{KEY}.create")
 }
 
-fn ports(person: &fs_types::PersonRef) -> Ports {
+fn ports(person: &fs_kernel_types::PersonRef) -> Ports {
     let budget = Budget::of([(STEPS, 100), (DEPTH, 5), (SECONDS, 3600)]);
     let keys = [word(), START_COMMAND.to_owned()]
         .into_iter()

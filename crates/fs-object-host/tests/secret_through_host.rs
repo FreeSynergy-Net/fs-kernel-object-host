@@ -4,8 +4,8 @@
 
 mod support;
 
+use fs_kernel_types::{BasicType, CheckedName as _, FieldDescription, PartName, TypeDescription};
 use fs_record_words::ResolvedKind;
-use fs_types::{BasicType, CheckedName as _, FieldDescription, PartName, TypeDescription};
 use support::*;
 
 fn kind_with_secret() -> ResolvedKind {

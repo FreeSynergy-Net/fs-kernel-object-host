@@ -7,10 +7,10 @@ mod support;
 use std::sync::Arc;
 
 use fs_kernel_interfaces::module::{Actor, HiddenReason, ModuleRead, PageQuery};
+use fs_kernel_types::{BasicType, FieldDescription, TypeDescription};
 use fs_object_host::{HostedKind, ObjectHost, declaration_of, shipped_words};
 use fs_objects::{By, Envelope, ObjectId, Store, StoredObject, TursoStore};
 use fs_record_words::ResolvedKind;
-use fs_types::{BasicType, FieldDescription, TypeDescription};
 use support::*;
 
 fn vault_kind() -> HostedKind {

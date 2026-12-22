@@ -9,9 +9,9 @@
 
 use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_kernel_interfaces::object::KindName;
+use fs_kernel_types::{BasicValue as _, CheckedName as _};
 use fs_objects::{Envelope, Query, StoredObject};
 use fs_record_words::{Fields, Stored};
-use fs_types::{BasicValue as _, CheckedName as _};
 
 use super::HostUnit;
 use crate::failure::of_error;

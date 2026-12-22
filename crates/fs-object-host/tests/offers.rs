@@ -7,8 +7,8 @@ mod support;
 use std::collections::BTreeMap;
 
 use fs_kernel_interfaces::object::{CheckedName as _, KindName, OffersScope, OffersSource as _};
+use fs_kernel_types::{CommandWord, ObjectName, WorkflowName};
 use fs_object_host::{Binding, Bindings, HostOffers, NoLocks, SeatLocks, StaticBindings};
-use fs_types::{CommandWord, ObjectName, WorkflowName};
 use support::*;
 
 fn word(w: &str) -> CommandWord {

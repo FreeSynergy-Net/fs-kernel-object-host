@@ -6,8 +6,8 @@ use fs_kernel_interfaces::module::{
     Actor, AiAccess as DoorAi, Initiator, ModuleRead as _, RevisionToken,
 };
 use fs_kernel_interfaces::object::{CheckedName as _, Command, CommandKey, KindName};
+use fs_kernel_types::{BasicType, Utc};
 use fs_rpc::handled::Parts as _;
-use fs_types::{BasicType, Utc};
 
 use super::Line;
 use super::witness::plain_fields;

@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use fs_kernel_interfaces::object::{CheckedName as _, KindName, Stamped};
+use fs_kernel_types::BasicType;
 use fs_record_words::ResolvedKind;
-use fs_types::BasicType;
 
 use crate::HostedKind;
 

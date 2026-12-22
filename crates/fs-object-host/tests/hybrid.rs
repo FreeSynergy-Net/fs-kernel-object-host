@@ -8,13 +8,13 @@ use fs_kernel_interfaces::module::{Applied, CommandFacts, Declaration, Refusal, 
 use fs_kernel_interfaces::object::{
     CommandKey, Handler, Handlers, Keyed, KindName, Reply, Stamped,
 };
+use fs_kernel_types::CheckedName as _;
+use fs_kernel_types::{BasicType, FieldDescription, PartName, TypeDescription};
 use fs_object_host::{
     DeclaredParam, HostUnit, Natives, SecretArgs, StartProblem, declaration_of, handlers_of,
     shipped_words, with_natives,
 };
 use fs_record_words::ResolvedKind;
-use fs_types::CheckedName as _;
-use fs_types::{BasicType, FieldDescription, PartName, TypeDescription};
 use support::*;
 
 /// A native word: answers a test refusal when it runs, so a run that reaches it is told from a run the floor stopped.

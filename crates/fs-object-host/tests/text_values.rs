@@ -3,10 +3,10 @@
 //! The STORED side (the `record_text` table, `expect`, trash/restore/purge, `ask` and `sees` on the whole map) is not built: the store
 //! has no hook for a table of the host (CHANGELOG, report), so its rows are not here.
 
+use fs_kernel_types::Language;
 use fs_object_host::{
     JsonSheet, SheetSource, TextEdit, TextKind, TextLimits, TextMap, TextRefusal, text_codec,
 };
-use fs_types::Language;
 
 fn line() -> TextLimits {
     TextLimits::of(TextKind::Line)
@@ -19,7 +19,7 @@ fn made(entries: &[(Option<&str>, &str)]) -> TextMap {
 }
 
 fn lang(tag: &str) -> Language {
-    use fs_types::BasicValue as _;
+    use fs_kernel_types::BasicValue as _;
     Language::parse(tag).expect("a tag")
 }
 
@@ -193,7 +193,7 @@ fn tx9_the_full_map_whatever_the_viewer() {
     let order: Vec<_> = map
         .entries()
         .iter()
-        .map(|(l, _)| l.as_ref().map(fs_types::BasicValue::canonical))
+        .map(|(l, _)| l.as_ref().map(fs_kernel_types::BasicValue::canonical))
         .collect();
     assert_eq!(order, [Some("de".to_string()), Some("en".to_string())]);
     assert_eq!(

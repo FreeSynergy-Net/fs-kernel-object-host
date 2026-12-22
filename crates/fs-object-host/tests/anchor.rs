@@ -9,10 +9,10 @@ use std::path::PathBuf;
 use fs_kernel_interfaces::formsource_capnp::form_source;
 use fs_kernel_interfaces::module::Actor;
 use fs_kernel_service_shell::{DataDir, ServiceStart as _};
+use fs_kernel_types::PersonRef;
 use fs_object_host::{HostService, ObjectHost};
 use fs_rpc::handled::Handled;
 use fs_rpc::{Caller, Guarded, Ports};
-use fs_types::PersonRef;
 use support::{copy_of_module, person_of, runtime, trusting};
 
 /// A closed copy of the fixture (Windows: a closed-ACL folder), one per test.

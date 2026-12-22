@@ -10,7 +10,7 @@ use fs_kernel_interfaces::module::{
     Allowed, Ask, Context, Denied, HiddenReason, READ_COMMAND, RightsRules,
 };
 use fs_kernel_rights::RightsCatalog;
-use fs_types::{BasicType, PersonRef};
+use fs_kernel_types::{BasicType, PersonRef};
 
 use crate::start::problem;
 use crate::{HostedKind, StartProblem};

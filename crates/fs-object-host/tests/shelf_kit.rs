@@ -8,12 +8,12 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use fs_kernel_interfaces::object::KindName;
+use fs_kernel_types::CheckedName as _;
 use fs_object_host::{
     HostUnit, Layer, RecordName, RecordShelf, ShippedShelf, Source, StoreShelf, WordHandler,
 };
 use fs_objects::{By, Query, Store};
 use fs_record_words::{Fields, RecordUnit as _, Write, WriteKind};
-use fs_types::CheckedName as _;
 use support::*;
 
 fn fields(pairs: &[(&str, &str)]) -> Fields {

@@ -8,8 +8,8 @@
 use fs_kernel_interfaces::module::{
     Page, PageQuery, RecordView, Refusal, RevisionToken, Value, kinds,
 };
+use fs_kernel_types::BasicType;
 use fs_objects::{Query, Store};
-use fs_types::BasicType;
 
 use crate::map::{fields_of, is_trashed, object_id, record_id};
 use crate::sees::{Reading, Session};

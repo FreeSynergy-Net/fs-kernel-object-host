@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex};
 
 use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
 use fs_kernel_interfaces::object::Reply;
+use fs_kernel_types::BasicValue as _;
 use fs_objects::{By, ObjectId, Store, StoredObject, Write as StoreWrite};
 use fs_record_words::{RecordUnit, ResolvedKind, Stored, Write, WriteKind};
-use fs_types::BasicValue as _;
 
 use crate::failure::{of_error, of_outcome};
 use crate::map::DROPPED;
