@@ -65,7 +65,7 @@ fn reads(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
         World::person_cx(&world.bob),
     );
     let before = world.ids(&bob, form).map(|(_, total)| total);
-    let own = world.record(&ty, &plain_fields(entry));
+    let own = world.record(&ty, &sole_fields(entry));
     let own_id = record_id(own.envelope.id);
     world.put(own);
     out.push(line(
@@ -137,8 +137,63 @@ fn reads(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
         let seen =
             futures_executor::block_on(world.host.unit(&alice).scoped(&hosted.kind).get(&id));
         out.push(line("sees.source", key, "get", matches!(seen, Ok(Some(_)))));
+        ai_shared(world, hosted, form, (&id, w.names), out);
     }
     ai_reads(world, hosted, form, &own_id, out);
+}
+
+/// M2b: a record that names someone but the owner is not seen by the owner's AI; once the AI actor itself is named it is.
+fn ai_shared(
+    world: &World,
+    hosted: &HostedKind,
+    form: &str,
+    (named_id, names): (&str, bool),
+    out: &mut Vec<Line>,
+) {
+    let key = hosted.key.as_str();
+    let ty = hosted.kind.description().name.as_str();
+    let reads = world
+        .host
+        .ceilings()
+        .is_some_and(|c| c.effective(ty).reads());
+    if !reads {
+        return;
+    }
+    let ai = World::person_cx(&world.me).as_ai();
+    let actor = format!("{}1000", witness::AI_PREFIX);
+    let sees = |id: &str| {
+        world
+            .ids(&ai, form)
+            .is_ok_and(|(ids, _)| ids.iter().any(|i| i == id))
+    };
+    out.push(line("ai.shared", key, "list", sees(named_id) != names));
+    if names && let Some(w) = witness::of(world, key, &actor, 3) {
+        let id = w.id.clone();
+        for object in w.objects {
+            world.put(object);
+        }
+        out.push(line("ai.invited", key, "list", sees(&id)));
+    }
+}
+
+/// The fields of the kind without its references: a record that names nobody (sole data).
+pub(super) fn sole_fields(
+    entry: &serde_json::Value,
+) -> std::collections::BTreeMap<String, Vec<String>> {
+    let mut fields = plain_fields(entry);
+    for field in entry
+        .get("fields")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if field.get("basic").and_then(serde_json::Value::as_str) == Some("reference")
+            && let Some(name) = field.get("name").and_then(serde_json::Value::as_str)
+        {
+            fields.remove(name);
+        }
+    }
+    fields
 }
 
 fn ai_reads(world: &World, hosted: &HostedKind, form: &str, own_id: &str, out: &mut Vec<Line>) {

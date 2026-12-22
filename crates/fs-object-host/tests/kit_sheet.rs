@@ -75,3 +75,15 @@ fn the_kit_has_an_ai_grant_row_per_grant_field() {
     );
     assert!(all.iter().any(|l| l == "ok ai.grant tasks.team"), "{all:?}");
 }
+
+/// M2b in the generated kit: a record that names someone but the owner is not seen by the owner's AI; invited, it is.
+#[test]
+fn the_kit_has_ai_shared_and_ai_invited_rows() {
+    let all = lines(&outcome("messaging", "ai-shared"));
+    for want in [
+        "ok ai.shared conversations.list",
+        "ok ai.invited conversations.list",
+    ] {
+        assert!(all.iter().any(|l| l == want), "{want}: {all:?}");
+    }
+}

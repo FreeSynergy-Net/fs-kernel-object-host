@@ -179,7 +179,7 @@ fn grant_rows(world: &World, hosted: &HostedKind, entry: &serde_json::Value, out
     }
     let key = format!("{}.update", hosted.key);
     for field in grant_fields(entry) {
-        let record = world.record(&ty, &plain_fields(entry));
+        let record = world.record(&ty, &super::rows::sole_fields(entry));
         let oid = record.envelope.id;
         let id = crate::map::record_id(oid);
         world.put(record);

@@ -103,6 +103,29 @@ impl SeesSource for Stay {
         })
     }
 
+    async fn names_others(&self, look: Look<'_>, record: &StoredObject, owner: &str) -> bool {
+        let fields = fields_of(&record.content);
+        let targets = match &self.on {
+            Some(field) => fields.get(field).cloned().unwrap_or_default(),
+            None => vec![record_id(record.envelope.id)],
+        };
+        let Some(joins) = look
+            .session
+            .scan(look.store, &self.join, look.sees.limits().scan())
+            .await
+        else {
+            return true;
+        };
+        joins.iter().any(|join| {
+            let of = fields_of(&join.content);
+            of.get(&self.of)
+                .is_some_and(|v| v.iter().any(|t| targets.contains(t)))
+                && of
+                    .get(&self.who)
+                    .is_some_and(|v| v.iter().any(|t| t != owner))
+        })
+    }
+
     fn grants(&self) -> Vec<Grant> {
         self.on
             .iter()

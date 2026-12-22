@@ -14,10 +14,14 @@ use crate::map::record_id;
 
 /// The records of a witness and the id of the one the person sees.
 pub(crate) struct Witness {
+    /// Whether the record names someone but its owner (an AI then needs to be named itself).
+    pub(crate) names: bool,
     pub(crate) objects: Vec<StoredObject>,
     pub(crate) id: String,
 }
 
+/// The start of an AI actor id (the stamp of `by_of`).
+pub(crate) const AI_PREFIX: &str = "urn:freesynergy:ai:";
 const START: &str = "2026-01-01T00:00:00Z";
 const LATER: &str = "2026-01-02T00:00:00Z";
 
@@ -101,6 +105,7 @@ fn build(
     let mut fields = plain_fields(entry);
     let mut extra = Vec::new();
     let mut shipped = false;
+    let mut shipped_through = false;
     let mut id_of_target = None;
     if let Some(path) = text("via") {
         match path.split_once('.') {
@@ -118,12 +123,17 @@ fn build(
             }
         }
     } else if let Some(field) = text("group") {
+        // an AI is never a member of a group: no witness for it here
+        if who.starts_with(AI_PREFIX) {
+            return None;
+        }
         fields.insert(field.into(), vec![world.group.clone()]);
     } else if let Some(field) = text("through") {
         let next = key_of_object(world, &target_of(entry, field)?)?;
         let sub = of(world, &next, who, depth.checked_sub(1)?)?;
         fields.insert(field.into(), vec![sub.id.clone()]);
         extra.extend(sub.objects);
+        shipped_through = !sub.names;
     } else if text("by") == Some("self") {
         fields.insert(text("who")?.into(), vec![who.into()]);
     } else if let Some(join) = text("by") {
@@ -171,5 +181,9 @@ fn build(
         extra.push(world.record(&join_object, &join));
     }
     extra.push(record);
-    Some(Witness { objects: extra, id })
+    Some(Witness {
+        names: !(shipped || shipped_through),
+        objects: extra,
+        id,
+    })
 }

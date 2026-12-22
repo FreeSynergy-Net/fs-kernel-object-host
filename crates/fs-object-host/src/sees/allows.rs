@@ -11,7 +11,7 @@ use std::sync::Arc;
 use fs_objects::{Store, StoredObject};
 
 use super::source::{Look, SeesSource, Session};
-use super::{GroupRights, NoGroups, Reader, SeesLimits};
+use super::{GroupRights, NoGroups, Reader, Seat, SeesLimits};
 
 /// Pattern: Specification - the rules of every hosted kind (by type name) and what they need to be asked.
 pub struct Sees {
@@ -86,11 +86,30 @@ impl Sees {
         self.allows_at(look, record).await
     }
 
+    /// Whether any source of the rule of `record` names someone but `owner`.
+    pub(crate) async fn names_others_at(
+        &self,
+        look: Look<'_>,
+        record: &StoredObject,
+        owner: &str,
+    ) -> bool {
+        for source in self.sources_of(&record.content_type) {
+            if source.names_others(look, record, owner).await {
+                return true;
+            }
+        }
+        false
+    }
+
     pub(crate) async fn allows_at(&self, look: Look<'_>, record: &StoredObject) -> bool {
         let Some(person) = look.reader.person() else {
             return false;
         };
-        if self.owner_of(record) == person {
+        // The owner sees. An AI passes as the owner's only for SOLE data: a record that names nobody else. Where anyone else is named
+        // (a participant, a group, a stay, a context that does), the AI ACTOR itself has to be named (invited) by a source below.
+        if self.owner_of(record) == person
+            && (look.reader.seat() != Seat::Ai || !self.names_others_at(look, record, person).await)
+        {
             return true;
         }
         for source in self.sources_of(&record.content_type) {

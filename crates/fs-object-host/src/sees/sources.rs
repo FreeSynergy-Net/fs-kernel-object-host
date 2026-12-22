@@ -33,6 +33,12 @@ impl SeesSource for SelfOnly {
             .is_some_and(|values| values.iter().any(|v| v == person))
     }
 
+    async fn names_others(&self, _look: Look<'_>, record: &StoredObject, owner: &str) -> bool {
+        fields_of(&record.content)
+            .get(&self.who)
+            .is_some_and(|values| values.iter().any(|v| v != owner))
+    }
+
     fn grants(&self) -> Vec<Grant> {
         vec![Grant::new(&self.who, GrantKind::Reader)]
     }
@@ -51,6 +57,10 @@ impl SeesSource for Shipped {
                     .iter()
                     .any(|l| l == Layer::Shipped.index_value() || l == SAMPLE_LAYER)
             })
+    }
+
+    async fn names_others(&self, _look: Look<'_>, _record: &StoredObject, _owner: &str) -> bool {
+        false
     }
 
     fn grants(&self) -> Vec<Grant> {

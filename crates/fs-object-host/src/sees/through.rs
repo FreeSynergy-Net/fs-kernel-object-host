@@ -42,6 +42,27 @@ impl SeesSource for Through {
         false
     }
 
+    async fn names_others(&self, look: Look<'_>, record: &StoredObject, owner: &str) -> bool {
+        let Some(deeper) = look.deeper() else {
+            return true;
+        };
+        let targets = fields_of(&record.content)
+            .remove(&self.field)
+            .unwrap_or_default();
+        for id in targets {
+            let Some(target) = look.session.load(look.store, &id).await else {
+                continue;
+            };
+            // the record it follows belongs to someone else, or itself names someone else
+            if look.sees.owner_of(&target) != owner
+                || look.sees.names_others_at(deeper, &target, owner).await
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     fn grants(&self) -> Vec<Grant> {
         vec![Grant::new(&self.field, GrantKind::Record)]
     }

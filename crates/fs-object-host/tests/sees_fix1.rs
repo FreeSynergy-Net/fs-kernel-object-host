@@ -209,7 +209,10 @@ fn m4_an_ai_never_changes_a_grant_field() {
     let two = w.put(&rec(
         "Task",
         &w.alice,
-        &[("title", &["t"]), ("assignee", &[&alice, &bob])],
+        &[
+            ("title", &["t"]),
+            ("assignee", &[&alice, &bob, "urn:freesynergy:ai:1000"]),
+        ],
     ));
     assert_eq!(
         detail(w.run(&ai_a, "tasks.update", Some(&two), &[("assignee", &alice)])),
@@ -255,7 +258,11 @@ fn m4b_an_ai_never_writes_the_parts_that_grant() {
         &cx(&w.alice),
         "matches.create",
         None,
-        &[("title", "m"), ("seats[0].player", &bob)],
+        &[
+            ("title", "m"),
+            ("seats[0].player", &bob),
+            ("seats[1].player", "urn:freesynergy:ai:1000"),
+        ],
     );
     assert!(by_person.is_ok(), "{by_person:?}");
     let kind = w

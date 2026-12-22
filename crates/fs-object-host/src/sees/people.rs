@@ -81,6 +81,10 @@ impl SeesSource for People {
         false
     }
 
+    async fn names_others(&self, look: Look<'_>, record: &StoredObject, owner: &str) -> bool {
+        self.named(look, record).await.iter().any(|v| v != owner)
+    }
+
     fn grants(&self) -> Vec<Grant> {
         let kind = if self.part.is_some() {
             GrantKind::Part

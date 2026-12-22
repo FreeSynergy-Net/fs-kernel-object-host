@@ -114,6 +114,10 @@ pub trait SeesSource: Send + Sync {
     /// Whether this source lets the reader of `look` see `record`.
     async fn admits(&self, look: Look<'_>, record: &StoredObject) -> bool;
 
+    /// Whether this source resolves to anyone but `owner` for `record` (another person, any group, a stay of someone else): the question
+    /// that decides whether an AI may pass on the owner's say alone. Fail closed: when it cannot tell, it says yes.
+    async fn names_others(&self, look: Look<'_>, record: &StoredObject, owner: &str) -> bool;
+
     /// The fields of THIS record that this source grants sight by.
     fn grants(&self) -> Vec<Grant>;
 }
