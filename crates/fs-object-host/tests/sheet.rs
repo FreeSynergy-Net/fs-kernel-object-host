@@ -68,3 +68,24 @@ fn no_forms_text_is_a_sheet_without_forms() {
         .expect("reads");
     assert_eq!(kinds[0].forms.len(), 0);
 }
+
+#[test]
+fn a_kind_lists_its_own_forms_when_the_module_ships_no_forms_file() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1", "cards@2"]);
+    let kinds = JsonSheet::new("recipe", &root.to_string(), "")
+        .kinds()
+        .expect("the sheet reads");
+    assert_eq!(kinds[0].forms, ["rows@1", "cards@2"]);
+}
+
+#[test]
+fn a_form_named_twice_is_listed_once() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    let listed = sheet().kinds().expect("reads")[0].forms[0].clone();
+    root["kinds"][0]["forms"] = serde_json::json!([listed]);
+    let kinds = JsonSheet::new("recipe", &root.to_string(), FORMS)
+        .kinds()
+        .expect("reads");
+    assert_eq!(kinds[0].forms.iter().filter(|f| **f == listed).count(), 1);
+}

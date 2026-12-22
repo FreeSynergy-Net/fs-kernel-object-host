@@ -167,13 +167,21 @@ impl SheetSource for JsonSheet {
     }
 }
 
-/// The forms that list the type of `entry` (`type` of the form is the type name).
+/// The forms that list the type of `entry`: those of `forms.json` whose `type` is the type name, and the names the kind itself
+/// lists in its `forms` key (a sheet module without a `forms.json`).
 fn forms_of(forms: &Value, entry: &Value) -> Vec<String> {
     let object = entry
         .get("object")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    forms
+    let own = entry
+        .get("forms")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(String::from);
+    let mut listed: Vec<String> = forms
         .as_array()
         .map(|all| {
             all.iter()
@@ -185,7 +193,13 @@ fn forms_of(forms: &Value, entry: &Value) -> Vec<String> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    for name in own {
+        if !listed.contains(&name) {
+            listed.push(name);
+        }
+    }
+    listed
 }
 
 fn resolved_of(
