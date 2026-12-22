@@ -20,7 +20,8 @@ use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use crate::limits::{SHEET_FILE_MAX, reason};
 use crate::start::problem;
 use crate::{
-    HostRights, JsonSheet, ObjectHost, SheetSource, StartProblem, declaration_of, shipped_words,
+    HostRights, JsonSheet, Natives, ObjectHost, SheetSource, StartProblem, declaration_of,
+    shipped_words,
 };
 
 /// Where the installed modules keep their sheets (`<module>/catalog/commands.json`).
@@ -127,7 +128,7 @@ impl HostService {
             HostRights::named(&rights_name, &RightsCatalog::standard(), owner).map_err(unusable)?;
         let declared =
             declaration_of(&kinds).map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
-        ObjectHost::start(
+        ObjectHost::start_composed(
             self.module,
             store,
             owner.clone(),
@@ -135,6 +136,8 @@ impl HostService {
             declared,
             kinds,
             &shipped_words(),
+            Natives::none(),
+            &sheet.part_limits(),
         )
         .map_err(unusable)
     }

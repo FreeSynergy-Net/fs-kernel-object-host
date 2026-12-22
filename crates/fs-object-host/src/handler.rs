@@ -3,12 +3,17 @@
 //! Pattern: Adapter - `WordHandler` is the handler of ONE command key (`<kind>.<word>`): it scopes the unit to its kind and runs the
 //! word object on it. The kind is data (an `Arc<ResolvedKind>`), the word is written once for every kind. Deviation: none.
 
+#![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
+
 use std::sync::Arc;
 
-use fs_kernel_interfaces::module::{Applied, Refusal, kinds};
+use fs_kernel_interfaces::module::{Applied, Refusal, Value, kinds};
 use fs_kernel_interfaces::object::{Handler, Keyed, Reply, Stamped};
-use fs_record_words::{RecordWord, ResolvedKind};
+use fs_record_words::{RecordUnit, RecordWord, ResolvedKind};
 
+use crate::part_args::Split;
+use crate::part_plan::PartPlan;
+use crate::parts::PartKinds;
 use crate::{HostUnit, SecretArgs};
 
 /// Pattern: Adapter - the word `word` for the kind `kind`, registered under the key `<kind key>.<word key>`.
@@ -17,6 +22,7 @@ pub struct WordHandler {
     word: Arc<dyn RecordWord<HostUnit>>,
     kind: Arc<ResolvedKind>,
     secrets: SecretArgs,
+    parts: Arc<PartKinds>,
 }
 
 impl WordHandler {
@@ -46,7 +52,57 @@ impl WordHandler {
             word,
             secrets,
             kind,
+            parts: Arc::default(),
         }
+    }
+
+    /// The same handler under the composed fields of the hosted kinds: a create or update of a kind with parts takes the part lists
+    /// of its arguments (`field[N].part-field`), and a part is reached only through its parent.
+    #[must_use]
+    pub fn composing(mut self, parts: Arc<PartKinds>) -> Self {
+        self.parts = parts;
+        self
+    }
+
+    /// The command with the part lists written into the unit, and the unit that carries them: `None` when the command has no part list.
+    async fn composed(
+        &self,
+        unit: &HostUnit,
+        sent: &Stamped,
+    ) -> Result<Option<(HostUnit, Stamped)>, Refusal> {
+        let own = &self.kind.description().name;
+        if self.parts.of_parent(own).is_empty() || !matches!(self.word.key(), "create" | "update") {
+            return Ok(None);
+        }
+        let command = sent.command();
+        let split = Split::of(&self.parts, own, &command.what.args)?;
+        if split.lists.is_empty() {
+            return Ok(None);
+        }
+        let parent = match command.what.record.as_deref().filter(|r| !r.is_empty()) {
+            Some(record) => RecordUnit::get(unit, record).await?,
+            None => None,
+        };
+        let mut plan = PartPlan::empty();
+        let mut rest = split.rest;
+        for (field, entries) in split.lists {
+            let Some(composed) = self.parts.of_parent(own).iter().find(|c| c.field == field) else {
+                continue;
+            };
+            let listed = parent
+                .as_ref()
+                .and_then(|p| p.fields.get(&field))
+                .cloned()
+                .unwrap_or_default();
+            let existing = unit.parts_stored(&listed).await?;
+            plan = plan.with_field(&self.parts, composed, existing, entries)?;
+            rest.extend(plan.ids(&field).iter().map(|id| Value::new(&field, id)));
+        }
+        let mut changed = command.clone();
+        changed.what.args = rest;
+        // The same sender and time; only the arguments differ: the part lists became the ids of the parts the unit writes with the record.
+        let stamped = changed.stamped_by_connection(sent.who().clone(), sent.at());
+        Ok(Some((unit.planned(plan), stamped)))
     }
 }
 
@@ -67,7 +123,13 @@ impl Handler<HostUnit> for WordHandler {
                     "secret-through-host",
                 ));
             }
-            let unit = state.scoped(&self.kind);
+            let unit = state
+                .clone()
+                .with_parts(Arc::clone(&self.parts))
+                .scoped(&self.kind);
+            if let Some((unit, sent)) = self.composed(&unit, sent).await? {
+                return self.word.run(&self.kind, &unit, &sent).await;
+            }
             self.word.run(&self.kind, &unit, sent).await
         })
     }

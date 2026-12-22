@@ -12,7 +12,7 @@ use fs_kernel_interfaces::object::{Handler, Handlers, Keyed, Reply, Stamped};
 use fs_record_words::{RecordWord, ResolvedKind, record_words};
 
 use crate::limits::reason;
-use crate::{HostRights, HostUnit, SecretArgs, WordHandler};
+use crate::{HostRights, HostUnit, PartKinds, PartLimits, SecretArgs, WordHandler};
 
 /// One kind the host serves: the key its commands start with, its resolved description and the field that names a record.
 #[derive(Clone)]
@@ -60,8 +60,22 @@ pub(crate) fn problem(says: &'static str, kind: &str, part: &str) -> StartProble
 pub fn handlers_of(
     kinds: &[HostedKind],
     words: &[Arc<dyn RecordWord<HostUnit>>],
-    _bound: &HostRights,
+    bound: &HostRights,
 ) -> Result<Handlers<HostUnit>, StartProblem> {
+    handlers_with_parts(kinds, words, bound, &PartLimits::default())
+}
+
+/// As [`handlers_of`], with the ceilings `limits` for the owned parts a create or update of a kind may carry (`max_parts` of the sheet).
+///
+/// # Errors
+/// [`StartProblem`]: as [`handlers_of`].
+pub fn handlers_with_parts(
+    kinds: &[HostedKind],
+    words: &[Arc<dyn RecordWord<HostUnit>>],
+    _bound: &HostRights,
+    limits: &PartLimits,
+) -> Result<Handlers<HostUnit>, StartProblem> {
+    let parts = Arc::new(PartKinds::of(kinds, limits));
     let mut handlers: Handlers<HostUnit> = Handlers::new();
     let secrets = SecretArgs::from_kinds(kinds);
     for hosted in kinds {
@@ -78,7 +92,8 @@ pub fn handlers_of(
                 Arc::clone(word),
                 Arc::clone(&hosted.kind),
                 secrets.clone(),
-            );
+            )
+            .composing(Arc::clone(&parts));
             let key = handler.key().to_owned();
             handlers
                 .register(Box::new(handler))

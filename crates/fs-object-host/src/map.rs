@@ -13,6 +13,9 @@ use serde_json::{Map, Value};
 pub(crate) const TRASHED: &str = "trashed";
 const YES: &str = "true";
 
+/// The index field of a part: the record it belongs to. A part is reached only through that record (written ONCE here).
+pub(crate) const PART_OF: &str = "part_of";
+
 /// The record id as text: the URN of the object id.
 pub(crate) fn record_id(id: ObjectId) -> String {
     format!("urn:uuid:{id}")

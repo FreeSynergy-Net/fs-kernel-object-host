@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::limits::reason;
 use crate::start::problem;
-use crate::{DeclaredParam, HostedKind, StartProblem};
+use crate::{DeclaredParam, HostedKind, PartLimits, StartProblem};
 
 /// Pattern: Port - where the kinds a host serves come from.
 pub trait SheetSource {
@@ -77,6 +77,43 @@ impl JsonSheet {
                 })
             })
             .collect()
+    }
+
+    /// The ceilings the sheet sets for its owned parts: `max_parts` on a field of a kind (data; the host holds a floor no sheet lifts).
+    /// Text that is not the emitted JSON gives the defaults: the kinds of the sheet refuse it first.
+    #[must_use]
+    pub fn part_limits(&self) -> PartLimits {
+        let mut limits = PartLimits::default();
+        let Ok(sheet) = serde_json::from_str::<Value>(&self.commands) else {
+            return limits;
+        };
+        for kind in sheet
+            .get("kinds")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let object = kind
+                .get("object")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            for field in kind
+                .get("fields")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let name = field
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                let max = field.get("max_parts").and_then(Value::as_u64);
+                if let Some(max) = max.and_then(|m| usize::try_from(m).ok()) {
+                    limits = limits.limiting(object, name, max);
+                }
+            }
+        }
+        limits
     }
 
     /// The forms of the sheet. Empty text is a module with no `forms.json` (allowed: no forms); text that does not parse is NO START,
@@ -235,6 +272,11 @@ fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> 
     }
     if flag("read_only") {
         out = out.read_only();
+    }
+    // The allowed keys of a `choice` field are part of the sheet; a field read without them would not know its own list.
+    if let Some(keys) = field.get("choices").and_then(Value::as_array) {
+        let keys: Vec<&str> = keys.iter().filter_map(Value::as_str).collect();
+        out = out.choices(&keys);
     }
     if let Some(label) = field.get("label").and_then(Value::as_str) {
         out = out.label(label);

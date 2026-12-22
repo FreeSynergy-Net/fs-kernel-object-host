@@ -1,0 +1,80 @@
+{
+ "commands": [],
+ "contract": "shown-text",
+ "contract_version": "0.1.0",
+ "form_source_level": 2,
+ "generated": "test fixture of the owned parts rows: do not edit",
+ "kinds": [
+  {
+   "fields": [
+    {
+     "basic": "text",
+     "label": "x.name",
+     "name": "name",
+     "required": true
+    },
+    {
+     "basic": "reference",
+     "label": "x.languages",
+     "multiple": true,
+     "name": "languages",
+     "target": "ShownLanguage"
+    }
+   ],
+   "kind": "texts",
+   "label": "x.texts",
+   "names": "name",
+   "object": "ShownText",
+   "owned": [
+    "languages"
+   ],
+   "sets": [
+    {
+     "set": "records",
+     "version": 1
+    },
+    {
+     "set": "records.trash",
+     "version": 1
+    }
+   ],
+   "standard": "as2:Note"
+  },
+  {
+   "fields": [
+    {
+     "basic": "language",
+     "label": "x.language",
+     "name": "language",
+     "required": true
+    },
+    {
+     "basic": "multilineText",
+     "label": "x.text",
+     "name": "text",
+     "required": true
+    },
+    {
+     "basic": "choice",
+     "choices": [
+      "draft",
+      "final"
+     ],
+     "label": "x.state",
+     "name": "state"
+    }
+   ],
+   "kind": "shown-languages",
+   "label": "x.shown-languages",
+   "names": "language",
+   "object": "ShownLanguage",
+   "sets": [],
+   "standard": "as2:Note"
+  }
+ ],
+ "module": "shown-text",
+ "requires": [],
+ "rights": "owner-only",
+ "scope": "own-contract",
+ "version": "0.0.1"
+}

@@ -28,7 +28,8 @@ use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
 use crate::{
-    HostRights, HostUnit, HostedKind, Natives, SecretArgs, StartProblem, handlers_of, with_natives,
+    HostRights, HostUnit, HostedKind, Natives, PartKinds, PartLimits, SecretArgs, StartProblem,
+    handlers_with_parts, with_natives,
 };
 
 /// Pattern: Strategy (`Parts`) - the parts of the object host.
@@ -40,6 +41,7 @@ pub struct ObjectHost {
     store: Arc<dyn Store>,
     owner: PersonRef,
     kinds: Vec<HostedKind>,
+    parts: Arc<PartKinds>,
     feeds: Feeds,
 }
 
@@ -47,7 +49,7 @@ impl ObjectHost {
     /// The host of `kinds` over `store` of `owner`, declaring `declared` (the commands of the sheets) under the rule `rights`.
     ///
     /// # Errors
-    /// [`StartProblem`]: see [`handlers_of`] and [`with_natives`].
+    /// [`StartProblem`]: see [`handlers_with_parts`] and [`with_natives`].
     pub fn start(
         provider: &str,
         store: Arc<dyn Store>,
@@ -73,7 +75,7 @@ impl ObjectHost {
     /// the same unit (one store, one write path).
     ///
     /// # Errors
-    /// [`StartProblem`]: see [`handlers_of`] and [`with_natives`].
+    /// [`StartProblem`]: see [`handlers_with_parts`] and [`with_natives`].
     #[allow(clippy::too_many_arguments)] // the parts of one start; a struct would only rename them
     pub fn start_with(
         provider: &str,
@@ -85,9 +87,40 @@ impl ObjectHost {
         words: &[Arc<dyn RecordWord<HostUnit>>],
         natives: Natives,
     ) -> Result<Self, StartProblem> {
+        Self::start_composed(
+            provider,
+            store,
+            owner,
+            rights,
+            declared,
+            kinds,
+            words,
+            natives,
+            &PartLimits::default(),
+        )
+    }
+
+    /// As [`ObjectHost::start_with`], with the ceilings `limits` for the owned parts (`max_parts` of the sheet): a part is written
+    /// through its parent's create and update, read through its parent's page, and never alone.
+    ///
+    /// # Errors
+    /// [`StartProblem`]: see [`handlers_with_parts`] and [`with_natives`].
+    #[allow(clippy::too_many_arguments)] // the parts of one start; a struct would only rename them
+    pub fn start_composed(
+        provider: &str,
+        store: Arc<dyn Store>,
+        owner: PersonRef,
+        rights: HostRights,
+        declared: Declaration,
+        kinds: Vec<HostedKind>,
+        words: &[Arc<dyn RecordWord<HostUnit>>],
+        natives: Natives,
+        limits: &PartLimits,
+    ) -> Result<Self, StartProblem> {
         let secrets = SecretArgs::from_kinds(&kinds);
+        let parts = Arc::new(PartKinds::of(&kinds, limits));
         let handlers = with_natives(
-            handlers_of(&kinds, words, &rights)?,
+            handlers_with_parts(&kinds, words, &rights, limits)?,
             natives,
             &declared,
             &secrets,
@@ -101,6 +134,7 @@ impl ObjectHost {
             store,
             owner,
             kinds,
+            parts,
             feeds: Feeds::default(),
         })
     }
@@ -138,7 +172,14 @@ impl ModuleRead for ObjectHost {
     }
 
     async fn page(&self, cx: &Context, query: PageQuery) -> Result<Page, Refusal> {
-        page_of(self.store.as_ref(), &self.kinds, &query, cx.in_person()).await
+        page_of(
+            self.store.as_ref(),
+            &self.kinds,
+            &self.parts,
+            &query,
+            cx.in_person(),
+        )
+        .await
     }
 
     async fn blob(&self, _cx: &Context, _record: &str, _field: &str) -> Result<Blob, Refusal> {
@@ -168,6 +209,7 @@ impl Parts for ObjectHost {
 
     fn unit(&self, cx: &Context) -> HostUnit {
         HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
+            .with_parts(Arc::clone(&self.parts))
     }
 
     async fn revert(

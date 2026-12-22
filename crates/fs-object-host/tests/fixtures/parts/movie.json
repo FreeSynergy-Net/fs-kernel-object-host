@@ -1,0 +1,83 @@
+{
+ "commands": [],
+ "contract": "movie",
+ "contract_version": "0.1.0",
+ "form_source_level": 2,
+ "generated": "test fixture of the owned parts rows: do not edit",
+ "kinds": [
+  {
+   "fields": [
+    {
+     "basic": "text",
+     "label": "x.title",
+     "name": "title",
+     "required": true
+    },
+    {
+     "basic": "reference",
+     "label": "x.credits",
+     "max_parts": 3,
+     "multiple": true,
+     "name": "credits",
+     "target": "Credit"
+    }
+   ],
+   "kind": "movies",
+   "label": "x.movies",
+   "names": "title",
+   "object": "Movie",
+   "owned": [
+    "credits"
+   ],
+   "sets": [
+    {
+     "set": "records",
+     "version": 1
+    },
+    {
+     "set": "records.trash",
+     "version": 1
+    }
+   ],
+   "standard": "as2:Note"
+  },
+  {
+   "fields": [
+    {
+     "basic": "reference",
+     "label": "x.person",
+     "name": "person",
+     "required": true,
+     "target": "Actor"
+    },
+    {
+     "basic": "choice",
+     "choices": [
+      "director",
+      "actor",
+      "writer"
+     ],
+     "label": "x.role",
+     "name": "role",
+     "required": true
+    },
+    {
+     "basic": "text",
+     "label": "x.character",
+     "name": "character"
+    }
+   ],
+   "kind": "movie-credits",
+   "label": "x.movie-credits",
+   "names": "role",
+   "object": "Credit",
+   "sets": [],
+   "standard": "as2:Note"
+  }
+ ],
+ "module": "movie",
+ "requires": [],
+ "rights": "owner-only",
+ "scope": "own-contract",
+ "version": "0.0.1"
+}

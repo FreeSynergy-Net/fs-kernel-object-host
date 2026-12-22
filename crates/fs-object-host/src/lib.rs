@@ -19,6 +19,9 @@ mod host;
 mod limits;
 mod map;
 mod page;
+mod part_args;
+mod part_plan;
+mod parts;
 mod revert;
 mod rights;
 mod secret_args;
@@ -33,7 +36,8 @@ pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
 pub use self::declare::{audience_of, declaration_of, facts_of};
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
-pub use self::limits::{SHEET_FILE_MAX, reason};
+pub use self::limits::{PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SHEET_FILE_MAX, reason};
+pub use self::parts::{Composed, PartKinds, PartLimits};
 pub use self::rights::HostRights;
 pub use self::secret_args::SecretArgs;
 pub use self::service::{HostService, MODULES_DIR};
@@ -42,7 +46,8 @@ pub use self::shelf::{
     Layer, LayeredRecord, RecordName, RecordShelf, ShelfFuture, ShippedShelf, Source, Sourced,
 };
 pub use self::start::{
-    DeclaredParam, HostedKind, Natives, StartProblem, handlers_of, shipped_words, with_natives,
+    DeclaredParam, HostedKind, Natives, StartProblem, handlers_of, handlers_with_parts,
+    shipped_words, with_natives,
 };
 pub use self::store_shelf::StoreShelf;
-pub use self::unit::HostUnit;
+pub use self::unit::{Added, HostUnit};

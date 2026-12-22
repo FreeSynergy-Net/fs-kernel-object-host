@@ -17,7 +17,11 @@ use fs_record_words::{Fields, RecordUnit, ResolvedKind, Stored, Write, WriteKind
 use fs_types::BasicValue as _;
 
 use crate::failure::{of_error, of_outcome};
-use crate::map::{content_of, fields_of, object_id, record_id, stored_of, trashing, types_of};
+use crate::map::{
+    PART_OF, content_of, fields_of, object_id, record_id, stored_of, trashing, types_of,
+};
+use crate::part_plan::{Entry, PartPlan};
+use crate::parts::PartKinds;
 use crate::store_shelf::{refuse_layer_named, refuse_shipped_row};
 
 /// What a unit may touch while a word of ONE kind runs: the types of the kind and of its owned parts, and the field that names a record.
@@ -36,6 +40,22 @@ pub struct HostUnit {
     scope: Option<Scope>,
     /// The records this unit removed in a batch of its own: the only ones it may purge. Shared by every scoped copy.
     removed: Arc<Mutex<BTreeSet<String>>>,
+    /// The composed fields of the hosted kinds: which records are parts of a parent.
+    parts: Arc<PartKinds>,
+    /// The part writes of the word that runs (set by the handler of a create or update that carries parts).
+    plan: Option<Arc<PartPlan>>,
+    /// The parts this unit has seen listed by their parent: the only parts it may read or write ("valid only together with its parent").
+    opened: Arc<Mutex<BTreeSet<String>>>,
+}
+
+/// What a helper that wrote a part (or a record with its parts) answers: the id and the change to undo.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct Added {
+    /// The id of the part (`add_part`) or of the new record (`create_with_parts`).
+    pub id: String,
+    /// The one change (one undo unit) that wrote the record and its parts.
+    pub change: ChangeRef,
 }
 
 impl HostUnit {
@@ -47,6 +67,24 @@ impl HostUnit {
             by,
             scope: None,
             removed: Arc::default(),
+            parts: Arc::default(),
+            plan: None,
+            opened: Arc::default(),
+        }
+    }
+
+    /// The same unit over the hosted kinds' composed fields: a part is then reached only through its parent, and the helpers
+    /// ([`HostUnit::add_part`], [`HostUnit::set_part`], [`HostUnit::create_with_parts`]) know the part kinds.
+    #[must_use]
+    pub fn with_parts(mut self, parts: Arc<PartKinds>) -> Self {
+        self.parts = parts;
+        self
+    }
+
+    pub(crate) fn planned(&self, plan: PartPlan) -> Self {
+        Self {
+            plan: Some(Arc::new(plan)),
+            ..self.clone()
         }
     }
 
@@ -82,7 +120,44 @@ impl HostUnit {
             return Ok(None);
         };
         let found = self.store.get(id).await.map_err(|e| of_error(&e))?;
-        Ok(found.filter(|o| scope.types.contains(&o.content_type)))
+        let found = found.filter(|o| scope.types.contains(&o.content_type));
+        // A part is valid only together with its parent: one the parent did not list in this unit is as good as not there.
+        Ok(found.filter(|o| !o.index.contains_key(PART_OF) || self.is_opened(o.envelope.id)))
+    }
+
+    fn is_opened(&self, id: ObjectId) -> bool {
+        self.opened
+            .lock()
+            .is_ok_and(|opened| opened.contains(&record_id(id)))
+    }
+
+    /// The parts `object` lists (when it is a record of this scope's kind) may be read and written from now on.
+    fn open_parts_of(&self, object: &StoredObject) {
+        let Some(scope) = &self.scope else { return };
+        if object.content_type != scope.own {
+            return;
+        }
+        let fields = fields_of(&object.content);
+        let listed = self
+            .parts
+            .of_parent(&scope.own)
+            .iter()
+            .flat_map(|c| fields.get(&c.field).into_iter().flatten().cloned());
+        if let Ok(mut opened) = self.opened.lock() {
+            opened.extend(listed);
+        }
+    }
+
+    /// The parts stored under the ids `ids`, in that order (one that is gone is left out).
+    pub(crate) async fn parts_stored(&self, ids: &[String]) -> Result<Vec<StoredObject>, Refusal> {
+        let mut out = Vec::new();
+        for id in ids {
+            let Some(oid) = object_id(id) else { continue };
+            if let Some(object) = self.store.get(oid).await.map_err(|e| of_error(&e))? {
+                out.push(object);
+            }
+        }
+        Ok(out)
     }
 
     fn anchored(&self, id: ObjectId) -> bool {
@@ -133,12 +208,17 @@ impl HostUnit {
     async fn written(&self, batch: Vec<Write>) -> Result<ChangeRef, Refusal> {
         let mut writes = Vec::with_capacity(batch.len());
         let mut head = String::new();
+        let mut parts = Vec::new();
         for write in &batch {
-            let one = match &write.kind {
+            let mut one = match &write.kind {
                 WriteKind::Create(fields) => self.created(fields)?,
                 kind => self.changed(write, kind).await?,
             };
             if head.is_empty() {
+                // the part writes follow the record in the SAME batch: one transaction, one undo unit, the record's revision covers them
+                if let (Some(plan), StoreWrite::Put { object, .. }) = (&self.plan, &mut one) {
+                    parts = plan.apply(object);
+                }
                 head = match &one {
                     StoreWrite::Put { object, .. } => record_id(object.envelope.id),
                     StoreWrite::Delete { id, .. } => record_id(*id),
@@ -147,6 +227,7 @@ impl HostUnit {
             }
             writes.push(one);
         }
+        writes.extend(parts);
         let outcome = self
             .store
             .write_by(&self.by, writes)
@@ -200,10 +281,11 @@ fn name_of(scope: &Scope, fields: &Fields, fallback: &str) -> String {
 impl RecordUnit for HostUnit {
     fn get<'a>(&'a self, id: &'a str) -> Reply<'a, Option<Stored>> {
         Box::pin(async move {
-            Ok(self
-                .object(id)
-                .await?
-                .map(|object| stored_of(&object, self.anchored(object.envelope.id))))
+            let found = self.object(id).await?;
+            if let Some(object) = &found {
+                self.open_parts_of(object);
+            }
+            Ok(found.map(|object| stored_of(&object, self.anchored(object.envelope.id))))
         })
     }
 
@@ -225,6 +307,167 @@ impl RecordUnit for HostUnit {
                 .await
                 .map(|_| ())
                 .map_err(|e| of_error(&e))
+        })
+    }
+}
+
+/// The helpers of a native word over an owned field the shared words do not write (`read_only`): the part goes in the SAME unit as its
+/// parent, checked like a part of a shared write, under the parent's revision. Call them on the unit scoped to the parent's kind.
+impl HostUnit {
+    async fn parent_of(&self, parent: &str) -> Result<Stored, Refusal> {
+        let stored = RecordUnit::get(self, parent)
+            .await?
+            .filter(|s| !s.trashed)
+            .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
+        Ok(stored)
+    }
+
+    fn composed_named(&self, field: &str) -> Result<crate::parts::Composed, Refusal> {
+        let scope = self.scope()?;
+        self.parts
+            .of_parent(&scope.own)
+            .iter()
+            .find(|c| c.field == field)
+            .cloned()
+            .ok_or_else(|| Refusal::saying(&kinds::BAD_ARGUMENTS, "not-an-owned-part-field"))
+    }
+
+    /// The plan that keeps every part of `field` and sets `values` on the one entry of `at` (`None`: appends a new part with them).
+    async fn field_plan(
+        &self,
+        parent: &Stored,
+        composed: &crate::parts::Composed,
+        keep: Vec<Entry>,
+    ) -> Result<PartPlan, Refusal> {
+        let ids = parent
+            .fields
+            .get(&composed.field)
+            .cloned()
+            .unwrap_or_default();
+        let existing = self.parts_stored(&ids).await?;
+        PartPlan::empty().with_field(&self.parts, composed, existing, keep)
+    }
+
+    fn keeping(parent: &Stored, field: &str) -> Vec<Entry> {
+        parent
+            .fields
+            .get(field)
+            .into_iter()
+            .flatten()
+            .map(|id| Entry {
+                id: Some(id.clone()),
+                values: Fields::new(),
+            })
+            .collect()
+    }
+
+    /// A new part with `values` at the end of `field` of the record `parent`, in one undo unit with the parent.
+    ///
+    /// # Errors
+    /// `unknown-record`: no such parent; `bad-arguments`: `field` is no composed field, a value the part kind refuses, a field that is
+    /// missing, too many parts; `conflict`: the parent changed meanwhile.
+    pub async fn add_part(
+        &self,
+        parent: &str,
+        field: &str,
+        values: Fields,
+    ) -> Result<Added, Refusal> {
+        let composed = self.composed_named(field)?;
+        let stored = self.parent_of(parent).await?;
+        let mut entries = Self::keeping(&stored, field);
+        entries.push(Entry { id: None, values });
+        let plan = self.field_plan(&stored, &composed, entries).await?;
+        let id = plan.ids(field).pop().unwrap_or_default();
+        let write = Write::on(
+            &stored.id,
+            &stored.revision,
+            WriteKind::Update(Fields::new()),
+        );
+        let change = self.planned(plan).written(vec![write]).await?;
+        Ok(Added { id, change })
+    }
+
+    /// Set `values` on the part `part` of the record `parent`, in one undo unit with the parent. A read-only field of the part is
+    /// refused (it is set when the part is made).
+    ///
+    /// # Errors
+    /// As [`HostUnit::add_part`]; `unknown-record`: the part is not one of this parent's.
+    pub async fn set_part(
+        &self,
+        parent: &str,
+        part: &str,
+        values: Fields,
+    ) -> Result<ChangeRef, Refusal> {
+        let stored = self.parent_of(parent).await?;
+        let scope = self.scope()?;
+        let composed = self
+            .parts
+            .of_parent(&scope.own)
+            .iter()
+            .find(|c| {
+                stored
+                    .fields
+                    .get(&c.field)
+                    .is_some_and(|ids| ids.iter().any(|id| id == part))
+            })
+            .cloned()
+            .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
+        let mut entries = Self::keeping(&stored, &composed.field);
+        for entry in &mut entries {
+            if entry.id.as_deref() == Some(part) {
+                entry.values.clone_from(&values);
+            }
+        }
+        let plan = self.field_plan(&stored, &composed, entries).await?;
+        let write = Write::on(
+            &stored.id,
+            &stored.revision,
+            WriteKind::Update(Fields::new()),
+        );
+        self.planned(plan).written(vec![write]).await
+    }
+
+    /// A new record with `fields` and its parts (`parts`: the owned field and the values of each part, in order), in ONE undo unit.
+    ///
+    /// # Errors
+    /// As [`HostUnit::add_part`].
+    pub async fn create_with_parts(
+        &self,
+        fields: Fields,
+        parts: Vec<(String, Fields)>,
+    ) -> Result<Added, Refusal> {
+        let own = self.scope()?.own.clone();
+        let mut plan = PartPlan::empty();
+        for composed in self.parts.of_parent(&own) {
+            let entries: Vec<Entry> = parts
+                .iter()
+                .filter(|(field, _)| *field == composed.field)
+                .map(|(_, values)| Entry {
+                    id: None,
+                    values: values.clone(),
+                })
+                .collect();
+            if entries.is_empty() && !composed.required {
+                continue;
+            }
+            plan = plan.with_field(&self.parts, composed, Vec::new(), entries)?;
+        }
+        if parts
+            .iter()
+            .any(|(field, _)| !self.parts.of_parent(&own).iter().any(|c| c.field == *field))
+        {
+            return Err(Refusal::saying(
+                &kinds::BAD_ARGUMENTS,
+                "not-an-owned-part-field",
+            ));
+        }
+        let change = self
+            .planned(plan)
+            .written(vec![Write::create(fields)])
+            .await?;
+        Ok(Added {
+            id: change.object.clone(),
+            change,
         })
     }
 }

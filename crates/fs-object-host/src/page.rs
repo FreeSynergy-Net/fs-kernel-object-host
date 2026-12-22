@@ -11,14 +11,15 @@ use fs_kernel_interfaces::module::{
 use fs_objects::{Query, Store};
 use fs_types::BasicType;
 
-use crate::HostedKind;
-use crate::map::{fields_of, is_trashed, record_id};
+use crate::map::{fields_of, is_trashed, object_id, record_id};
+use crate::{HostedKind, PartKinds};
 
 const LIMIT: usize = 50;
 
 pub(crate) async fn page_of(
     store: &dyn Store,
     hosted: &[HostedKind],
+    parts: &PartKinds,
     query: &PageQuery,
     person: bool,
 ) -> Result<Page, Refusal> {
@@ -26,6 +27,10 @@ pub(crate) async fn page_of(
         .iter()
         .find(|h| h.forms.contains(&query.form))
         .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_FORM, "unknown-form"))?;
+    // A part is read through its parent, never alone: its form is answered as a form nobody has (no hint that parts exist).
+    if parts.is_part_type(&kind.kind.description().name) {
+        return Err(Refusal::saying(&kinds::UNKNOWN_FORM, "unknown-form"));
+    }
     let offset: usize = if query.cursor.is_empty() {
         0
     } else {
@@ -55,24 +60,57 @@ pub(crate) async fn page_of(
         .map_err(|_| Refusal::saying(&kinds::INTERNAL, "store"))?;
     let alive: Vec<_> = found.into_iter().filter(|o| !is_trashed(o)).collect();
     let total = alive.len();
-    let records = alive
-        .iter()
-        .skip(offset)
-        .take(limit)
-        .map(|object| {
-            let mut view = RecordView::default();
-            view.id = record_id(object.envelope.id);
-            view.revision = RevisionToken::from_wire_text(&object.rev.to_string());
-            for (name, texts) in fields_of(&object.content) {
-                if hidden.contains(&name.as_str()) {
-                    continue;
-                }
-                view.values
-                    .extend(texts.iter().map(|text| Value::new(&name, text)));
+    let mut records = Vec::new();
+    for object in alive.iter().skip(offset).take(limit) {
+        let mut view = RecordView::default();
+        view.id = record_id(object.envelope.id);
+        view.revision = RevisionToken::from_wire_text(&object.rev.to_string());
+        let composed = parts.of_parent(&object.content_type);
+        for (name, texts) in fields_of(&object.content) {
+            // The ids of the parts are not a value of the parent: the parts come nested, in order, as `field[N].part-field`.
+            if hidden.contains(&name.as_str()) || composed.iter().any(|c| c.field == name) {
+                continue;
             }
-            view
-        })
-        .collect();
+            view.values
+                .extend(texts.iter().map(|text| Value::new(&name, text)));
+        }
+        for c in composed {
+            let listed = fields_of(&object.content)
+                .remove(&c.field)
+                .unwrap_or_default();
+            let secret: Vec<&str> = c
+                .part
+                .description()
+                .fields
+                .iter()
+                .filter(|f| f.basic == BasicType::Secret && !person)
+                .map(|f| f.name.as_str())
+                .collect();
+            let mut at = 0;
+            for id in listed {
+                let Some(oid) = object_id(&id) else { continue };
+                let found = store
+                    .get(oid)
+                    .await
+                    .map_err(|_| Refusal::saying(&kinds::INTERNAL, "store"))?;
+                let Some(part) = found else { continue };
+                view.values
+                    .push(Value::new(&format!("{}[{at}].id", c.field), &id));
+                for (name, texts) in fields_of(&part.content) {
+                    if secret.contains(&name.as_str()) {
+                        continue;
+                    }
+                    view.values.extend(
+                        texts
+                            .iter()
+                            .map(|text| Value::new(&format!("{}[{at}].{name}", c.field), text)),
+                    );
+                }
+                at += 1;
+            }
+        }
+        records.push(view);
+    }
     let mut page = Page::default();
     page.records = records;
     page.total = Some(total as u64);

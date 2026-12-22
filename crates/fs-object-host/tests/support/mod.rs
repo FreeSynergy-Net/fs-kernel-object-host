@@ -3,6 +3,7 @@
 
 pub mod door;
 pub mod fixture;
+pub mod parts;
 
 #[cfg(unix)]
 pub use fixture::set_mode;

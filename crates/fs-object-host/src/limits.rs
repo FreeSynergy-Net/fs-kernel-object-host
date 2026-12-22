@@ -30,3 +30,10 @@ pub mod reason {
     /// A word the sheet declares that no handler answers (neither a shared word nor a native one).
     pub const DECLARED_WITHOUT_HANDLER: &str = "host.start.declared-without-handler";
 }
+
+/// The most parts one owned field of a record holds when its sheet names no `max_parts` of its own. A default as data; a sheet may
+/// ask for more or fewer, never beyond [`PARTS_HARD_MAX`].
+pub const PARTS_DEFAULT_MAX: usize = 200;
+
+/// The floor no sheet lifts: the most parts of one owned field, whatever `max_parts` says (a sheet that asks for more gets this).
+pub const PARTS_HARD_MAX: usize = 1_000;
