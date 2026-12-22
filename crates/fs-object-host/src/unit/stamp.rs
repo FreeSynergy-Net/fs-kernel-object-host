@@ -26,6 +26,22 @@ pub(crate) struct Running {
 }
 
 impl HostUnit {
+    /// A history entry is APPEND-ONLY: every write that is not a create (update, trash, archive, remove, copy) of a history kind is refused,
+    /// so a native cannot rewrite `at` and `by` of an entry or take one away. (Retention and forget are their own person-rooted words, later.)
+    ///
+    /// # Errors
+    /// `forbidden` `history-append-only`: the unit is scoped to a history kind.
+    pub(super) fn append_only(&self) -> Result<(), Refusal> {
+        let history = self
+            .scope
+            .as_ref()
+            .is_some_and(|scope| self.facts.history.contains(&scope.own));
+        if history {
+            return Err(Refusal::saying(&kinds::FORBIDDEN, "history-append-only"));
+        }
+        Ok(())
+    }
+
     /// `fields` of a new record of the kind of type `own`: for a history kind, with `at` and `by` set by the host.
     ///
     /// # Errors

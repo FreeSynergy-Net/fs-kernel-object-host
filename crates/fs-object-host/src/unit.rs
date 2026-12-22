@@ -216,7 +216,10 @@ impl HostUnit {
             self.guarded_grants(write).await?;
             let mut one = match &write.kind {
                 WriteKind::Create(fields) => self.created(fields)?,
-                kind => self.changed(write, kind).await?,
+                kind => {
+                    self.append_only()?;
+                    self.changed(write, kind).await?
+                }
             };
             if head.is_empty() {
                 // the part writes follow the record in the SAME batch: one transaction, one undo unit, the record's revision covers them

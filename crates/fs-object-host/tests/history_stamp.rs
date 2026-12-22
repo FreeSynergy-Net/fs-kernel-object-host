@@ -13,13 +13,14 @@ use fs_kernel_interfaces::object::{
 };
 use fs_object_host::{HostUnit, Natives, ObjectHost, facts_of, shipped_words};
 use fs_objects::{By, Envelope, ObjectId, Store as _, StoredObject, TursoStore};
-use fs_record_words::{Fields, RecordUnit as _, Write};
+use fs_record_words::{Fields, RecordUnit as _, Write, WriteKind};
 use fs_types::{BasicType, FieldDescription, PartName, TypeDescription, Utc};
 use serde_json::json;
 use support::*;
 
 const ENTRY: &str = "Entry";
 const WORD: &str = "entries.write";
+const WORDS: [&str; 4] = [WORD, "entries.rewrite", "entries.discard", "entries.erase"];
 
 fn entry_kind() -> fs_record_words::ResolvedKind {
     let description = TypeDescription::new(ENTRY, "entries", "as2:Note", "Entry")
@@ -31,12 +32,22 @@ fn entry_kind() -> fs_record_words::ResolvedKind {
         .expect("the field exists")
 }
 
-/// The one writer: makes a record of the kind with the fields it is given, passing its OWN values for `at` and `by` (they must be dropped).
-struct Writer(fs_record_words::ResolvedKind);
+/// What the writer does after it made its record.
+#[derive(Clone, Copy)]
+enum Then {
+    Nothing,
+    Update,
+    Trash,
+    Remove,
+}
+
+/// The one writer: makes a record of the kind with the fields it is given, passing its OWN values for `at` and `by` (they must be dropped);
+/// then, in the rows of the append-only floor, tries to change or remove it.
+struct Writer(fs_record_words::ResolvedKind, &'static str, Then);
 
 impl Keyed for Writer {
     fn key(&self) -> &str {
-        WORD
+        self.1
     }
 }
 
@@ -47,17 +58,29 @@ impl Handler<HostUnit> for Writer {
             fields.insert("text".into(), vec!["hello".into()]);
             fields.insert("at".into(), vec!["1999-01-01T00:00:00Z".into()]);
             fields.insert("by".into(), vec!["urn:uuid:forged".into()]);
-            let made = unit
-                .scoped(&self.0)
-                .write(vec![Write::create(fields)])
-                .await;
-            Err(Refusal::saying(
-                &kinds::UNSUPPORTED,
-                &match made {
-                    Ok(change) => format!("made {}", change.object),
-                    Err(refusal) => refusal.detail().to_owned(),
-                },
-            ))
+            let scoped = unit.scoped(&self.0);
+            let made = scoped.write(vec![Write::create(fields)]).await;
+            let said = match (made, self.2) {
+                (Ok(change), Then::Nothing) => format!("made {}", change.object),
+                (Ok(change), then) => {
+                    let id = change.object;
+                    let write = match then {
+                        Then::Update => {
+                            let mut forged = Fields::new();
+                            forged.insert("by".into(), vec!["urn:uuid:forged".into()]);
+                            Write::on(&id, &change.revision, WriteKind::Update(forged))
+                        }
+                        Then::Trash => Write::on(&id, &change.revision, WriteKind::Trash(true)),
+                        _ => Write::on(&id, &change.revision, WriteKind::Remove),
+                    };
+                    match scoped.write(vec![write]).await {
+                        Ok(_) => "ACCEPTED".to_owned(),
+                        Err(refusal) => refusal.detail().to_owned(),
+                    }
+                }
+                (Err(refusal), _) => refusal.detail().to_owned(),
+            };
+            Err(Refusal::saying(&kinds::UNSUPPORTED, &said))
         })
     }
 }
@@ -86,11 +109,13 @@ fn world() -> World {
         forms: vec!["entries".into()],
     };
     let mut facts = facts_of(&kind).expect("facts");
-    facts.push(CommandFacts::new(
-        CommandKey::parse(WORD).unwrap(),
-        KindName::parse(ENTRY).unwrap(),
-        "Write",
-    ));
+    for word in WORDS {
+        facts.push(CommandFacts::new(
+            CommandKey::parse(word).unwrap(),
+            KindName::parse(ENTRY).unwrap(),
+            "Write",
+        ));
+    }
     let host = ObjectHost::start_with(
         "entries",
         Arc::clone(&store) as Arc<dyn fs_objects::Store>,
@@ -99,8 +124,16 @@ fn world() -> World {
         Declaration::of(facts).expect("a declaration"),
         vec![kind],
         &shipped_words(),
-        Natives::of(vec![Box::new(Writer(entry_kind()))], vec![])
-            .with_history(BTreeSet::from(["entries".to_owned()])),
+        Natives::of(
+            vec![
+                Box::new(Writer(entry_kind(), WORD, Then::Nothing)),
+                Box::new(Writer(entry_kind(), "entries.rewrite", Then::Update)),
+                Box::new(Writer(entry_kind(), "entries.discard", Then::Trash)),
+                Box::new(Writer(entry_kind(), "entries.erase", Then::Remove)),
+            ],
+            vec![],
+        )
+        .with_history(BTreeSet::from(["entries".to_owned()])),
     )
     .expect("starts");
     World { host, store }
@@ -108,13 +141,17 @@ fn world() -> World {
 
 impl World {
     fn run(&self, who: &fs_kernel_interfaces::module::Context, at: i64) -> String {
+        self.run_word(WORD, who, at)
+    }
+
+    fn run_word(&self, word: &str, who: &fs_kernel_interfaces::module::Context, at: i64) -> String {
         let handler = fs_rpc::handled::Parts::handlers(&self.host)
-            .get(WORD)
+            .get(word)
             .expect("the native is registered");
         let command = Command::new(
             KindName::parse(ENTRY).unwrap(),
             "Write",
-            &CommandKey::parse(WORD).unwrap(),
+            &CommandKey::parse(word).unwrap(),
         );
         let sent = command.stamped_by_connection(who.clone(), Utc::from_millis(at));
         let unit = fs_rpc::handled::Parts::unit(&self.host, who);
@@ -179,4 +216,14 @@ fn a_record_made_outside_a_native_word_is_refused() {
         .err()
         .map(|r| r.detail().to_owned());
     assert_eq!(refused.as_deref(), Some("history-unstamped"));
+}
+
+/// An entry is APPEND-ONLY: a native cannot update it (rewrite `by`), trash it or remove it.
+#[test]
+fn a_native_cannot_update_trash_or_remove_an_entry() {
+    let w = world();
+    for word in ["entries.rewrite", "entries.discard", "entries.erase"] {
+        let said = w.run_word(word, &who(Actor::Person), 0);
+        assert_eq!(said, "history-append-only", "{word}");
+    }
 }
