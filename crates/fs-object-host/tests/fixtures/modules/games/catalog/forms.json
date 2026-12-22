@@ -1,0 +1,13 @@
+[
+  {
+    "name": "matches",
+    "version": "1.0.0",
+    "type": "Match",
+    "map": {
+      "items": "Match",
+      "label": "title",
+      "columns": []
+    },
+    "fields": {}
+  }
+]

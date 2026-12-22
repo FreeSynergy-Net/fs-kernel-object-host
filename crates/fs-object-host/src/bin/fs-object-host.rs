@@ -39,7 +39,23 @@ fn own_of(args: Vec<std::ffi::OsString>) -> Option<Own> {
     })
 }
 
+/// `fs-object-host kit <module folder>`: the generated kit of a sheet. One line per row; exit 0 all ok, 1 a row failed, 2 the sheet could
+/// not be read, 3 the sheet is no start.
+fn kit(args: &[std::ffi::OsString]) -> ExitCode {
+    let [folder] = args else {
+        eprintln!("fs-object-host kit: one argument, the module folder (it holds catalog/commands.json)");
+        return ExitCode::from(2);
+    };
+    let outcome = fs_object_host::run_kit(&PathBuf::from(folder));
+    print!("{}", outcome.text());
+    ExitCode::from(outcome.code())
+}
+
 fn main() -> ExitCode {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if args.first().is_some_and(|word| word == "kit") {
+        return kit(&args[1..]);
+    }
     let Some(own) = own_of(std::env::args_os().skip(1).collect()) else {
         eprintln!(
             "fs-object-host: --module <name> [--modules DIR] says which module's sheet is served (the folder must be a system place)"

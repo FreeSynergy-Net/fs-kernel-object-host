@@ -1,0 +1,124 @@
+{
+  "commands": [],
+  "contract": "badwindow",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of sees and ai_access: do not edit",
+  "kinds": [
+    {
+      "kind": "conversations",
+      "label": "x.conversations",
+      "object": "Conversation",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        }
+      ],
+      "names": "title"
+    },
+    {
+      "kind": "memberships",
+      "label": "x.memberships",
+      "object": "Membership",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "reference",
+          "label": "x.conversation",
+          "name": "conversation",
+          "target": "Conversation"
+        },
+        {
+          "basic": "reference",
+          "label": "x.person",
+          "name": "person",
+          "target": "Person"
+        },
+        {
+          "basic": "dateTime",
+          "label": "x.joinedAt",
+          "name": "joinedAt"
+        }
+      ],
+      "names": "person"
+    },
+    {
+      "kind": "messages",
+      "label": "x.messages",
+      "object": "Message",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.body",
+          "name": "body",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.context",
+          "name": "context",
+          "target": "Conversation"
+        },
+        {
+          "basic": "dateTime",
+          "label": "x.sent",
+          "name": "sent"
+        }
+      ],
+      "names": "body",
+      "sees": [
+        {
+          "by": "memberships",
+          "of": "conversation",
+          "who": "person",
+          "on": "context",
+          "at": "sent",
+          "from": "joinedAt"
+        }
+      ]
+    }
+  ],
+  "module": "badwindow",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

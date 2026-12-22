@@ -1,0 +1,214 @@
+{
+  "commands": [],
+  "contract": "messaging",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of sees and ai_access: do not edit",
+  "kinds": [
+    {
+      "kind": "conversations",
+      "label": "x.conversations",
+      "object": "Conversation",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "read",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.participants",
+          "name": "participants",
+          "multiple": true,
+          "target": "Person"
+        }
+      ],
+      "names": "title",
+      "sees": [
+        {
+          "via": "participants"
+        },
+        {
+          "by": "memberships",
+          "of": "conversation",
+          "who": "person"
+        }
+      ]
+    },
+    {
+      "kind": "memberships",
+      "label": "x.memberships",
+      "object": "Membership",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "reference",
+          "label": "x.conversation",
+          "name": "conversation",
+          "target": "Conversation",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.person",
+          "name": "person",
+          "target": "Person",
+          "required": true
+        },
+        {
+          "basic": "dateTime",
+          "label": "x.joinedAt",
+          "name": "joinedAt",
+          "required": true,
+          "read_only": true
+        },
+        {
+          "basic": "dateTime",
+          "label": "x.leftAt",
+          "name": "leftAt",
+          "read_only": true
+        },
+        {
+          "basic": "flag",
+          "label": "x.sharedHistory",
+          "name": "sharedHistory"
+        }
+      ],
+      "names": "person",
+      "sees": [
+        {
+          "by": "memberships",
+          "of": "conversation",
+          "who": "person",
+          "on": "conversation"
+        }
+      ]
+    },
+    {
+      "kind": "messages",
+      "label": "x.messages",
+      "object": "Message",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "write",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.body",
+          "name": "body",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.context",
+          "name": "context",
+          "target": "Conversation",
+          "required": true,
+          "read_only": true
+        },
+        {
+          "basic": "dateTime",
+          "label": "x.sent",
+          "name": "sent",
+          "required": true,
+          "read_only": true
+        },
+        {
+          "basic": "secret",
+          "label": "x.secretNote",
+          "name": "secretNote"
+        }
+      ],
+      "names": "body",
+      "sees": [
+        {
+          "by": "memberships",
+          "of": "conversation",
+          "who": "person",
+          "on": "context",
+          "at": "sent",
+          "from": "joinedAt",
+          "until": "leftAt",
+          "unless": "sharedHistory"
+        }
+      ]
+    },
+    {
+      "kind": "read-marks",
+      "label": "x.read-marks",
+      "object": "ReadMark",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "reference",
+          "label": "x.reader",
+          "name": "reader",
+          "target": "Person",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.message",
+          "name": "message",
+          "target": "Message"
+        }
+      ],
+      "names": "reader",
+      "sees": [
+        {
+          "by": "self",
+          "who": "reader"
+        }
+      ]
+    }
+  ],
+  "module": "messaging",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

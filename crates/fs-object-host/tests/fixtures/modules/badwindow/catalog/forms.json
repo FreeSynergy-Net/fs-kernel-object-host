@@ -1,0 +1,35 @@
+[
+  {
+    "name": "conversations",
+    "version": "1.0.0",
+    "type": "Conversation",
+    "map": {
+      "items": "Conversation",
+      "label": "title",
+      "columns": []
+    },
+    "fields": {}
+  },
+  {
+    "name": "memberships",
+    "version": "1.0.0",
+    "type": "Membership",
+    "map": {
+      "items": "Membership",
+      "label": "person",
+      "columns": []
+    },
+    "fields": {}
+  },
+  {
+    "name": "messages",
+    "version": "1.0.0",
+    "type": "Message",
+    "map": {
+      "items": "Message",
+      "label": "body",
+      "columns": []
+    },
+    "fields": {}
+  }
+]

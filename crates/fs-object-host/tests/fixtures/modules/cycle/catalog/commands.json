@@ -1,0 +1,88 @@
+{
+  "commands": [],
+  "contract": "cycle",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of sees and ai_access: do not edit",
+  "kinds": [
+    {
+      "kind": "as",
+      "label": "x.as",
+      "object": "A",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.b",
+          "name": "b",
+          "target": "B"
+        }
+      ],
+      "names": "title",
+      "sees": [
+        {
+          "through": "b"
+        }
+      ]
+    },
+    {
+      "kind": "bs",
+      "label": "x.bs",
+      "object": "B",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.a",
+          "name": "a",
+          "target": "A"
+        }
+      ],
+      "names": "title",
+      "sees": [
+        {
+          "through": "a"
+        }
+      ]
+    }
+  ],
+  "module": "cycle",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

@@ -72,7 +72,7 @@ impl Decide<Ask<'_>> for SecretFloor {
 
 impl RightsRules for SecretFloor {
     fn hidden(&self, who: &Context, record: &str, field: &str) -> Option<HiddenReason> {
-        if self.secret.contains(field) && !who.in_person() {
+        if self.secret.contains(field) && !crate::sees::Reading::in_person(who) {
             return Some(HiddenReason::Sensitive);
         }
         self.inner.hidden(who, record, field)

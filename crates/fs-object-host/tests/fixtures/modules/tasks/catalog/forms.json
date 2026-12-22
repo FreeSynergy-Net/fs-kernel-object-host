@@ -1,0 +1,35 @@
+[
+  {
+    "name": "tasks",
+    "version": "1.0.0",
+    "type": "Task",
+    "map": {
+      "items": "Task",
+      "label": "title",
+      "columns": []
+    },
+    "fields": {}
+  },
+  {
+    "name": "comments",
+    "version": "1.0.0",
+    "type": "Comment",
+    "map": {
+      "items": "Comment",
+      "label": "body",
+      "columns": []
+    },
+    "fields": {}
+  },
+  {
+    "name": "catalog-entries",
+    "version": "1.0.0",
+    "type": "CatalogEntry",
+    "map": {
+      "items": "CatalogEntry",
+      "label": "title",
+      "columns": []
+    },
+    "fields": {}
+  }
+]

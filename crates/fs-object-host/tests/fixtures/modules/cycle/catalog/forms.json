@@ -1,0 +1,24 @@
+[
+  {
+    "name": "as",
+    "version": "1.0.0",
+    "type": "A",
+    "map": {
+      "items": "A",
+      "label": "title",
+      "columns": []
+    },
+    "fields": {}
+  },
+  {
+    "name": "bs",
+    "version": "1.0.0",
+    "type": "B",
+    "map": {
+      "items": "B",
+      "label": "title",
+      "columns": []
+    },
+    "fields": {}
+  }
+]

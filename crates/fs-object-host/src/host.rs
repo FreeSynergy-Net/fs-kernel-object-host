@@ -199,6 +199,11 @@ impl ObjectHost {
         &self.texts
     }
 
+    /// The `ai_access` ceilings of the sheet (`None`: a host with no policy).
+    pub(crate) fn ceilings(&self) -> Option<&crate::sees::AiCeilings> {
+        self.policy.as_ref().map(Policy::ceilings)
+    }
+
     /// The composed fields of the kinds.
     pub(crate) fn part_kinds(&self) -> &PartKinds {
         &self.parts
@@ -244,7 +249,7 @@ impl ModuleRead for ObjectHost {
             &self.parts,
             &self.texts,
             &query,
-            cx.in_person(),
+            Reading::in_person(cx),
             &reading,
         )
         .await

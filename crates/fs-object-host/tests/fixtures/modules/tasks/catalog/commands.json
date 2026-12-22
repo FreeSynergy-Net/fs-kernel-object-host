@@ -1,0 +1,134 @@
+{
+  "commands": [],
+  "contract": "tasks",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of sees and ai_access: do not edit",
+  "kinds": [
+    {
+      "kind": "tasks",
+      "label": "x.tasks",
+      "object": "Task",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "write",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.assignee",
+          "name": "assignee",
+          "multiple": true,
+          "target": "Person"
+        },
+        {
+          "basic": "reference",
+          "label": "x.team",
+          "name": "team",
+          "multiple": true,
+          "target": "Group"
+        }
+      ],
+      "names": "title",
+      "sees": [
+        {
+          "owner": true
+        },
+        {
+          "via": "assignee"
+        },
+        {
+          "group": "team"
+        }
+      ]
+    },
+    {
+      "kind": "comments",
+      "label": "x.comments",
+      "object": "Comment",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "read",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.body",
+          "name": "body",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.task",
+          "name": "task",
+          "target": "Task",
+          "required": true
+        }
+      ],
+      "names": "body",
+      "sees": [
+        {
+          "through": "task"
+        }
+      ]
+    },
+    {
+      "kind": "catalog-entries",
+      "label": "x.catalog-entries",
+      "object": "CatalogEntry",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "read",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        }
+      ],
+      "names": "title",
+      "sees": [
+        {
+          "shipped": true
+        }
+      ]
+    }
+  ],
+  "module": "tasks",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

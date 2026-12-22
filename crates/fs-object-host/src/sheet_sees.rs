@@ -5,11 +5,12 @@
 //! word is no start (`host.sheet.ai-access`). A kind with no `sees` is owner only. Deviation: none.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde_json::Value;
 
 use crate::limits::reason;
-use crate::sees::{AiAccess, AiCeilings, Policy, Sees, SeesLimits, rules_of};
+use crate::sees::{AiAccess, AiCeilings, GroupRights, Policy, Sees, SeesLimits, rules_of};
 use crate::start::problem;
 use crate::{HostedKind, JsonSheet, PartKinds, StartProblem};
 
@@ -75,7 +76,7 @@ impl JsonSheet {
     }
 
     /// The whole policy of the sheet over the store of `store_owner` (a person's canonical id): the `sees` rules, the ceilings and the
-    /// bounds; membership is asked of `NoGroups` until the group module's rights are handed in with [`Sees::with_groups`].
+    /// bounds; membership is asked of `groups` (the group module's rights; `NoGroups` until that adapter is released).
     ///
     /// # Errors
     /// `host.sheet.sees` or `host.sheet.ai-access`: see [`crate::sees`].
@@ -84,9 +85,12 @@ impl JsonSheet {
         kinds: &[HostedKind],
         parts: &PartKinds,
         store_owner: &str,
+        groups: Arc<dyn GroupRights>,
     ) -> Result<Policy, StartProblem> {
         let rules = rules_of(&self.root()?, kinds, parts)?;
-        let sees = Sees::new(rules, store_owner).with_limits(self.sees_limits());
+        let sees = Sees::new(rules, store_owner)
+            .with_groups(groups)
+            .with_limits(self.sees_limits());
         Ok(Policy::new(sees, self.ai_ceilings(kinds)?))
     }
 }

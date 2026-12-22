@@ -41,6 +41,12 @@ impl Reading {
         }
     }
 
+    /// Whether the sender is a person at their own connection AND no AI: only then a `secret` field is shown. An AI seat is a person-actor
+    /// connection (`Actor` has no AI value), so the context alone would call it a person; the initiator says it is not.
+    pub(crate) fn in_person(cx: &Context) -> bool {
+        cx.in_person() && cx.initiator() == fs_kernel_interfaces::module::Initiator::Person
+    }
+
     /// Whether the sender may read the kind of type `kind` at all (an AI under `no`, a seat nobody can place: no).
     pub(crate) fn admits_kind(&self, kind: &str) -> bool {
         self.guard

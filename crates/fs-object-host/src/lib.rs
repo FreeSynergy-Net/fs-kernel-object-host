@@ -17,6 +17,7 @@ mod feed;
 mod format_chars;
 mod handler;
 mod host;
+mod kit;
 mod host_offers;
 mod limits;
 mod map;
@@ -45,6 +46,7 @@ pub use self::declare::{
 };
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
+pub use self::kit::{Line as KitLine, Outcome as KitOutcome, run as run_kit, run_with as run_kit_with};
 pub use self::host_offers::{
     BINDING_CONFLICT, HostOffers, NoLocks, SeatLocks, StaticBindings, WorkflowBindings,
 };

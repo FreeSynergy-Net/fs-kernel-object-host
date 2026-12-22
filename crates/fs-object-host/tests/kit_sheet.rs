@@ -1,0 +1,55 @@
+//! The generated sheet kit over the fixture modules: derived rows hold on a sound sheet, and the exits are 0/1/2/3.
+//! Pattern: Conformance kit, asked as the binary asks (`run_kit_with` over a closed copy of the module).
+
+mod support;
+
+use fs_object_host::{HostService, KitOutcome, run_kit_with};
+use support::samples::{module_root, service_of};
+
+fn outcome(module: &str, test: &str) -> KitOutcome {
+    let root = module_root(module, test, None);
+    run_kit_with(&service_of(module, &root))
+}
+
+fn lines(outcome: &KitOutcome) -> Vec<String> {
+    match outcome {
+        KitOutcome::Ran(lines) => lines.iter().map(ToString::to_string).collect(),
+        other => panic!("the kit did not run: {other:?}"),
+    }
+}
+
+#[test]
+fn every_derived_row_holds_on_the_fixture_modules() {
+    for module in ["messaging", "tasks", "games"] {
+        let out = outcome(module, "all-ok");
+        let all = lines(&out);
+        assert!(all.len() > 8, "{module}: {all:?}");
+        let failed: Vec<_> = all.iter().filter(|l| l.starts_with("FAIL")).collect();
+        assert!(failed.is_empty(), "{module}: {failed:?}\n{all:#?}");
+        assert_eq!(out.code(), 0, "{module}");
+    }
+}
+
+#[test]
+fn a_through_cycle_is_no_start_exit_3() {
+    let out = outcome("cycle", "cycle");
+    assert_eq!(out.code(), 3, "{out:?}");
+    assert!(out.text().contains("host.sheet.sees"), "{}", out.text());
+}
+
+#[test]
+fn a_window_time_that_is_not_host_stamped_is_no_start_exit_3() {
+    let out = outcome("badwindow", "badwindow");
+    assert_eq!(out.code(), 3, "{out:?}");
+    assert!(out.text().contains("host-stamped"), "{}", out.text());
+}
+
+#[test]
+fn a_sheet_that_cannot_be_read_is_exit_2() {
+    let root = module_root("messaging", "gone", None);
+    std::fs::remove_file(root.join("messaging/catalog/commands.json")).unwrap();
+    let out = run_kit_with(&service_of("messaging", &root));
+    assert_eq!(out.code(), 2, "{out:?}");
+    let missing = HostService::with_places("nothing", root.clone(), support::trusting(&root));
+    assert!(missing.is_ok());
+}

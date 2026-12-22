@@ -1,0 +1,74 @@
+{
+  "commands": [],
+  "contract": "games",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of sees and ai_access: do not edit",
+  "kinds": [
+    {
+      "kind": "matches",
+      "label": "x.matches",
+      "object": "Match",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.seats",
+          "name": "seats",
+          "multiple": true,
+          "target": "MatchSeat",
+          "max_parts": 4
+        }
+      ],
+      "names": "title",
+      "owned": [
+        "seats"
+      ],
+      "sees": [
+        {
+          "via": "seats.player"
+        }
+      ]
+    },
+    {
+      "kind": "match-seats",
+      "label": "x.match-seats",
+      "object": "MatchSeat",
+      "sets": [],
+      "standard": "as2:Note",
+      "ai_access": "no",
+      "fields": [
+        {
+          "basic": "reference",
+          "label": "x.player",
+          "name": "player",
+          "target": "Person",
+          "required": true
+        }
+      ],
+      "names": "player"
+    }
+  ],
+  "module": "games",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}
