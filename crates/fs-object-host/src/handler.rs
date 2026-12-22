@@ -20,17 +20,31 @@ pub struct WordHandler {
 }
 
 impl WordHandler {
-    /// The handler of `word` for the kind that answers to command keys starting with `kind_key`.
+    /// The handler of `word` for the kind that answers to command keys starting with `kind_key`, under the secret floor of THIS kind
+    /// only. The host itself uses [`WordHandler::floored`].
     #[must_use]
     pub fn new(
         kind_key: &str,
         word: Arc<dyn RecordWord<HostUnit>>,
         kind: Arc<ResolvedKind>,
     ) -> Self {
+        let secrets = SecretArgs::of_kind(&kind);
+        Self::floored(kind_key, word, kind, secrets)
+    }
+
+    /// As [`WordHandler::new`], under the HOST-WIDE secret floor `secrets` (every hosted kind, so a secret of an owned part is refused
+    /// through its parent): the same object every native handler runs under.
+    #[must_use]
+    pub fn floored(
+        kind_key: &str,
+        word: Arc<dyn RecordWord<HostUnit>>,
+        kind: Arc<ResolvedKind>,
+        secrets: SecretArgs,
+    ) -> Self {
         Self {
             key: format!("{kind_key}.{}", word.key()),
             word,
-            secrets: SecretArgs::of_kind(&kind),
+            secrets,
             kind,
         }
     }

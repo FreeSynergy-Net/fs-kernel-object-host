@@ -206,3 +206,39 @@ fn the_sheet_hands_the_declared_parameters_of_every_command() {
     let none = fs_object_host::JsonSheet::new("notes", "not json", "").declared_params();
     assert_eq!(none, Vec::<DeclaredParam>::new());
 }
+
+#[test]
+fn a_shared_word_is_refused_a_secret_of_an_owned_part_kind_through_its_parent() {
+    let part = TypeDescription::new("Part", "parts", "as2:Note", "Part")
+        .field(FieldDescription::new("label", BasicType::Text))
+        .field(FieldDescription::new("pin", BasicType::Secret));
+    let mut part = ResolvedKind::new(part);
+    for word in ["create", "update"] {
+        part = part.joining(word);
+    }
+    let kinds = [
+        hosted(note()),
+        fs_object_host::HostedKind {
+            key: "part".into(),
+            kind: std::sync::Arc::new(part),
+            forms: vec![],
+        },
+    ];
+    let handlers = handlers_of(
+        &kinds,
+        &shipped_words(),
+        &rights(&person_of(fs_objects::ObjectId::new())),
+    )
+    .expect("starts");
+    let host = host(note());
+    let handler = handlers.get(&format!("{KEY}.update")).expect("registered");
+    for path in ["parts[0].pin", "pin", "parts.x.pin"] {
+        let refused = runtime()
+            .block_on(handler.run(&host.unit, &ask("update").arg(path, "1234").stamped()))
+            .expect_err("a secret never goes through the host");
+        assert!(
+            format!("{refused:?}").contains("secret-through-host"),
+            "{path}"
+        );
+    }
+}

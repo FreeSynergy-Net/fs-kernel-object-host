@@ -63,6 +63,7 @@ pub fn handlers_of(
     _bound: &HostRights,
 ) -> Result<Handlers<HostUnit>, StartProblem> {
     let mut handlers: Handlers<HostUnit> = Handlers::new();
+    let secrets = SecretArgs::from_kinds(kinds);
     for hosted in kinds {
         if let Some(maker) = hosted.kind.unknown_makers().into_iter().next() {
             return Err(problem("host.start.unknown-maker", &hosted.key, &maker));
@@ -72,7 +73,12 @@ pub fn handlers_of(
                 .iter()
                 .find(|w| w.key() == joined)
                 .ok_or_else(|| problem("host.start.no-word", &hosted.key, joined))?;
-            let handler = WordHandler::new(&hosted.key, Arc::clone(word), Arc::clone(&hosted.kind));
+            let handler = WordHandler::floored(
+                &hosted.key,
+                Arc::clone(word),
+                Arc::clone(&hosted.kind),
+                secrets.clone(),
+            );
             let key = handler.key().to_owned();
             handlers
                 .register(Box::new(handler))
