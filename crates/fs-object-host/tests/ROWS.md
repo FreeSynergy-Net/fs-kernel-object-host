@@ -54,6 +54,7 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | P-4 | a missing file, a folder, a missing `samples/` folder are `file-missing`; over the byte ceiling is `file-too-large`; exactly the ceiling passes | sample_paths.rs `p4_...` | covered (built) |
 | P-5 | a blob sample with a good file is `host.sample.blob-not-yet` (the byte store is not there) | sample_paths.rs `p5_...` | covered (built) |
 | P-6 | the path checks come before the blob word, also through the start | sample_paths.rs `p6_...` | covered (built) |
-| S-9 | a sample value for a `secret` field is refused `host.sample.secret` | none yet (the fixtures have no secret field) | OPEN (card) |
+| S-9 | a sample value for a `secret` field is refused `host.sample.secret`; without it the record starts | sample_secret.rs `s9_...`, fixture `modules/keys` | covered (built) |
+| H-1 | the package root (`<modules>/<module>/`, the same for data-only and hybrid: a hybrid's `sheet/` is that root once installed) is where `samples.toml` is read; a broken `samples.toml` beside the package folder is never read | sample_paths.rs `h1_...` | covered (built) |
 
 Not testable without a change in src/: a Run-origin sender (`in_run`) on the shared words (the `Audience::not_ai()` card needs it).

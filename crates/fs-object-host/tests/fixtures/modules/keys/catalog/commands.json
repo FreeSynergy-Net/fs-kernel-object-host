@@ -1,0 +1,44 @@
+{
+  "commands": [],
+  "contract": "keys",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of the sample rows: do not edit",
+  "kinds": [
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "secret",
+          "label": "x.token",
+          "name": "token"
+        }
+      ],
+      "kind": "keys",
+      "label": "x.movies",
+      "names": "title",
+      "object": "Key",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
+    }
+  ],
+  "module": "keys",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

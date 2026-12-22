@@ -124,3 +124,17 @@ fn p6_the_start_checks_the_path_before_the_blob_word() {
     assert!(with_file("blob-up", "../samples.toml").contains(reason::SAMPLE_PATH));
     assert!(with_file("blob-none", "none.png").contains(reason::SAMPLE_FILE_MISSING));
 }
+
+/// H-1: the package root is where the sheet is read (`<modules>/<module>/`, for a data-only and a hybrid module alike: a hybrid's
+/// `sheet/` folder IS that root once installed). Its `samples.toml` is served; a `samples.toml` beside it (the repo root, the folder
+/// of the modules) is never read, even a broken one.
+#[test]
+fn h1_the_package_root_is_served_and_a_file_beside_it_is_not_read() {
+    let root = film_root("hybrid", Some(&shipped_set()));
+    std::fs::write(root.join("samples.toml"), "this is = not [ toml\n").unwrap();
+    let repo = root.parent().unwrap().join("host-g-film-hybrid-decoy.toml");
+    std::fs::write(&repo, "broken [").ok();
+    let parts = started(&root);
+    assert_eq!(movies(&parts).len(), 3);
+    let _ = std::fs::remove_file(repo);
+}
