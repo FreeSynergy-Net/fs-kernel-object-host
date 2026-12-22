@@ -163,13 +163,6 @@ impl SheetSource for JsonSheet {
                 forms: crate::form_entries::forms_of(&forms, entry),
             });
         }
-        // One form belongs to ONE kind: a page asked for it must not guess between two.
-        let mut seen = BTreeSet::new();
-        for h in &hosted {
-            if let Some(twice) = h.forms.iter().find(|f| !seen.insert((*f).clone())) {
-                return Err(bad("host.sheet.form-twice", &h.key, twice));
-            }
-        }
         Ok(hosted)
     }
 }

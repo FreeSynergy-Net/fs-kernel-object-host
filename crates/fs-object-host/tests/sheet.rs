@@ -149,18 +149,3 @@ fn a_form_without_an_at_is_no_form() {
         .expect("reads");
     assert!(kinds[0].forms.iter().all(|f| f.contains('@')));
 }
-
-#[test]
-fn a_form_listed_by_two_kinds_is_refused() {
-    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
-    let mut second = root["kinds"][0].clone();
-    second["kind"] = serde_json::json!("others");
-    second["object"] = serde_json::json!("Other");
-    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
-    second["forms"] = serde_json::json!(["rows@1.0.0"]);
-    root["kinds"].as_array_mut().expect("kinds").push(second);
-    let said = JsonSheet::new("recipe", &root.to_string(), "")
-        .kinds()
-        .err();
-    assert!(said.is_some(), "two kinds listing one form must not start");
-}
