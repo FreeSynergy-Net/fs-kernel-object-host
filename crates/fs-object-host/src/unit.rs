@@ -214,10 +214,11 @@ impl HostUnit {
             }
             WriteKind::Trash(to) => object = trashing(object, *to),
             WriteKind::Remove => {
-                if let (Some(gone), Ok(mut dropped)) =
-                    (object.index.get(DROPPED), self.dropped.lock())
-                {
-                    dropped.insert(record_id(object.envelope.id), gone.clone());
+                if let Some(gone) = object.index.get(DROPPED) {
+                    self.dropped
+                        .lock()
+                        .map_err(|_| Refusal::saying(&kinds::INTERNAL, "dropped-parts-unknown"))?
+                        .insert(record_id(object.envelope.id), gone.clone());
                 }
                 return Ok(StoreWrite::Delete {
                     id: object.envelope.id,
@@ -261,6 +262,35 @@ impl HostUnit {
         let change = of_outcome(outcome, &head)?;
         self.note_removed(&batch);
         Ok(change)
+    }
+
+    /// Whether the (removed) object `part` was a part of `parent`: of a part kind of this scope's kind and owned by `parent`, as its last
+    /// image in the log says. No image, or another kind or owner, is no part: it is never purged by the purge of `parent`.
+    #[allow(clippy::field_reassign_with_default)] // `ActivityFilter` is non-exhaustive: it cannot be built with a literal here
+    async fn was_part_of(&self, part: ObjectId, parent: ObjectId) -> Result<bool, Refusal> {
+        let scope = self.scope()?;
+        let types: BTreeSet<String> = self
+            .parts
+            .of_parent(&scope.own)
+            .iter()
+            .map(|c| c.part.description().name.clone())
+            .collect();
+        let mut filter = fs_objects::ActivityFilter::default();
+        filter.object = Some(part);
+        let log = self
+            .store
+            .activities(&filter)
+            .await
+            .map_err(|e| of_error(&e))?;
+        let owner = record_id(parent);
+        Ok(log.iter().any(|a| {
+            serde_json::from_value::<fs_objects::ChangeSet>(a.payload.clone()).is_ok_and(|set| {
+                [set.after, set.before].into_iter().flatten().any(|o| {
+                    types.contains(&o.content_type)
+                        && o.index.get(PART_OF).is_some_and(|v| v.contains(&owner))
+                })
+            })
+        }))
     }
 
     fn note_removed(&self, batch: &[Write]) {
@@ -327,22 +357,25 @@ impl RecordUnit for HostUnit {
             }
             let id = object_id(id)
                 .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
+            // Fail closed: a lock that cannot be read would silently leave earlier-dropped parts behind, so the purge is refused.
             let earlier = self
                 .dropped
                 .lock()
-                .ok()
-                .and_then(|mut d| d.remove(&record_id(id)))
+                .map_err(|_| Refusal::saying(&kinds::INTERNAL, "dropped-parts-unknown"))?
+                .remove(&record_id(id))
                 .unwrap_or_default();
             self.store
                 .purge_object(id)
                 .await
                 .map_err(|e| of_error(&e))?;
-            // the parts earlier updates dropped: their old images go with the parent
+            // the parts earlier updates dropped: their old images go with the parent, but only what WAS a part of this parent
             for part in earlier.iter().filter_map(|p| object_id(p)) {
-                self.store
-                    .purge_object(part)
-                    .await
-                    .map_err(|e| of_error(&e))?;
+                if self.was_part_of(part, id).await? {
+                    self.store
+                        .purge_object(part)
+                        .await
+                        .map_err(|e| of_error(&e))?;
+                }
             }
             Ok(())
         })
@@ -385,7 +418,7 @@ impl HostUnit {
         let existing = self
             .parts_stored(&ids, &composed.part.description().name, &parent.id)
             .await?;
-        PartPlan::empty().with_field(&self.parts, composed, existing, keep)
+        PartPlan::empty().with_field(&self.parts, composed, &existing, keep)
     }
 
     fn keeping(parent: &Stored, field: &str) -> Vec<Entry> {
@@ -490,7 +523,7 @@ impl HostUnit {
             if entries.is_empty() && !composed.required {
                 continue;
             }
-            plan = plan.with_field(&self.parts, composed, Vec::new(), entries)?;
+            plan = plan.with_field(&self.parts, composed, &[], entries)?;
         }
         if parts
             .iter()
@@ -509,5 +542,41 @@ impl HostUnit {
             id: change.object.clone(),
             change,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The one row that needs the private state of the unit: a poisoned `dropped` lock refuses the purge (fail closed).
+    use super::*;
+
+    #[test]
+    fn a_poisoned_dropped_lock_refuses_the_purge() {
+        let store: Arc<dyn Store> = Arc::new(
+            futures_executor::block_on(fs_objects::TursoStore::open_in_memory()).expect("a store"),
+        );
+        let by = By::new(
+            "test",
+            fs_types::PersonRef {
+                id: fs_types::Reference::parse(&format!("urn:uuid:{}", ObjectId::new())).unwrap(),
+                art: fs_types::PersonArt::Person,
+                abzug: None,
+            },
+        );
+        let kind = ResolvedKind::new(fs_types::TypeDescription::new(
+            "Note", "notes", "as2:Note", "Note",
+        ));
+        let unit = HostUnit::new(store, by).scoped(&kind);
+        let id = record_id(ObjectId::new());
+        unit.removed.lock().unwrap().insert(id.clone());
+        let held = Arc::clone(&unit.dropped);
+        let _ = std::thread::spawn(move || {
+            let _guard = held.lock().unwrap();
+            panic!("poison the lock");
+        })
+        .join();
+        let refused = futures_executor::block_on(RecordUnit::purge(&unit, &id))
+            .expect_err("the purge is refused, nothing is purged");
+        assert_eq!(refused.status().code(), 500);
     }
 }

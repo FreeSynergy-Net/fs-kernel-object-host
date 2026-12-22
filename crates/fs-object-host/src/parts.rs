@@ -80,8 +80,7 @@ fn standard_rules() -> Arc<BasicRules> {
     // Fail closed like the kinds do: rules without the dimension registry refuse every measure with a dimension.
     Arc::new(
         Dimensions::standard(&UcumTable)
-            .map(|d| BasicRules::standard().with_dimensions(d))
-            .unwrap_or(plain),
+            .map_or(plain, |d| BasicRules::standard().with_dimensions(d)),
     )
 }
 

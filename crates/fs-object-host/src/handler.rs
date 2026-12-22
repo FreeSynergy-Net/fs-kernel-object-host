@@ -98,7 +98,7 @@ impl WordHandler {
             let existing = unit
                 .parts_stored(&listed, &composed.part.description().name, &owner)
                 .await?;
-            plan = plan.with_field(&self.parts, composed, existing, entries)?;
+            plan = plan.with_field(&self.parts, composed, &existing, entries)?;
             rest.extend(plan.ids(&field).iter().map(|id| Value::new(&field, id)));
         }
         Ok(Some((unit.planned(plan), restamped(sent, rest))))

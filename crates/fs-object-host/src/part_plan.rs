@@ -65,7 +65,7 @@ impl PartPlan {
         mut self,
         kinds: &PartKinds,
         composed: &Composed,
-        existing: Vec<StoredObject>,
+        existing: &[StoredObject],
         entries: Vec<Entry>,
     ) -> Result<Self, Refusal> {
         if entries.len() > composed.max {
@@ -79,7 +79,7 @@ impl PartPlan {
         }
         let mut parts: Vec<Planned> = Vec::new();
         for entry in entries {
-            parts.push(planned(kinds, composed, &existing, entry, &parts)?);
+            parts.push(planned(kinds, composed, existing, &entry, &parts)?);
         }
         let dropped = existing
             .iter()
@@ -138,7 +138,7 @@ fn planned(
     kinds: &PartKinds,
     composed: &Composed,
     existing: &[StoredObject],
-    entry: Entry,
+    entry: &Entry,
     before: &[Planned],
 ) -> Result<Planned, Refusal> {
     let unknown = || Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record");
