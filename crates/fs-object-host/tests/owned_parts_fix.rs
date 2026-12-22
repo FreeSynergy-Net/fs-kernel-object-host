@@ -250,3 +250,44 @@ fn the_restamp_keeps_who_and_at_and_changes_only_the_arguments() {
     assert_eq!(paths(0), ["title", "credits", "credits"]);
     assert_eq!(seen[1].1, [("credits".to_owned(), ids[0].clone())]);
 }
+
+#[test]
+fn a_purge_never_purges_an_id_of_the_dropped_list_that_was_not_a_part_of_this_parent() {
+    let spec = &MOVIE;
+    let w = world(spec);
+    let one = |title: &'static str| {
+        let sent = [fresh((spec.good)(0))];
+        w.word(
+            spec,
+            "create",
+            None,
+            None,
+            &args(&[("title", title)], spec.field, &sent),
+        )
+        .unwrap()
+        .record
+    };
+    let (a, b) = (one("A"), one("B"));
+    let foreign = w.record(spec.parent_key, &b).ids(spec.field)[0].clone();
+    // forge the list of dropped parts of A: it names a part of B (and B itself)
+    let mut object = w.object(&a).unwrap();
+    object
+        .index
+        .insert("dropped_parts".into(), vec![foreign.clone(), b.clone()]);
+    let by = By::new("test", w.owner.clone());
+    runtime()
+        .block_on(w.store.write_by(
+            &by,
+            vec![Write::Put {
+                object,
+                expect: None,
+            }],
+        ))
+        .unwrap();
+    let (log_part, log_parent) = (activities(&w, &foreign), activities(&w, &b));
+    w.word(spec, "delete", Some(&a), None, &[]).unwrap();
+    w.word(spec, "purge", Some(&a), None, &[]).unwrap();
+    assert!(w.object(&foreign).is_some() && w.object(&b).is_some());
+    assert_eq!(activities(&w, &foreign), log_part, "its old images stay");
+    assert_eq!(activities(&w, &b), log_parent);
+}
