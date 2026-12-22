@@ -95,3 +95,20 @@ Not testable without a change in src/: a Run-origin sender (`in_run`) on the sha
 | TS-11 | the full map whatever the viewer (M8) | `ts11_...` | covered |
 | TS-12 | the shipped sample shape `title = { en, de }` loads on a `line` field; a plain string is untagged; a bad tag is no start | sample_start.rs `ts12_...` | covered |
 | S-3b | a table on a field that is not a text object is still refused `host.sample.value-shape` | sample_start.rs `s3b_...` | covered (text field today) |
+
+## sees and ai_access (22.12., c5/sees)
+
+| Row | Behaviour | Test |
+|---|---|---|
+| SRC-1..8 | owner, via, through, group (an AI is never a member), stay window (before join, closed stay, rejoin = union, sharedHistory lifts the start not the end), self, shipped, no key = owner only | sees_sources.rs |
+| W-1 | `via = "seats.player"` one level into an owned part | sees_sources.rs `w1_...` |
+| S1, S2a-c | write on an unseen record = NotFound (no oracle); a reader cannot write themselves into participants; a `through` target must be seen by the writer; a `self` field names the writer | sees_writes.rs |
+| T-1 | a client-sent window time is refused (read-only); a window time that is not host-stamped is no start | sees_writes.rs, kit_sheet.rs |
+| S3 | a data cycle and a chain over the hop floor are UNSEEN, a sheet cannot lift the floor | src/sees/tests.rs |
+| S5 | a feed follows who sees now | sees_writes.rs |
+| S7 | the scan ceiling bounds a list, the count is over what is seen | sees_writes.rs |
+| W-2 | an unseen record leaves no trace in counts or cursors | sees_writes.rs |
+| W-3 | a context reads as one actor (person, AI, nobody) | sees_writes.rs |
+| start | unknown field / word / key, wrong type, a cycle, a bad ceiling word, old format = `no` | sees_start.rs, kit_sheet.rs |
+| A-1..A-4, S6 | ceiling never a grant; AI write stamped as the AI, owner = initiator; instance lowering only lowers; purge person-only; bots and module seats refused under every value; secret floor | ai_access.rs |
+| kit | derived rows on messaging, tasks, games; exits 0/1/2/3 | kit_sheet.rs |
