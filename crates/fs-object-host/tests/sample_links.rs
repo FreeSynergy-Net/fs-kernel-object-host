@@ -46,7 +46,7 @@ fn s_a_a_sample_never_speaks_for_a_real_person() {
         let said = refused_start(&root("a", &set));
         assert!(said.contains(reason::SAMPLE_PERSON), "{who:?}: {said}");
     }
-    let nobody = SET.replace("people = [\"ann\"]\n", "");
+    let nobody = SET.replace("people = [\"ann\"]", "");
     assert!(refused_start(&root("a-none", &nobody)).contains(reason::SAMPLE_PERSON));
 }
 
