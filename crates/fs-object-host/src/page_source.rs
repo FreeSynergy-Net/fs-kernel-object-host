@@ -14,9 +14,10 @@ use fs_kernel_interfaces::module::{Context, Page, PageQuery, Refusal, kinds};
 use std::sync::Arc;
 
 use crate::limits::reason;
+use crate::projection::SheetFacts;
 use crate::sees::{Reader, Seat};
 use crate::start::problem;
-use crate::{HostUnit, HostedKind, Natives, Projections, StartProblem};
+use crate::{HostUnit, HostedKind, Natives, StartProblem};
 
 /// Pattern: Strategy - one computed form. A native module hands these in with [`Natives::with_pages`](crate::Natives::with_pages).
 #[async_trait(?Send)]
@@ -74,7 +75,7 @@ impl Natives {
     pub(crate) fn split(
         mut self,
         kinds: &[HostedKind],
-    ) -> Result<(Self, PageSources, Arc<Projections>), StartProblem> {
+    ) -> Result<(Self, PageSources, Arc<SheetFacts>), StartProblem> {
         let pages = PageSources::of(std::mem::take(&mut self.pages));
         let taken: Vec<&str> = kinds
             .iter()
@@ -87,7 +88,15 @@ impl Natives {
         if let Some(word) = self.projections.unknown_word(&keys) {
             return Err(problem(reason::SHEET_PROJECTION, "", word));
         }
-        let projections = Arc::new(std::mem::take(&mut self.projections));
-        Ok((self, pages, projections))
+        let history = kinds
+            .iter()
+            .filter(|k| self.history.contains(&k.key))
+            .map(|k| k.kind.description().name.clone())
+            .collect();
+        let facts = Arc::new(SheetFacts {
+            projections: std::mem::take(&mut self.projections),
+            history,
+        });
+        Ok((self, pages, facts))
     }
 }

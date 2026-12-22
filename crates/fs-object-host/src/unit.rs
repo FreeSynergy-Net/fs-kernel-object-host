@@ -58,10 +58,10 @@ pub struct HostUnit {
     texts: Arc<TextFields>,
     /// The text maps the word that runs sets.
     text_plan: Option<Arc<TextPlan>>,
-    /// The projections the sheet declares (the reads of `project_get` and `project_find`).
-    projections: Arc<crate::Projections>,
-    /// The native word that runs on this unit (set by the host when a native word is called); `None` for anything else.
-    word: Option<Arc<str>>,
+    /// What the sheet says that the unit needs: its projections and its history kinds.
+    facts: Arc<crate::projection::SheetFacts>,
+    /// The native word that runs on this unit and the time of its command stamp (set by the host around a native word); `None` otherwise.
+    running: Option<Running>,
     /// Who may see which record: set for a request of a guarded host. A record the reader does not see is as good as not there, for the
     /// shared words and for the natives alike (S1: ONE decision).
     guard: Option<Guard>,
@@ -93,8 +93,8 @@ impl HostUnit {
             sampling: None,
             texts: Arc::default(),
             text_plan: None,
-            projections: Arc::default(),
-            word: None,
+            facts: Arc::default(),
+            running: None,
             guard: None,
         }
     }
@@ -290,6 +290,8 @@ mod opened;
 mod project;
 mod purge;
 mod reads;
+mod stamp;
 pub use self::reads::{HostPage, HostRecord, LIST_PAGE_MAX, ListCursor, Trashed};
+pub(crate) use self::stamp::Running;
 #[cfg(test)]
 mod tests;

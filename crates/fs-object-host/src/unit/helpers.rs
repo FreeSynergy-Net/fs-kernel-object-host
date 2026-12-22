@@ -224,6 +224,8 @@ impl HostUnit {
     pub(super) fn created(&self, fields: &Fields) -> Result<StoreWrite, Refusal> {
         refuse_layer_named(fields)?;
         let scope = self.scope()?;
+        let stamped = self.stamped(&scope.own, fields)?;
+        let fields = &stamped;
         let mut envelope = Envelope::new(&scope.own, name_of(scope, fields, &scope.own));
         if let Some(person) = self.guard.as_ref().and_then(|g| g.reader().person()) {
             envelope.attributed_to = Some(person.to_owned());

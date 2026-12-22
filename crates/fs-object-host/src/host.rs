@@ -49,7 +49,7 @@ pub struct ObjectHost {
     feeds: Feeds,
     pub(crate) policy: Policy,
     pages: PageSources,
-    projections: Arc<crate::Projections>,
+    facts: Arc<crate::projection::SheetFacts>,
 }
 
 impl ObjectHost {
@@ -151,7 +151,7 @@ impl ObjectHost {
         limits: &PartLimits,
         policy: Policy,
     ) -> Result<Self, StartProblem> {
-        let (natives, pages, projections) = natives.split(&kinds)?;
+        let (natives, pages, facts) = natives.split(&kinds)?;
         let secrets = SecretArgs::from_kinds(&kinds);
         let parts = Arc::new(PartKinds::of(&kinds, limits));
         let natives = natives.inheriting(
@@ -185,7 +185,7 @@ impl ObjectHost {
             feeds: Feeds::default(),
             policy,
             pages,
-            projections,
+            facts,
         })
     }
 }
@@ -270,7 +270,7 @@ impl Parts for ObjectHost {
         let unit = HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
             .with_parts(Arc::clone(&self.parts))
             .with_texts(Arc::clone(&self.texts))
-            .with_projections(Arc::clone(&self.projections));
+            .with_facts(Arc::clone(&self.facts));
         match self.enforcing() {
             Some(policy) => unit.with_guard(
                 Guard::new(

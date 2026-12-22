@@ -11,8 +11,9 @@ use std::sync::Arc;
 
 use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_objects::{Query, StoredObject};
+use fs_types::Utc;
 
-use super::{HostUnit, LIST_PAGE_MAX};
+use super::{HostUnit, LIST_PAGE_MAX, Running};
 use crate::failure::of_error;
 use crate::map::{PART_OF, fields_of, is_trashed, object_id};
 use crate::projection::{Match, ProjectedPage, ProjectedRow, Shape};
@@ -52,17 +53,20 @@ fn real(object: &StoredObject) -> bool {
 }
 
 impl HostUnit {
-    /// The same unit with the projections of the sheet (what `project_get` and `project_find` may read).
+    /// The same unit with what the sheet says (the projections `project_get` and `project_find` may read, the history kinds).
     #[must_use]
-    pub(crate) fn with_projections(mut self, projections: Arc<crate::Projections>) -> Self {
-        self.projections = projections;
+    pub(crate) fn with_facts(mut self, facts: Arc<crate::projection::SheetFacts>) -> Self {
+        self.facts = facts;
         self
     }
 
-    /// The same unit for the native word `word` (the only thing a projection checks).
-    pub(crate) fn running(&self, word: &str) -> Self {
+    /// The same unit for the native word `word`, whose command carries the stamp time `at`.
+    pub(crate) fn running(&self, word: &str, at: Utc) -> Self {
         Self {
-            word: Some(Arc::from(word)),
+            running: Some(Running {
+                word: Arc::from(word),
+                at,
+            }),
             ..self.clone()
         }
     }
@@ -73,7 +77,7 @@ impl HostUnit {
     ///
     /// ```compile_fail,E0624
     /// fn forge(unit: fs_object_host::HostUnit, own: std::sync::Arc<fs_object_host::Projections>) {
-    ///     let _ = unit.with_projections(own);
+    ///     let _ = unit.with_facts(own);
     /// }
     /// ```
     ///
@@ -86,8 +90,9 @@ impl HostUnit {
         record: &str,
     ) -> Result<ProjectedRow, Refusal> {
         let shape = self
+            .facts
             .projections
-            .shape(name, kind, self.word.as_deref())
+            .shape(name, kind, self.running.as_ref().map(|r| &*r.word))
             .ok_or_else(nothing)?;
         let id = object_id(record).ok_or_else(nothing)?;
         let object = self
@@ -118,8 +123,9 @@ impl HostUnit {
         limit: usize,
     ) -> Result<ProjectedPage, Refusal> {
         let shape = self
+            .facts
             .projections
-            .shape(name, kind, self.word.as_deref())
+            .shape(name, kind, self.running.as_ref().map(|r| &*r.word))
             .ok_or_else(nothing)?;
         if let Match::Field(field, _) = by
             && !shape.fields.contains(field)

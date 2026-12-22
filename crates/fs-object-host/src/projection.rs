@@ -6,7 +6,7 @@
 //! be listed, and a name or a kind the sheet does not declare is refused. Who may reach the native that asks is the audience of ITS
 //! command (the door enforces it); the projection adds no audience of its own and is not bound to the asker's `sees`. Deviation: none.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fs_types::{BasicType, CheckedName as _};
 use serde_json::Value;
@@ -183,4 +183,11 @@ impl JsonSheet {
         }
         Ok(Projections { by_name })
     }
+}
+
+/// What the sheet says that a unit needs at run time: its projections and the kinds that are history entries (by object name).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SheetFacts {
+    pub(crate) projections: Projections,
+    pub(crate) history: BTreeSet<String>,
 }

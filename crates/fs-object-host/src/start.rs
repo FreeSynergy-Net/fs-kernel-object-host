@@ -152,6 +152,7 @@ pub struct Natives {
     pub(crate) params: Vec<DeclaredParam>,
     pub(crate) pages: Vec<Box<dyn crate::page_source::PageSource>>,
     pub(crate) projections: crate::Projections,
+    pub(crate) history: std::collections::BTreeSet<String>,
 }
 
 impl Natives {
@@ -171,7 +172,16 @@ impl Natives {
             params,
             pages: Vec::new(),
             projections: crate::Projections::default(),
+            history: std::collections::BTreeSet::new(),
         }
+    }
+
+    /// The same natives, writing the entries of these history kinds (kind KEYS, from [`JsonSheet::history_kinds`](crate::JsonSheet::history_kinds)):
+    /// the host stamps `at` and `by` of every record such a native makes, from the stamp of the command, never from an argument.
+    #[must_use]
+    pub fn with_history(mut self, kinds: std::collections::BTreeSet<String>) -> Self {
+        self.history = kinds;
+        self
     }
 
     /// The same natives, reading these projections (see [`JsonSheet::projections`](crate::JsonSheet::projections)).
@@ -214,7 +224,7 @@ impl Handler<HostUnit> for Floored {
             });
         }
         Box::pin(async move {
-            let unit = state.running(self.inner.key());
+            let unit = state.running(self.inner.key(), sent.at());
             self.inner.run(&unit, sent).await
         })
     }

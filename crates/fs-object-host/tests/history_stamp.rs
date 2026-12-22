@@ -1,0 +1,182 @@
+//! The host stamps `at` and `by` of a history entry: from the stamp of the command, never from an argument; a record of a history kind made
+//! outside a native word is refused. Pattern: Conformance rows through `ObjectHost::start_with` and the native handler by key.
+#![allow(clippy::result_large_err, clippy::too_many_lines)]
+
+mod support;
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use fs_kernel_interfaces::module::{Actor, Applied, CommandFacts, Declaration, Refusal, kinds};
+use fs_kernel_interfaces::object::{
+    CheckedName as _, Command, CommandKey, Handler, Keyed, KindName, Reply, Stamped,
+};
+use fs_object_host::{HostUnit, Natives, ObjectHost, facts_of, shipped_words};
+use fs_objects::{By, Envelope, ObjectId, Store as _, StoredObject, TursoStore};
+use fs_record_words::{Fields, RecordUnit as _, Write};
+use fs_types::{BasicType, FieldDescription, PartName, TypeDescription, Utc};
+use serde_json::json;
+use support::*;
+
+const ENTRY: &str = "Entry";
+const WORD: &str = "entries.write";
+
+fn entry_kind() -> fs_record_words::ResolvedKind {
+    let description = TypeDescription::new(ENTRY, "entries", "as2:Note", "Entry")
+        .field(FieldDescription::new("text", BasicType::Text).required())
+        .field(FieldDescription::new("at", BasicType::DateTime).read_only())
+        .field(FieldDescription::new("by", BasicType::Reference).read_only());
+    fs_record_words::ResolvedKind::new(description)
+        .naming(PartName::parse("text").unwrap())
+        .expect("the field exists")
+}
+
+/// The one writer: makes a record of the kind with the fields it is given, passing its OWN values for `at` and `by` (they must be dropped).
+struct Writer(fs_record_words::ResolvedKind);
+
+impl Keyed for Writer {
+    fn key(&self) -> &str {
+        WORD
+    }
+}
+
+impl Handler<HostUnit> for Writer {
+    fn run<'a>(&'a self, unit: &'a HostUnit, _: &'a Stamped) -> Reply<'a, Applied> {
+        Box::pin(async move {
+            let mut fields = Fields::new();
+            fields.insert("text".into(), vec!["hello".into()]);
+            fields.insert("at".into(), vec!["1999-01-01T00:00:00Z".into()]);
+            fields.insert("by".into(), vec!["urn:uuid:forged".into()]);
+            let made = unit
+                .scoped(&self.0)
+                .write(vec![Write::create(fields)])
+                .await;
+            Err(Refusal::saying(
+                &kinds::UNSUPPORTED,
+                &match made {
+                    Ok(change) => format!("made {}", change.object),
+                    Err(refusal) => refusal.detail().to_owned(),
+                },
+            ))
+        })
+    }
+}
+
+struct World {
+    host: ObjectHost,
+    store: Arc<TursoStore>,
+}
+
+fn world() -> World {
+    let rt = runtime();
+    let store = Arc::new(rt.block_on(TursoStore::open_in_memory()).unwrap());
+    let me = ObjectId::new();
+    let owner = person_of(me);
+    let mut anchor = StoredObject::new(Envelope::new(ENTRY, "me"), ENTRY, json!({}));
+    anchor.envelope.id = me;
+    rt.block_on(fs_objects::Store::birth(
+        store.as_ref(),
+        &By::new("test", owner.clone()),
+        anchor,
+    ))
+    .unwrap();
+    let kind = fs_object_host::HostedKind {
+        key: "entries".into(),
+        kind: Arc::new(entry_kind()),
+        forms: vec!["entries".into()],
+    };
+    let mut facts = facts_of(&kind).expect("facts");
+    facts.push(CommandFacts::new(
+        CommandKey::parse(WORD).unwrap(),
+        KindName::parse(ENTRY).unwrap(),
+        "Write",
+    ));
+    let host = ObjectHost::start_with(
+        "entries",
+        Arc::clone(&store) as Arc<dyn fs_objects::Store>,
+        owner.clone(),
+        rights(&owner),
+        Declaration::of(facts).expect("a declaration"),
+        vec![kind],
+        &shipped_words(),
+        Natives::of(vec![Box::new(Writer(entry_kind()))], vec![])
+            .with_history(BTreeSet::from(["entries".to_owned()])),
+    )
+    .expect("starts");
+    World { host, store }
+}
+
+impl World {
+    fn run(&self, who: &fs_kernel_interfaces::module::Context, at: i64) -> String {
+        let handler = fs_rpc::handled::Parts::handlers(&self.host)
+            .get(WORD)
+            .expect("the native is registered");
+        let command = Command::new(
+            KindName::parse(ENTRY).unwrap(),
+            "Write",
+            &CommandKey::parse(WORD).unwrap(),
+        );
+        let sent = command.stamped_by_connection(who.clone(), Utc::from_millis(at));
+        let unit = fs_rpc::handled::Parts::unit(&self.host, who);
+        runtime()
+            .block_on(handler.run(&unit, &sent))
+            .err()
+            .map(|r| r.detail().to_owned())
+            .unwrap_or_default()
+    }
+
+    fn stored(&self, id: &str) -> StoredObject {
+        let id = id
+            .trim_start_matches("urn:uuid:")
+            .parse::<ObjectId>()
+            .unwrap();
+        runtime()
+            .block_on(self.store.get(id))
+            .unwrap()
+            .expect("the record is there")
+    }
+}
+
+/// `at` is the time of the command stamp and `by` is the sender; the writer's own values are dropped.
+#[test]
+fn the_host_stamps_at_and_by_and_drops_the_writers_values() {
+    let w = world();
+    let said = w.run(&who(Actor::Person), 86_400_000);
+    let id = said.strip_prefix("made ").expect(&said).to_owned();
+    let record = w.stored(&id);
+    let held = record.content.to_string();
+    assert!(
+        held.contains("1970-01-02T00:00:00"),
+        "at is the stamp time: {held}"
+    );
+    assert!(!held.contains("1999") && !held.contains("forged"), "{held}");
+    assert!(held.contains("urn:uuid:"), "by is the sender: {held}");
+}
+
+/// An AI is stamped as the AI actor, never in a person's name.
+#[test]
+fn an_ai_is_stamped_as_the_ai() {
+    let w = world();
+    let said = w.run(&who(Actor::Person).as_ai(), 0);
+    let id = said.strip_prefix("made ").expect(&said).to_owned();
+    let held = w.stored(&id).content.to_string();
+    assert!(
+        held.contains("freesynergy:ai"),
+        "by is the AI actor: {held}"
+    );
+}
+
+/// A record of a history kind made outside a native word (a unit with no command stamp) is refused.
+#[test]
+fn a_record_made_outside_a_native_word_is_refused() {
+    let w = world();
+    let cx = who(Actor::Person);
+    let unit = fs_rpc::handled::Parts::unit(&w.host, &cx).scoped(&entry_kind());
+    let mut fields = Fields::new();
+    fields.insert("text".into(), vec!["hello".into()]);
+    let refused = runtime()
+        .block_on(unit.write(vec![Write::create(fields)]))
+        .err()
+        .map(|r| r.detail().to_owned());
+    assert_eq!(refused.as_deref(), Some("history-unstamped"));
+}
