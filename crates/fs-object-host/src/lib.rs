@@ -85,4 +85,4 @@ pub use self::text::codec as text_codec;
 pub use self::text::{
     TextEdit, TextField, TextFields, TextKind, TextLimits, TextMap, TextPlan, TextRefusal,
 };
-pub use self::unit::{Added, HostUnit};
+pub use self::unit::{Added, HostPage, HostRecord, HostUnit, LIST_PAGE_MAX, ListCursor, Trashed};

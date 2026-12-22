@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Added (AI help, Claude Sonnet 5.5, read helpers of a native word over the unit): `HostUnit::anchor(kind)`, `referencing(kind, field, target, Trashed)`, `list(kind, cursor, limit)` (`HostPage`, `ListCursor`, at most `LIST_PAGE_MAX` 200 a page, never the trash) and `ensure_anchor(kind, fields)` (the anchor is born once with the id of the store owner, one undo unit, idempotent). Every record passes the same `sees` guard as a read through the door; results are `HostRecord { kind, stored }` (`stored.trashed`, `stored.anchor`). The host never creates the anchor by itself. Rows `tests/unit_reads.rs` U-1 to U-4, `tests/sees_shipped.rs` SRC-7b, `tests/audience_by_ceiling.rs` (S2).
+
 ## 0.3.0
 
 - Fix round 2 (M2b): an AI reader passes `owner` only for SOLE data, at every hop: a record whose sources name anyone but its owner (a participant, any group, a stay or `self` of someone else, a `through` target that does or is someone else's) is not passed on the owner's say; the AI ACTOR itself has to be named (invited). New `SeesSource::names_others`, `Sees::names_others_at`. A person is unchanged. Rows `tests/sees_ai_sole.rs`; kit rows `ai.shared` and `ai.invited`.

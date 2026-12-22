@@ -282,5 +282,7 @@ mod texts;
 use self::helpers::{expected, name_of};
 mod opened;
 mod purge;
+mod reads;
+pub use self::reads::{HostPage, HostRecord, LIST_PAGE_MAX, ListCursor, Trashed};
 #[cfg(test)]
 mod tests;
