@@ -1,14 +1,14 @@
 //! The program `fs-object-host --module <name>`: the one host that serves the kinds a module ships as a sheet, with no code of the
 //! module's own. All of it is in the library and in the shell of every module service.
 //!
-//! Pattern: Facade - one call, with the owner source of the module person. The service stays up while it waits for its owner.
+//! Pattern: Facade - one call, with the owner source of the installation (the kernel's own client). The service stays up while it waits for its owner.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use fs_kernel_service_shell::installation_source;
 use fs_kernel_service_shell::{Words, serve_late};
 use fs_object_host::{HostService, MODULES_DIR};
-use fs_person_service::installation_source;
 
 /// What the start says of the host itself: the module (`--module`) and the folder of the modules (`--modules`, default the system
 /// one), and the words without them (the shell refuses a word it does not know).

@@ -1,0 +1,3 @@
+# The names of crates that belong to a MODULE (never to the kernel): a prefix per line. The kernel object host links none of them (move 3).
+fs-module-
+fs-person
