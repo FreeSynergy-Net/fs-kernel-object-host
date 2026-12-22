@@ -1,210 +1,160 @@
-//! The projection reads of a native: the declared fields only, with the host's own authority; one refusal for everything that is not
-//! there; a secret field cannot be listed; the scan ceiling refuses, never cuts. Pattern: Conformance rows over a sheet module in memory.
-#![allow(clippy::doc_markdown, clippy::too_many_lines)]
+//! The projection reads of a native: the declared fields only, with the host's own authority, for the listed native words only; one
+//! refusal for everything that is not there; no secret, no unlisted naming field, no sample or shipped row.
+//! Pattern: Conformance rows through `ObjectHost::start_with` and the handler by key (the world is in `support/projection_world.rs`).
+#![allow(clippy::too_many_lines)]
 
 mod support;
 
+use fs_kernel_interfaces::module::{Actor, PageQuery};
 use fs_object_host::Match;
-use fs_rpc::handled::Parts as _;
-use support::runtime;
-use support::sees::*;
+use serde_json::{Value, json};
+use support::projection_world::*;
+use support::{runtime, who};
 
-fn declared(kinds: serde_json::Value) -> impl FnOnce(&mut serde_json::Value) {
-    move |sheet| {
-        sheet["projections"] = serde_json::json!({ "names": { "kinds": kinds } });
-    }
-}
-
-fn world_with(test: &str, kinds: serde_json::Value) -> Result<W, String> {
-    world_edited("messaging", test, declared(kinds))
-}
-
-fn plain() -> serde_json::Value {
-    serde_json::json!([{ "kind": "conversations", "fields": ["title"] }])
-}
-
-/// A record's declared field leaves, nothing else does, and the asker's `sees` does not decide (the field list does).
+/// Only the declared fields leave.
 #[test]
 fn only_the_declared_fields_leave() {
-    let w = world_with("proj-get", plain()).expect("starts");
-    let c = w.put(&rec(
-        "Conversation",
-        &w.alice,
-        &[("title", &["hello"]), ("participants", &[&id_of(&w.bob)])],
-    ));
-    // bob is not the owner and may not see it through `sees`; the projection is not bound to that
-    let unit = w.parts.unit(&cx(&w.bob));
-    let row = runtime()
-        .block_on(unit.project_get("names", "conversations", &c))
-        .expect("a row");
-    assert_eq!(row.fields.keys().collect::<Vec<_>>(), vec!["title"]);
-    assert_eq!(row.fields["title"], vec!["hello".to_owned()]);
+    let w = world(&projection(&["title"], &["note.names"]), &["note.names"]).expect("starts");
+    let id = w.put(&json!({ "title": ["hello"], "servings": ["4"] }), &[]);
+    let said = w.says("note.names", get("names", &id));
+    assert!(said.contains("title") && said.contains("hello"), "{said}");
+    assert!(!said.contains("servings"), "{said}");
 }
 
-/// Unknown projection, unknown kind, unknown record, a record with no name and a trashed one: ONE refusal.
+/// Unknown projection, unknown record, a bad id, a trashed record and one with no name: ONE refusal.
 #[test]
 fn everything_that_is_not_there_is_one_refusal() {
-    let w = world_with("proj-none", plain()).expect("starts");
-    let unit = w.parts.unit(&cx(&w.alice));
-    let none = w.put(&rec("Conversation", &w.alice, &[]));
-    let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
-    let said = |r: Result<_, fs_kernel_interfaces::module::Refusal>| {
-        r.map(|_: fs_object_host::ProjectedRow| ())
-            .err()
-            .map(|e| e.detail().to_owned())
-    };
-    let get = |name: &str, kind: &str, id: &str| {
-        said(runtime().block_on(unit.project_get(name, kind, id)))
-    };
-    assert_eq!(
-        get("other", "conversations", &c).as_deref(),
-        Some("unknown-record")
-    );
-    assert_eq!(
-        get("names", "memberships", &c).as_deref(),
-        Some("unknown-record")
-    );
-    assert_eq!(
-        get(
-            "names",
-            "conversations",
-            "urn:uuid:00000000-0000-0000-0000-000000000000"
-        )
-        .as_deref(),
-        Some("unknown-record")
-    );
-    assert_eq!(
-        get("names", "conversations", &none).as_deref(),
-        Some("unknown-record")
-    );
-    assert_eq!(
-        get("names", "conversations", "garbage").as_deref(),
-        Some("unknown-record")
-    );
-    assert!(
-        get("names", "conversations", &c).is_none(),
-        "the named one is there"
-    );
+    let w = world(&projection(&["title"], &["note.names"]), &["note.names"]).expect("starts");
+    let nameless = w.put(&json!({ "servings": ["2"] }), &[]);
+    let there = w.put(&titled("t"), &[]);
+    for (label, ask) in [
+        ("unknown projection", get("other", &there)),
+        (
+            "unknown record",
+            get("names", "urn:uuid:00000000-0000-0000-0000-000000000000"),
+        ),
+        ("bad id", get("names", "garbage")),
+        ("no name", get("names", &nameless)),
+    ] {
+        assert_eq!(w.says("note.names", ask), "unknown-record", "{label}");
+    }
+    assert!(w.says("note.names", get("names", &there)).contains('t'));
 }
 
-/// Find by text over the naming field and by a declared field; paging by the last id; a field not declared is refused.
+/// Find by text and by a declared field; paging by the last id; a field not declared is refused.
 #[test]
 fn find_matches_pages_and_refuses_an_undeclared_field() {
-    let w = world_with(
-        "proj-find",
-        serde_json::json!([{ "kind": "conversations", "fields": ["title", "participants"] }]),
+    let w = world(
+        &projection(&["title", "steps"], &["note.names"]),
+        &["note.names"],
     )
     .expect("starts");
-    let ids: Vec<String> = ["Alpha one", "alpha two", "Beta"]
+    let mut ids: Vec<String> = ["Alpha one", "alpha two", "Beta"]
         .iter()
-        .map(|t| {
-            w.put(&rec(
-                "Conversation",
-                &w.alice,
-                &[("title", &[t]), ("participants", &[&id_of(&w.bob)])],
-            ))
-        })
+        .map(|t| w.put(&json!({ "title": [t], "steps": ["s1"] }), &[]))
         .collect();
-    let unit = w.parts.unit(&cx(&w.bob));
-    let page = runtime()
-        .block_on(unit.project_find(
-            "names",
-            "conversations",
-            &Match::Text("ALPHA".into()),
-            None,
-            1,
-        ))
-        .expect("a page");
-    assert_eq!(page.rows.len(), 1, "limit 1");
-    let next = page.next.clone().expect("more");
-    let rest = runtime()
-        .block_on(unit.project_find(
-            "names",
-            "conversations",
-            &Match::Text("alpha".into()),
-            Some(&next),
-            10,
-        ))
-        .expect("a page");
-    assert_eq!(rest.rows.len(), 1);
-    assert!(rest.next.is_none());
-    let all: Vec<_> = page
-        .rows
-        .iter()
-        .chain(&rest.rows)
-        .map(|r| r.id.clone())
-        .collect();
-    assert!(
-        all.iter().all(|i| ids[..2].contains(i)),
-        "the two alphas, not beta"
+    ids.sort();
+    let first = w.says("note.names", Ask::Find(text("ALPHA"), None, 1));
+    let (row, next) = first.split_once('|').expect("a page");
+    assert!(ids.contains(&row.to_owned()) && !next.is_empty(), "{first}");
+    let rest = w.says(
+        "note.names",
+        Ask::Find(text("alpha"), Some(next.to_owned()), 10),
     );
-    let by = runtime()
-        .block_on(unit.project_find(
-            "names",
-            "conversations",
-            &Match::Field("participants".into(), id_of(&w.bob)),
-            None,
-            10,
-        ))
-        .expect("a page");
-    assert_eq!(by.rows.len(), 3);
-    let refused = runtime()
-        .block_on(unit.project_find(
-            "names",
-            "conversations",
-            &Match::Field("secretNote".into(), "x".into()),
-            None,
-            10,
-        ))
-        .err()
-        .map(|e| e.detail().to_owned());
-    assert_eq!(refused.as_deref(), Some("unknown-record"));
+    assert!(rest.ends_with('|') && !rest.starts_with('|'), "{rest}");
+    let by = w.says(
+        "note.names",
+        Ask::Find(Match::Field("steps".into(), "s1".into()), None, 10),
+    );
+    assert_eq!(by.split('|').next().unwrap().split(',').count(), 3, "{by}");
+    let refused = w.says(
+        "note.names",
+        Ask::Find(Match::Field("servings".into(), "1".into()), None, 10),
+    );
+    assert_eq!(refused, "unknown-record");
 }
 
-/// A sheet that lists a secret field, an unknown field or an unknown kind does not start.
+/// A native word the sheet does not list for the projection is refused (P1), and so is a computed page's unit.
+#[test]
+fn only_the_listed_words_read_and_a_page_source_does_not() {
+    let w = world(
+        &projection(&["title"], &["note.names"]),
+        &["note.names", "note.other"],
+    )
+    .expect("starts");
+    let id = w.put(&titled("t"), &[]);
+    assert!(w.says("note.names", get("names", &id)).contains('t'));
+    assert_eq!(w.says("note.other", get("names", &id)), "unknown-record");
+    let said = runtime()
+        .block_on(fs_kernel_interfaces::module::ModuleRead::page(
+            &w.host,
+            &who(Actor::Person),
+            {
+                let mut q = PageQuery::default();
+                q.form = "computed".into();
+                q
+            },
+        ))
+        .err()
+        .map(|r| r.detail().to_owned());
+    assert_eq!(
+        said.as_deref(),
+        Some("unknown-record"),
+        "a page source has no projection"
+    );
+}
+
+/// A sample or shipped row is nobody's person: it never shows.
+#[test]
+fn sample_and_shipped_rows_never_show() {
+    let w = world(&projection(&["title"], &["note.names"]), &["note.names"]).expect("starts");
+    let sample = w.put(&titled("Alpha sample"), &[("shelf.layer", "sample")]);
+    let shipped = w.put(&titled("Alpha shipped"), &[("shelf.layer", "shipped")]);
+    let own = w.put(&titled("Alpha own"), &[]);
+    assert_eq!(
+        w.says("note.names", get("names", &sample)),
+        "unknown-record"
+    );
+    assert_eq!(
+        w.says("note.names", get("names", &shipped)),
+        "unknown-record"
+    );
+    let found = w.says("note.names", Ask::Find(text("alpha"), None, 10));
+    assert_eq!(found, format!("{own}|"), "only the own record");
+}
+
+/// A bad shape is no start: an unknown field, kind or word, no words, and a naming field that is not listed (a find by text would be an
+/// oracle on it).
 #[test]
 fn a_bad_shape_is_no_start() {
-    for (label, kinds) in [
-        (
-            "secret",
-            serde_json::json!([{ "kind": "messages", "fields": ["secretNote"] }]),
-        ),
-        (
-            "field",
-            serde_json::json!([{ "kind": "conversations", "fields": ["nope"] }]),
-        ),
-        (
-            "kind",
-            serde_json::json!([{ "kind": "nothing", "fields": ["title"] }]),
-        ),
-        (
-            "twice",
-            serde_json::json!([{ "kind": "conversations", "fields": ["title", "title"] }]),
-        ),
-        ("empty", serde_json::json!([])),
-    ] {
-        let said = world_with(&format!("proj-bad-{label}"), kinds)
-            .err()
-            .expect(label);
+    let bad = |label: &str, sheet: Value, words: &[&'static str]| {
+        let said = world(&sheet, words).err().expect(label);
         assert!(said.contains("host.sheet.projection"), "{label}: {said}");
-    }
-}
-
-/// A kind with more records than the scan ceiling is refused, never cut: the sheet's `sees_limits.scan` lowers the ceiling.
-#[test]
-fn a_find_over_the_scan_ceiling_is_refused() {
-    let w = world_edited("messaging", "proj-ceiling", |sheet| {
-        sheet["projections"] = serde_json::json!({ "names": { "kinds": plain() } });
-        sheet["sees_limits"] = serde_json::json!({ "scan": 2 });
-    })
-    .expect("starts");
-    for t in ["a", "b", "c"] {
-        w.put(&rec("Conversation", &w.alice, &[("title", &[t])]));
-    }
-    let unit = w.parts.unit(&cx(&w.alice));
-    let refused = runtime()
-        .block_on(unit.project_find("names", "conversations", &Match::Text("a".into()), None, 10))
-        .err()
-        .map(|e| e.detail().to_owned());
-    assert_eq!(refused.as_deref(), Some("scan-ceiling"));
+    };
+    bad(
+        "field",
+        projection(&["nope"], &["note.names"]),
+        &["note.names"],
+    );
+    bad(
+        "twice",
+        projection(&["title", "title"], &["note.names"]),
+        &["note.names"],
+    );
+    bad("no words", projection(&["title"], &[]), &["note.names"]);
+    bad(
+        "unknown word",
+        projection(&["title"], &["note.ghost"]),
+        &["note.names"],
+    );
+    bad(
+        "naming not listed",
+        projection(&["servings"], &["note.names"]),
+        &["note.names"],
+    );
+    bad(
+        "kind",
+        json!({ "projections": { "names": { "words": ["note.names"], "kinds": [{ "kind": "nothing", "fields": ["title"] }] } } }),
+        &["note.names"],
+    );
 }

@@ -4,6 +4,7 @@
 pub mod door;
 pub mod fixture;
 pub mod parts;
+pub mod projection_world;
 pub mod publication;
 pub mod samples;
 pub mod sees;

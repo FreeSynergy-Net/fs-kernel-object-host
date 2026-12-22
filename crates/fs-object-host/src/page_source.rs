@@ -83,6 +83,10 @@ impl Natives {
         if let Some(form) = pages.clash(&taken) {
             return Err(problem(reason::FORM_TAKEN, "", form));
         }
+        let keys: Vec<&str> = self.handlers.iter().map(|h| h.key()).collect();
+        if let Some(word) = self.projections.unknown_word(&keys) {
+            return Err(problem(reason::SHEET_PROJECTION, "", word));
+        }
         let projections = Arc::new(std::mem::take(&mut self.projections));
         Ok((self, pages, projections))
     }

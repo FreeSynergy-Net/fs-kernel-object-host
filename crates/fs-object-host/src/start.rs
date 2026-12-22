@@ -213,7 +213,10 @@ impl Handler<HostUnit> for Floored {
                 ))
             });
         }
-        self.inner.run(state, sent)
+        Box::pin(async move {
+            let unit = state.running(self.inner.key());
+            self.inner.run(&unit, sent).await
+        })
     }
 }
 

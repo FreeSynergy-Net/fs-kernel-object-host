@@ -60,6 +60,8 @@ pub struct HostUnit {
     text_plan: Option<Arc<TextPlan>>,
     /// The projections the sheet declares (the reads of `project_get` and `project_find`).
     projections: Arc<crate::Projections>,
+    /// The native word that runs on this unit (set by the host when a native word is called); `None` for anything else.
+    word: Option<Arc<str>>,
     /// Who may see which record: set for a request of a guarded host. A record the reader does not see is as good as not there, for the
     /// shared words and for the natives alike (S1: ONE decision).
     guard: Option<Guard>,
@@ -92,6 +94,7 @@ impl HostUnit {
             texts: Arc::default(),
             text_plan: None,
             projections: Arc::default(),
+            word: None,
             guard: None,
         }
     }
@@ -111,13 +114,6 @@ impl HostUnit {
     #[must_use]
     pub fn with_parts(mut self, parts: Arc<PartKinds>) -> Self {
         self.parts = parts;
-        self
-    }
-
-    /// The same unit with the projections of the sheet (what `project_get` and `project_find` may read).
-    #[must_use]
-    pub fn with_projections(mut self, projections: Arc<crate::Projections>) -> Self {
-        self.projections = projections;
         self
     }
 

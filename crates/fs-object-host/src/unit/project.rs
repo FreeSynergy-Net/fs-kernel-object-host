@@ -7,6 +7,7 @@
 #![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_objects::{Query, StoredObject};
@@ -16,6 +17,7 @@ use crate::failure::of_error;
 use crate::map::{PART_OF, fields_of, is_trashed, object_id};
 use crate::projection::{Match, ProjectedPage, ProjectedRow, Shape};
 use crate::sees::SEES_SCAN_DEFAULT;
+use crate::store_shelf::LAYER_FIELD;
 
 fn nothing() -> Refusal {
     Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record")
@@ -42,7 +44,29 @@ fn named(object: &StoredObject, shape: &Shape) -> bool {
     })
 }
 
+/// A record of a person's own: not in the trash, no part, and neither a sample nor a shipped row (those are nobody's).
+fn real(object: &StoredObject) -> bool {
+    !is_trashed(object)
+        && !object.index.contains_key(PART_OF)
+        && !object.index.contains_key(LAYER_FIELD)
+}
+
 impl HostUnit {
+    /// The same unit with the projections of the sheet (what `project_get` and `project_find` may read).
+    #[must_use]
+    pub fn with_projections(mut self, projections: Arc<crate::Projections>) -> Self {
+        self.projections = projections;
+        self
+    }
+
+    /// The same unit for the native word `word` (the only thing a projection checks).
+    pub(crate) fn running(&self, word: &str) -> Self {
+        Self {
+            word: Some(Arc::from(word)),
+            ..self.clone()
+        }
+    }
+
     /// The declared fields of ONE record of `kind` (a kind KEY) under the projection `name`.
     ///
     /// # Errors
@@ -53,7 +77,10 @@ impl HostUnit {
         kind: &str,
         record: &str,
     ) -> Result<ProjectedRow, Refusal> {
-        let shape = self.projections.shape(name, kind).ok_or_else(nothing)?;
+        let shape = self
+            .projections
+            .shape(name, kind, self.word.as_deref())
+            .ok_or_else(nothing)?;
         let id = object_id(record).ok_or_else(nothing)?;
         let object = self
             .store
@@ -61,7 +88,7 @@ impl HostUnit {
             .await
             .map_err(|e| of_error(&e))?
             .filter(|o| o.content_type == shape.type_name)
-            .filter(|o| !is_trashed(o) && !o.index.contains_key(PART_OF))
+            .filter(real)
             .filter(|o| named(o, shape))
             .ok_or_else(nothing)?;
         Ok(row_of(&object, shape))
@@ -82,7 +109,10 @@ impl HostUnit {
         after: Option<&str>,
         limit: usize,
     ) -> Result<ProjectedPage, Refusal> {
-        let shape = self.projections.shape(name, kind).ok_or_else(nothing)?;
+        let shape = self
+            .projections
+            .shape(name, kind, self.word.as_deref())
+            .ok_or_else(nothing)?;
         if let Match::Field(field, _) = by
             && !shape.fields.contains(field)
         {
@@ -94,11 +124,11 @@ impl HostUnit {
             .map_or(SEES_SCAN_DEFAULT, crate::sees::Guard::scan);
         let mut all: Vec<StoredObject> = self
             .store
-            .query(&Query::new().of_type(&shape.type_name))
+            .query(&Query::new().of_type(&shape.type_name).limit(ceiling + 1))
             .await
             .map_err(|e| of_error(&e))?
             .into_iter()
-            .filter(|o| !is_trashed(o) && !o.index.contains_key(PART_OF))
+            .filter(real)
             .collect();
         if all.len() > ceiling {
             return Err(Refusal::saying(&kinds::BAD_ARGUMENTS, "scan-ceiling"));

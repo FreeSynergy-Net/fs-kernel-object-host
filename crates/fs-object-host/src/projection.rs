@@ -23,15 +23,39 @@ pub(crate) struct Shape {
     pub(crate) fields: Vec<String>,
 }
 
-/// The projections a sheet declares: name -> kind key -> shape. Empty by default (no projection).
+/// One projection: the native words that may read it and its shapes by kind key.
+#[derive(Clone, Debug)]
+struct Entry {
+    words: Vec<String>,
+    kinds: BTreeMap<String, Shape>,
+}
+
+/// The projections a sheet declares: name -> words and kind key -> shape. Empty by default (no projection).
 #[derive(Clone, Debug, Default)]
 pub struct Projections {
-    by_name: BTreeMap<String, BTreeMap<String, Shape>>,
+    by_name: BTreeMap<String, Entry>,
 }
 
 impl Projections {
-    pub(crate) fn shape(&self, name: &str, kind: &str) -> Option<&Shape> {
-        self.by_name.get(name)?.get(kind)
+    /// The shape of `kind` under the projection `name`, only for the native word `word` that the sheet lists for it (the unit of
+    /// anything else, a computed page included, has no running word and gets none).
+    pub(crate) fn shape(&self, name: &str, kind: &str, word: Option<&str>) -> Option<&Shape> {
+        let entry = self.by_name.get(name)?;
+        let word = word?;
+        entry
+            .words
+            .iter()
+            .any(|w| w == word)
+            .then(|| entry.kinds.get(kind))?
+    }
+
+    /// The first listed word that is not a key in `keys` (a declared native word of the module).
+    pub(crate) fn unknown_word<'a>(&'a self, keys: &[&str]) -> Option<&'a str> {
+        self.by_name
+            .values()
+            .flat_map(|e| e.words.iter())
+            .map(String::as_str)
+            .find(|w| !keys.contains(w))
     }
 }
 
@@ -89,6 +113,16 @@ impl JsonSheet {
                 .and_then(Value::as_array)
                 .filter(|k| !k.is_empty())
                 .ok_or_else(|| bad(name, "a projection lists `kinds`"))?;
+            let words: Vec<String> = spec
+                .get("words")
+                .and_then(Value::as_array)
+                .filter(|w| !w.is_empty())
+                .and_then(|w| {
+                    w.iter()
+                        .map(|v| v.as_str().map(str::to_owned))
+                        .collect::<Option<Vec<_>>>()
+                })
+                .ok_or_else(|| bad(name, "a projection lists the native `words` that read it"))?;
             let mut shapes = BTreeMap::new();
             for entry in entries {
                 let key = entry
@@ -122,16 +156,30 @@ impl JsonSheet {
                     }
                     fields.push(word.to_owned());
                 }
+                let naming = kind.kind.names().map(|n| n.as_str().to_owned());
+                // a find by text searches the naming field: it must be one of the fields that may leave (else it is an oracle on it)
+                if let Some(field) = naming.as_ref().filter(|n| !fields.contains(n)) {
+                    return Err(bad(
+                        name,
+                        &format!("{key}: the naming field {field} must be listed"),
+                    ));
+                }
                 let shape = Shape {
                     type_name: kind.kind.description().name.clone(),
-                    naming: kind.kind.names().map(|n| n.as_str().to_owned()),
+                    naming,
                     fields,
                 };
                 if shapes.insert(key.to_owned(), shape).is_some() {
                     return Err(bad(name, &format!("{key}: listed twice")));
                 }
             }
-            by_name.insert(name.clone(), shapes);
+            by_name.insert(
+                name.clone(),
+                Entry {
+                    words,
+                    kinds: shapes,
+                },
+            );
         }
         Ok(Projections { by_name })
     }
