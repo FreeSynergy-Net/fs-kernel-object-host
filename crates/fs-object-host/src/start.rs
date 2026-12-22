@@ -118,7 +118,9 @@ impl Natives {
         Self::default()
     }
 
-    /// These handlers, whose declared parameters are `params`.
+    /// These handlers, whose declared parameters are `params`. The start check trusts the `params` it is given (it is only an early
+    /// refusal of a sheet that asks for a secret value); the real floor is [`Floored`] at run time, which looks at the arguments of every
+    /// command that arrives.
     #[must_use]
     pub fn of(handlers: Vec<Box<dyn Handler<HostUnit>>>, params: Vec<DeclaredParam>) -> Self {
         Self { handlers, params }
