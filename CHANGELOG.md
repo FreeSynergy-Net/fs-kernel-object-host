@@ -4,6 +4,11 @@ Version = tag.
 
 ## Unreleased
 
+## 0.3.4
+
+- Added (AI help, Claude Sonnet 5.5; joint answer of Advisor1 + Advisor2, for the person module S4): the `sees` source `published` (`{ "published": true }` in the `sees` list of a kind). It admits ONE reader and nobody else: the door-made neighbour read seat (`Seat::Neighbour`, made by `Reader::of` from `fs_rpc::NeighbourMark::of`; not a person, an AI, a run or another bot). The kind that lists it holds only records meant for neighbours; the seat then reads them whole, and a kind without the source is not there for it. For that seat only, the rights rule says yes to `form.read` and hides no field (`HostRights::for_neighbours`, applied only where a policy runs and some rule publishes); every other word is the named rule, so the seat writes nothing, and the secret floor stays outermost. Per-record admission is `Sees::allows` on every read path (list, count and cursor run over the seat's visible set); no record-to-kind index and no `PublishedRead` in the host. Rows `tests/published.rs`.
+- Fixed (defence in depth): a replacing native with NO declared facts is refused where the generic word is barred (before, `with_natives` already refused an undeclared native; the check in `native_inherit` now fails closed on its own).
+
 ## 0.3.3
 
 - Changed (hybrid modules, Advisor1 + Advisor3 must): a native that REPLACES a generic word (its key is `<kind key>.<word>` of a hosted kind and a shipped word) is as strict as that word. The host refuses the start `host.start.native-weaker` when the audience the sheet declares for it is wider than the generic word's under the kind's `ai_access` ceiling (open to an AI where the ceiling bars it; `human_only` and `seat_only` are narrower and pass), and it runs the native under the same `admits_write` check as the generic word, before the native runs (`ai-not-allowed`); an unpoliced host bars an AI. The generic words do not require `expect`, so none is inherited. Rows `tests/native_replaces.rs` (both mutants killed: no check at run time, no check at start).

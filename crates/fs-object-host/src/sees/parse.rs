@@ -11,7 +11,7 @@ use fs_types::{BasicType, FieldDescription};
 use serde_json::{Map, Value};
 
 use super::source::SeesSource;
-use super::sources::{SelfOnly, Shipped};
+use super::sources::{Published, SelfOnly, Shipped};
 use super::stay::{Stay, Window};
 use super::{People, Through};
 use crate::limits::reason;
@@ -169,13 +169,15 @@ impl Ctx<'_> {
         };
         let text = |key: &str| map.get(key).and_then(Value::as_str);
         let flag = |key: &str| map.get(key) == Some(&Value::Bool(true));
-        let named = ["owner", "via", "through", "group", "by", "shipped"]
+        let named = ["owner", "via", "through", "group", "by", "shipped", "published"]
             .into_iter()
             .filter(|k| map.contains_key(*k))
             .collect::<Vec<_>>();
         let [word] = named.as_slice() else {
             return Err(
-                self.fault("a source names exactly one of owner, via, through, group, by, shipped")
+                self.fault(
+                    "a source names exactly one of owner, via, through, group, by, shipped, published",
+                )
             );
         };
         match *word {
@@ -183,6 +185,8 @@ impl Ctx<'_> {
             "shipped" if flag("shipped") => {
                 only(&["shipped"]).map(|()| (Some(Box::new(Shipped) as Box<dyn SeesSource>), None))
             }
+            "published" if flag("published") => only(&["published"])
+                .map(|()| (Some(Box::new(Published) as Box<dyn SeesSource>), None)),
             "via" | "group" => {
                 only(&[word])?;
                 let path = text(word).ok_or_else(|| self.fault("a field name"))?;

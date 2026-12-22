@@ -120,4 +120,9 @@ pub trait SeesSource: Send + Sync {
 
     /// The fields of THIS record that this source grants sight by.
     fn grants(&self) -> Vec<Grant>;
+
+    /// Whether this source opens its records to the read link of a neighbour module. Only the `published` source says yes.
+    fn for_neighbours(&self) -> bool {
+        false
+    }
 }

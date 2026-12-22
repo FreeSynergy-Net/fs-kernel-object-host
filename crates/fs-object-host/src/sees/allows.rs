@@ -101,7 +101,24 @@ impl Sees {
         false
     }
 
+    /// Whether any rule of a hosted kind opens its records to the read link of a neighbour module (a `published` source).
+    pub fn publishes(&self) -> bool {
+        self.rules
+            .values()
+            .flatten()
+            .any(|source| source.for_neighbours())
+    }
+
     pub(crate) async fn allows_at(&self, look: Look<'_>, record: &StoredObject) -> bool {
+        if look.reader.seat() == Seat::Neighbour {
+            // no person, no owner: only a source that names the neighbour seat itself (`published`) admits it
+            for source in self.sources_of(&record.content_type) {
+                if source.admits(look, record).await {
+                    return true;
+                }
+            }
+            return false;
+        }
         let Some(person) = look.reader.person() else {
             return false;
         };

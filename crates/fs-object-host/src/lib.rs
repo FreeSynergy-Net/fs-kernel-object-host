@@ -73,7 +73,7 @@ pub use self::sees::{
     AiAccess, AiCeilings, CeilingLowering, FixedLowering, Grant, GrantKind, GroupRights, Guard,
     Look, NoGroups, NoLowering, PERSON_ONLY_WORDS, People, Policy, Reader, SEES_HOPS_DEFAULT,
     SEES_HOPS_HARD_MAX, SEES_SCAN_DEFAULT, SEES_SCAN_HARD_MAX, Seat, Sees, SeesLimits, SeesSource,
-    SelfOnly, Session, Shipped, StaticGroups, Stay, Through, Window,
+    Published, SelfOnly, Session, Shipped, StaticGroups, Stay, Through, Window,
 };
 pub use self::service::{HostService, MODULES_DIR};
 pub use self::sheet::{JsonSheet, SheetSource};

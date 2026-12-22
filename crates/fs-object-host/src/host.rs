@@ -167,6 +167,11 @@ impl ObjectHost {
             &declared,
             &secrets,
         )?;
+        let rights = if !policy.is_open() && policy.sees().publishes() {
+            rights.for_neighbours()
+        } else {
+            rights
+        };
         let rights = rights.guarding(secret_fields(&kinds));
         Ok(Self {
             provider: provider.into(),

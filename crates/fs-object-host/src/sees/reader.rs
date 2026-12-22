@@ -17,6 +17,9 @@ pub enum Seat {
     Ai,
     /// Nobody the host can place: a module seat, a bot, what the door could not tell. It sees nothing.
     Unplaced,
+    /// The read link of a neighbour module (the door-made seat, `fs_rpc::NeighbourMark`): no person, so no source matches it by name; only a
+    /// `published` source admits it, and only for reading.
+    Neighbour,
 }
 
 /// Pattern: Value Object - who reads, as the host asks `sees` about them.
@@ -32,10 +35,14 @@ impl Reader {
     /// The reader of a connection: the person from the connection (never from an argument) and the seat the initiator says.
     #[must_use]
     pub fn of(cx: &Context) -> Self {
-        let seat = match cx.initiator() {
-            Initiator::Person => Seat::Person,
-            Initiator::Ai => Seat::Ai,
-            _ => Seat::Unplaced,
+        let seat = if fs_rpc::NeighbourMark::of(cx) {
+            Seat::Neighbour
+        } else {
+            match cx.initiator() {
+                Initiator::Person => Seat::Person,
+                Initiator::Ai => Seat::Ai,
+                _ => Seat::Unplaced,
+            }
         };
         let person = cx.person().id.canonical();
         let named = if seat == Seat::Ai {
@@ -79,13 +86,18 @@ impl Reader {
     /// The person this reader acts for; `None` for a reader nobody can place (it never matches a field).
     #[must_use]
     pub fn person(&self) -> Option<&str> {
-        (self.seat != Seat::Unplaced).then_some(self.person.as_str())
+        self.placed().then_some(self.person.as_str())
     }
 
     /// The name the field-matching sources compare: the person for a person, the AI actor for an AI; `None` for a reader nobody can place.
     #[must_use]
     pub fn named(&self) -> Option<&str> {
-        (self.seat != Seat::Unplaced).then_some(self.named.as_str())
+        self.placed().then_some(self.named.as_str())
+    }
+
+    /// Whether the reader is a person or an AI for a person (a neighbour seat and an unplaced sender are nobody).
+    fn placed(&self) -> bool {
+        matches!(self.seat, Seat::Person | Seat::Ai)
     }
 
     /// The seat.
@@ -100,7 +112,7 @@ impl Reader {
         match self.seat {
             Seat::Person => Initiator::Person,
             Seat::Ai => Initiator::Ai,
-            Seat::Unplaced => Initiator::Unknown,
+            Seat::Unplaced | Seat::Neighbour => Initiator::Unknown,
         }
     }
 }

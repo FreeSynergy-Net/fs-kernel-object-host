@@ -38,6 +38,6 @@ pub use self::policy::Policy;
 pub use self::reader::{Reader, Seat};
 pub(crate) use self::reading::Reading;
 pub use self::source::{Grant, GrantKind, Look, SeesSource, Session};
-pub use self::sources::{SelfOnly, Shipped};
+pub use self::sources::{Published, SelfOnly, Shipped};
 pub use self::stay::{Stay, Window};
 pub use self::through::Through;

@@ -49,9 +49,10 @@ impl Reading {
 
     /// Whether the sender may read the kind of type `kind` at all (an AI under `no`, a seat nobody can place: no).
     pub(crate) fn admits_kind(&self, kind: &str) -> bool {
-        self.guard
-            .as_ref()
-            .is_none_or(|g| self.ceilings.admits_read(kind, g.reader().initiator()))
+        self.guard.as_ref().is_none_or(|g| {
+            g.reader().seat() == super::Seat::Neighbour
+                || self.ceilings.admits_read(kind, g.reader().initiator())
+        })
     }
 
     /// The most records one question may look at.

@@ -6,7 +6,9 @@
 use std::collections::BTreeSet;
 
 use fs_kernel_interfaces::decision::{Decide, Ruling};
-use fs_kernel_interfaces::module::{Allowed, Ask, Context, Denied, HiddenReason, RightsRules};
+use fs_kernel_interfaces::module::{
+    Allowed, Ask, Context, Denied, HiddenReason, READ_COMMAND, RightsRules,
+};
 use fs_kernel_rights::RightsCatalog;
 use fs_types::PersonRef;
 
@@ -40,6 +42,17 @@ impl HostRights {
 }
 
 impl HostRights {
+    /// The same rule, with the read link of a neighbour module let through the READ word: for that seat only (the door-made
+    /// `fs_rpc::NeighbourMark` seat) `form.read` is yes and no field is hidden by the named rule; every other word and every other sender
+    /// is the named rule. Which records the seat sees is `sees`' say (a `published` source), asked on every read path. Apply it only where
+    /// a policy runs: with none, every record reads open.
+    #[must_use]
+    pub fn for_neighbours(self) -> Self {
+        Self {
+            rules: Box::new(NeighbourSeat { inner: self.rules }),
+        }
+    }
+
     /// The same rule, with the floor of the secret fields: a field named in `secret` is hidden (sensitive) from every sender that is
     /// not a person at their own connection, whatever the named rule says (stricter yes, weaker never).
     #[must_use]
@@ -74,6 +87,34 @@ impl RightsRules for SecretFloor {
     fn hidden(&self, who: &Context, record: &str, field: &str) -> Option<HiddenReason> {
         if self.secret.contains(field) && !crate::sees::Reading::in_person(who) {
             return Some(HiddenReason::Sensitive);
+        }
+        self.inner.hidden(who, record, field)
+    }
+}
+
+/// Pattern: Decorator (`RightsRules`) - for the neighbour read seat the READ word is yes and nothing is hidden by the named rule; the
+/// secret floor sits outside this and still hides a `secret` field. It opens no other word: the permit of the link lists `form.read`
+/// only, and this says no more than the permit.
+struct NeighbourSeat {
+    inner: Box<dyn RightsRules>,
+}
+
+impl Decide<Ask<'_>> for NeighbourSeat {
+    type Yes = Allowed;
+    type No = Denied;
+
+    fn decide(&self, given: &Ask<'_>) -> Ruling<Allowed, Denied> {
+        if given.command == READ_COMMAND && fs_rpc::NeighbourMark::of(given.who) {
+            return Ruling::Yes(Allowed::new());
+        }
+        self.inner.decide(given)
+    }
+}
+
+impl RightsRules for NeighbourSeat {
+    fn hidden(&self, who: &Context, record: &str, field: &str) -> Option<HiddenReason> {
+        if fs_rpc::NeighbourMark::of(who) {
+            return None;
         }
         self.inner.hidden(who, record, field)
     }
