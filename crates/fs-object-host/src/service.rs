@@ -21,8 +21,8 @@ use crate::limits::{SAMPLES_FILE_MAX, SHEET_FILE_MAX, reason};
 use crate::sample::SampleSet;
 use crate::start::problem;
 use crate::{
-    HostRights, JsonSheet, Natives, ObjectHost, SheetSource, StartProblem, declaration_of,
-    shipped_words,
+    HostRights, JsonSheet, Natives, ObjectHost, PartKinds, SheetSource, StartProblem,
+    declaration_under, shipped_words,
 };
 
 /// Where the installed modules keep their sheets (`<module>/catalog/commands.json`).
@@ -157,9 +157,18 @@ impl HostService {
             .ok_or_else(|| io::Error::other("the sheet names no rights rule"))?;
         let rights =
             HostRights::named(&rights_name, &RightsCatalog::standard(), owner).map_err(unusable)?;
-        let declared =
-            declaration_of(&kinds).map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
-        ObjectHost::start_composed(
+        // The sheet's `sees` and `ai_access` are read and checked here, always: a sheet with no `sees` key is OWNER ONLY (fail closed).
+        let limits = sheet.part_limits();
+        let policy = sheet
+            .policy(
+                &kinds,
+                &PartKinds::of(&kinds, &limits),
+                &owner.id.canonical(),
+            )
+            .map_err(unusable)?;
+        let declared = declaration_under(&kinds, policy.ceilings())
+            .map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
+        ObjectHost::start_policed(
             self.module,
             store,
             owner.clone(),
@@ -168,7 +177,8 @@ impl HostService {
             kinds,
             &shipped_words(),
             Natives::none(),
-            &sheet.part_limits(),
+            &limits,
+            Some(policy),
         )
         .map_err(unusable)
     }

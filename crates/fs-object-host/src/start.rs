@@ -12,6 +12,7 @@ use fs_kernel_interfaces::object::{Handler, Handlers, Keyed, Reply, Stamped};
 use fs_record_words::{RecordWord, ResolvedKind, record_words};
 
 use crate::limits::reason;
+use crate::sees::AiCeilings;
 use crate::{HostRights, HostUnit, PartKinds, PartLimits, SecretArgs, WordHandler};
 
 /// One kind the host serves: the key its commands start with, its resolved description and the field that names a record.
@@ -72,8 +73,22 @@ pub fn handlers_of(
 pub fn handlers_with_parts(
     kinds: &[HostedKind],
     words: &[Arc<dyn RecordWord<HostUnit>>],
+    bound: &HostRights,
+    limits: &PartLimits,
+) -> Result<Handlers<HostUnit>, StartProblem> {
+    handlers_policed(kinds, words, bound, limits, None)
+}
+
+/// As [`handlers_with_parts`], under the `ai_access` ceilings `ceilings` (`None`: the host asks nothing of an AI beyond the door).
+///
+/// # Errors
+/// [`StartProblem`]: as [`handlers_of`].
+pub fn handlers_policed(
+    kinds: &[HostedKind],
+    words: &[Arc<dyn RecordWord<HostUnit>>],
     _bound: &HostRights,
     limits: &PartLimits,
+    ceilings: Option<&AiCeilings>,
 ) -> Result<Handlers<HostUnit>, StartProblem> {
     let parts = Arc::new(PartKinds::of(kinds, limits));
     let mut handlers: Handlers<HostUnit> = Handlers::new();
@@ -95,6 +110,10 @@ pub fn handlers_with_parts(
             )
             .composing(Arc::clone(&parts))
             .texting(Arc::new(limits.texts().clone()));
+            let handler = match ceilings {
+                Some(c) => handler.policed(Arc::new(c.clone())),
+                None => handler,
+            };
             let key = handler.key().to_owned();
             handlers
                 .register(Box::new(handler))

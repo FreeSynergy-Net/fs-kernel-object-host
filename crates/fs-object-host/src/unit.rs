@@ -24,6 +24,7 @@ use crate::map::{
 use crate::part_plan::PartPlan;
 use crate::parts::PartKinds;
 use crate::sample::{Sampling, mark_sample};
+use crate::sees::{Guard, Session};
 use crate::store_shelf::{refuse_layer_named, refuse_shipped_row};
 use crate::text::{TextFields, TextPlan};
 
@@ -57,6 +58,9 @@ pub struct HostUnit {
     texts: Arc<TextFields>,
     /// The text maps the word that runs sets.
     text_plan: Option<Arc<TextPlan>>,
+    /// Who may see which record: set for a request of a guarded host. A record the reader does not see is as good as not there, for the
+    /// shared words and for the natives alike (S1: ONE decision).
+    guard: Option<Guard>,
 }
 
 /// What a helper that wrote a part (or a record with its parts) answers: the id and the change to undo.
@@ -85,7 +89,16 @@ impl HostUnit {
             sampling: None,
             texts: Arc::default(),
             text_plan: None,
+            guard: None,
         }
+    }
+
+    /// The same unit for a request whose reader the guard names: records the reader does not see are not there, and a new record is
+    /// the reader's own (S6: the owner of an AI-made record is the person the AI acts for).
+    #[must_use]
+    pub fn with_guard(mut self, guard: Guard) -> Self {
+        self.guard = Some(guard);
+        self
     }
 
     /// The same unit for the sample start (host composition only, never a request): see [`Sampling`].
@@ -146,6 +159,13 @@ impl HostUnit {
         };
         let found = self.store.get(id).await.map_err(|e| of_error(&e))?;
         let found = found.filter(|o| scope.types.contains(&o.content_type));
+        // `sees`: a record the reader may not see is not there (a part is judged through its parent, which was asked first).
+        if let (Some(guard), Some(object)) = (&self.guard, &found)
+            && !object.index.contains_key(PART_OF)
+            && !guard.allows(&Session::default(), object).await
+        {
+            return Ok(None);
+        }
         // A part is valid only together with its parent: one the parent did not list in this unit is as good as not there.
         Ok(found.filter(|o| !o.index.contains_key(PART_OF) || self.is_opened(o.envelope.id)))
     }
@@ -158,6 +178,9 @@ impl HostUnit {
         refuse_layer_named(fields)?;
         let scope = self.scope()?;
         let mut envelope = Envelope::new(&scope.own, name_of(scope, fields, &scope.own));
+        if let Some(person) = self.guard.as_ref().and_then(|g| g.reader().person()) {
+            envelope.attributed_to = Some(person.to_owned());
+        }
         if let Some(id) = self.sampling.as_ref().and_then(|s| s.record_id()) {
             envelope.id = id;
         }
@@ -209,6 +232,7 @@ impl HostUnit {
         let mut head = String::new();
         let mut parts = Vec::new();
         for write in &batch {
+            self.guarded_grants(write).await?;
             let mut one = match &write.kind {
                 WriteKind::Create(fields) => self.created(fields)?,
                 kind => self.changed(write, kind).await?,

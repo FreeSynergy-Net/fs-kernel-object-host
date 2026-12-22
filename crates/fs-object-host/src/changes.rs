@@ -12,7 +12,8 @@ use fs_kernel_service_kit::change::{Seen, change_ref};
 use fs_objects::{ChangeFilter, Store};
 
 use crate::failure::of_error;
-use crate::map::record_id;
+use crate::map::{PART_OF, object_id, record_id};
+use crate::sees::{Reading, Session};
 
 /// The page size when the asker names none.
 const DEFAULT_LIMIT: usize = 50;
@@ -32,6 +33,7 @@ pub(crate) async fn changes_of(
     store: &dyn Store,
     cx: &Context,
     query: &ChangesQuery,
+    reading: &Reading,
 ) -> Result<ChangePage, Refusal> {
     if !query.scope.is_empty() || !query.form.is_empty() {
         return Err(Refusal::saying(
@@ -60,6 +62,18 @@ pub(crate) async fn changes_of(
     filter.program = Some(cx.claimed().program.clone());
     let mut heads = store.changes_by(&filter).await.map_err(|e| of_error(&e))?;
     heads.reverse();
+    // S5: a change is listed only while the reader sees its record NOW: a record that became unseen stops appearing, a purged one leaves
+    // no tombstone, and a record that became seen shows up with its CURRENT state (the page), not the history before.
+    if reading.guard().is_some() {
+        let session = Session::default();
+        let mut kept = Vec::new();
+        for head in heads.into_iter().take(reading.scan()) {
+            if seen_now(store, reading, &session, head.object).await {
+                kept.push(head);
+            }
+        }
+        heads = kept;
+    }
     let total = heads.len();
     let changes = heads
         .iter()
@@ -83,4 +97,26 @@ pub(crate) async fn changes_of(
     page.changes = changes;
     page.next = next;
     Ok(page)
+}
+
+/// Whether the reader sees, as a kind it may read, the record `id` (or the parent of a part) now; a record that is gone is not seen.
+async fn seen_now(
+    store: &dyn Store,
+    reading: &Reading,
+    session: &Session,
+    id: fs_objects::ObjectId,
+) -> bool {
+    let Ok(Some(mut object)) = store.get(id).await else {
+        return false;
+    };
+    if let Some(parent) = object.index.get(PART_OF).and_then(|p| p.first()).cloned() {
+        let Some(parent) = object_id(&parent) else {
+            return false;
+        };
+        let Ok(Some(owner)) = store.get(parent).await else {
+            return false;
+        };
+        object = owner;
+    }
+    reading.admits_kind(&object.content_type) && reading.visible(session, &object).await
 }

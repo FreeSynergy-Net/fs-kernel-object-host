@@ -44,7 +44,12 @@
           "version": 1
         }
       ],
-      "standard": "as2:Note"
+      "standard": "as2:Note",
+      "sees": [
+        {
+          "shipped": true
+        }
+      ]
     },
     {
       "fields": [
@@ -77,7 +82,12 @@
       "names": "role",
       "object": "Credit",
       "sets": [],
-      "standard": "as2:Note"
+      "standard": "as2:Note",
+      "sees": [
+        {
+          "shipped": true
+        }
+      ]
     }
   ],
   "module": "film",

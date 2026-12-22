@@ -28,7 +28,12 @@
           "version": 1
         }
       ],
-      "standard": "as2:Note"
+      "standard": "as2:Note",
+      "sees": [
+        {
+          "shipped": true
+        }
+      ]
     },
     {
       "fields": [
@@ -76,7 +81,12 @@
           "version": 1
         }
       ],
-      "standard": "as2:Note"
+      "standard": "as2:Note",
+      "sees": [
+        {
+          "shipped": true
+        }
+      ]
     }
   ],
   "module": "chat",

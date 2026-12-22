@@ -8,6 +8,7 @@ use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
 use fs_record_words::{Fields, RecordUnit, Stored, Write, WriteKind};
 
 use super::{Added, HostUnit, Scope};
+use crate::map::fields_of;
 use crate::part_plan::{Entry, PartPlan};
 
 /// The helpers of a native word over an owned field the shared words do not write (`read_only`): the part goes in the SAME unit as its
@@ -194,4 +195,23 @@ pub(super) fn name_of(scope: &Scope, fields: &Fields, fallback: &str) -> String 
         .and_then(|texts| texts.first())
         .filter(|text| !text.is_empty())
         .map_or_else(|| fallback.to_owned(), Clone::clone)
+}
+
+impl HostUnit {
+    /// S2: a write that changes a field granting sight needs the writer to see the new target and never writes the writer into the
+    /// people of the record. The record itself was asked first (an unseen record is not there). No guard: nothing to check.
+    pub(crate) async fn guarded_grants(&self, write: &Write) -> Result<(), Refusal> {
+        let (Some(guard), Some(scope)) = (&self.guard, &self.scope) else {
+            return Ok(());
+        };
+        let new = match &write.kind {
+            WriteKind::Create(fields) | WriteKind::Update(fields) => fields,
+            _ => return Ok(()),
+        };
+        let old = match (&write.kind, write.id.as_deref()) {
+            (WriteKind::Update(_), Some(id)) => self.object(id).await?.map(|o| fields_of(&o.content)),
+            _ => None,
+        };
+        guard.grants_ok(&scope.own, old.as_ref(), new).await
+    }
 }

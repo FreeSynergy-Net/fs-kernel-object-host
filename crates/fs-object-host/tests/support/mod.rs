@@ -127,12 +127,21 @@ pub fn runtime() -> tokio::runtime::Runtime {
         .unwrap()
 }
 
+thread_local! {
+    /// The one person a test speaks as: the same in every context of one test (a guarded host knows its people), another in another test.
+    static THE_PERSON: ObjectId = ObjectId::new();
+}
+
 pub fn who(actor: Actor) -> Context {
+    who_as(actor, THE_PERSON.with(|p| *p))
+}
+
+pub fn who_as(actor: Actor, person: ObjectId) -> Context {
     let caller = Caller::Connection {
         system_id: "1000".into(),
         system_name: None,
     };
-    Context::from_connection(caller, actor, person_of(ObjectId::new()))
+    Context::from_connection(caller, actor, person_of(person))
 }
 
 pub struct Ask<'a> {

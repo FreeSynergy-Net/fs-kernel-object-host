@@ -27,11 +27,12 @@ use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
+use crate::sees::{Guard, Policy, Reader, Reading};
 use crate::sample::Sampling;
 use crate::text::TextFields;
 use crate::{
     HostRights, HostUnit, HostedKind, Natives, PartKinds, PartLimits, SecretArgs, StartProblem,
-    handlers_with_parts, with_natives,
+    handlers_policed, with_natives,
 };
 
 /// Pattern: Strategy (`Parts`) - the parts of the object host.
@@ -46,6 +47,7 @@ pub struct ObjectHost {
     parts: Arc<PartKinds>,
     texts: Arc<TextFields>,
     feeds: Feeds,
+    policy: Option<Policy>,
 }
 
 impl ObjectHost {
@@ -120,10 +122,41 @@ impl ObjectHost {
         natives: Natives,
         limits: &PartLimits,
     ) -> Result<Self, StartProblem> {
+        Self::start_policed(
+            provider, store, owner, rights, declared, kinds, words, natives, limits, None,
+        )
+    }
+
+    /// As [`ObjectHost::start_composed`], under `policy`: the per-record `sees` rules and the `ai_access` ceilings. EVERY read path asks
+    /// the rule once per record (a record the reader does not see is not there), every write and every native on the unit asks it too,
+    /// and the shared words refuse a sender the ceiling does not open. `None` serves as before (only for a host that has no sheet policy;
+    /// the service that reads a sheet always passes one, so a sheet with no `sees` is owner only).
+    ///
+    /// # Errors
+    /// [`StartProblem`]: see [`handlers_policed`] and [`with_natives`].
+    #[allow(clippy::too_many_arguments)] // the parts of one start; a struct would only rename them
+    pub fn start_policed(
+        provider: &str,
+        store: Arc<dyn Store>,
+        owner: PersonRef,
+        rights: HostRights,
+        declared: Declaration,
+        kinds: Vec<HostedKind>,
+        words: &[Arc<dyn RecordWord<HostUnit>>],
+        natives: Natives,
+        limits: &PartLimits,
+        policy: Option<Policy>,
+    ) -> Result<Self, StartProblem> {
         let secrets = SecretArgs::from_kinds(&kinds);
         let parts = Arc::new(PartKinds::of(&kinds, limits));
         let handlers = with_natives(
-            handlers_with_parts(&kinds, words, &rights, limits)?,
+            handlers_policed(
+                &kinds,
+                words,
+                &rights,
+                limits,
+                policy.as_ref().map(Policy::ceilings),
+            )?,
             natives,
             &declared,
             &secrets,
@@ -140,6 +173,7 @@ impl ObjectHost {
             parts,
             texts: Arc::new(limits.texts().clone()),
             feeds: Feeds::default(),
+            policy,
         })
     }
 }
@@ -203,6 +237,7 @@ impl ModuleRead for ObjectHost {
     }
 
     async fn page(&self, cx: &Context, query: PageQuery) -> Result<Page, Refusal> {
+        let reading = Reading::of(self.policy.as_ref(), &self.store, cx);
         page_of(
             self.store.as_ref(),
             &self.kinds,
@@ -210,16 +245,34 @@ impl ModuleRead for ObjectHost {
             &self.texts,
             &query,
             cx.in_person(),
+            &reading,
         )
         .await
     }
 
-    async fn blob(&self, _cx: &Context, _record: &str, _field: &str) -> Result<Blob, Refusal> {
+    async fn blob(&self, cx: &Context, record: &str, _field: &str) -> Result<Blob, Refusal> {
+        // The byte path asks `sees` before anything else: a record the reader does not see answers as one that is not there.
+        let reading = Reading::of(self.policy.as_ref(), &self.store, cx);
+        let object = match crate::map::object_id(record) {
+            Some(id) => self.store.get(id).await.ok().flatten(),
+            None => None,
+        };
+        let seen = match &object {
+            Some(o) => {
+                reading.admits_kind(&o.content_type)
+                    && reading.visible(&crate::sees::Session::default(), o).await
+            }
+            None => false,
+        };
+        if !seen {
+            return Err(Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"));
+        }
         Err(unsupported("blob"))
     }
 
     async fn changes(&self, cx: &Context, query: ChangesQuery) -> Result<ChangePage, Refusal> {
-        changes_of(self.store.as_ref(), cx, &query).await
+        let reading = Reading::of(self.policy.as_ref(), &self.store, cx);
+        changes_of(self.store.as_ref(), cx, &query, &reading).await
     }
 
     fn feed(&self, sink: ChangeFeed) {
@@ -240,9 +293,17 @@ impl Parts for ObjectHost {
     }
 
     fn unit(&self, cx: &Context) -> HostUnit {
-        HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
+        let unit = HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
             .with_parts(Arc::clone(&self.parts))
-            .with_texts(Arc::clone(&self.texts))
+            .with_texts(Arc::clone(&self.texts));
+        match &self.policy {
+            Some(policy) => unit.with_guard(Guard::new(
+                Arc::clone(policy.sees()),
+                Arc::clone(&self.store),
+                Reader::of(cx),
+            )),
+            None => unit,
+        }
     }
 
     async fn revert(

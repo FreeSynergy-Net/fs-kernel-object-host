@@ -28,8 +28,10 @@ mod revert;
 mod rights;
 mod sample;
 mod secret_args;
+mod sees;
 mod service;
 mod sheet;
+mod sheet_sees;
 mod shelf;
 mod start;
 mod store_shelf;
@@ -38,7 +40,9 @@ mod unit;
 
 pub use self::admit::{Grants, HostVersion, SheetClaim, StaticGrants, admit, host_need};
 pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
-pub use self::declare::{audience_of, declaration_of, facts_of};
+pub use self::declare::{
+    audience_for, audience_of, declaration_of, declaration_under, facts_of, facts_under,
+};
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
 pub use self::host_offers::{
@@ -53,13 +57,19 @@ pub use self::parts::{Composed, PartKinds, PartLimits};
 pub use self::rights::HostRights;
 pub use self::sample::confined_sample_file;
 pub use self::secret_args::SecretArgs;
+pub use self::sees::{
+    AiAccess, AiCeilings, CeilingLowering, FixedLowering, GroupRights, Grant, GrantKind, Guard, Look,
+    NoGroups, NoLowering, PERSON_ONLY_WORDS, People, Policy, Reader, SEES_HOPS_DEFAULT,
+    SEES_HOPS_HARD_MAX, SEES_SCAN_DEFAULT, SEES_SCAN_HARD_MAX, SelfOnly, Seat, Sees, SeesLimits,
+    Session, Shipped, SeesSource, StaticGroups, Stay, Through, Window,
+};
 pub use self::service::{HostService, MODULES_DIR};
 pub use self::sheet::{JsonSheet, SheetSource};
 pub use self::shelf::{
     Layer, LayeredRecord, RecordName, RecordShelf, ShelfFuture, ShippedShelf, Source, Sourced,
 };
 pub use self::start::{
-    DeclaredParam, HostedKind, Natives, StartProblem, handlers_of, handlers_with_parts,
+    DeclaredParam, HostedKind, Natives, StartProblem, handlers_of, handlers_policed, handlers_with_parts,
     shipped_words, with_natives,
 };
 pub use self::store_shelf::StoreShelf;

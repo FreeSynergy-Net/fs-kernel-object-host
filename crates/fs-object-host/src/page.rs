@@ -12,6 +12,7 @@ use fs_objects::{Query, Store};
 use fs_types::BasicType;
 
 use crate::map::{fields_of, is_trashed, object_id, record_id};
+use crate::sees::{Reading, Session};
 use crate::text::{TextField, TextFields, TextKind, TextMap, codec};
 use crate::{HostedKind, PartKinds};
 
@@ -47,6 +48,7 @@ pub(crate) async fn page_of(
     texts: &TextFields,
     query: &PageQuery,
     person: bool,
+    reading: &Reading,
 ) -> Result<Page, Refusal> {
     let kind = hosted
         .iter()
@@ -54,6 +56,10 @@ pub(crate) async fn page_of(
         .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_FORM, "unknown-form"))?;
     // A part is read through its parent, never alone: its form is answered as a form nobody has (no hint that parts exist).
     if parts.is_part_type(&kind.kind.description().name) {
+        return Err(Refusal::saying(&kinds::UNKNOWN_FORM, "unknown-form"));
+    }
+    // An AI under `no` (and a sender nobody can place) is told what is told of a form nobody has: no hint that the kind is there.
+    if !reading.admits_kind(&kind.kind.description().name) {
         return Err(Refusal::saying(&kinds::UNKNOWN_FORM, "unknown-form"));
     }
     let offset: usize = if query.cursor.is_empty() {
@@ -83,7 +89,20 @@ pub(crate) async fn page_of(
         .query(&Query::new().of_type(&kind.kind.description().name))
         .await
         .map_err(|_| Refusal::saying(&kinds::INTERNAL, "store"))?;
-    let alive: Vec<_> = found.into_iter().filter(|o| !is_trashed(o)).collect();
+    // `sees` BEFORE anything is counted, cut or matched: the page, the total and the cursor are over the records this reader sees, from
+    // the first `scan` records at most (S7). The wrapper's filter then runs over what is left, so a term an unseen record holds changes
+    // nothing here (W-2).
+    let session = Session::default();
+    let mut alive = Vec::new();
+    for object in found
+        .into_iter()
+        .filter(|o| !is_trashed(o))
+        .take(reading.scan())
+    {
+        if reading.visible(&session, &object).await {
+            alive.push(object);
+        }
+    }
     let total = alive.len();
     let mut records = Vec::new();
     for object in alive.iter().skip(offset).take(limit) {

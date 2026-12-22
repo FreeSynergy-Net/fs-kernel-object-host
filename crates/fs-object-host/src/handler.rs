@@ -14,6 +14,7 @@ use fs_record_words::{RecordUnit, RecordWord, ResolvedKind};
 use crate::part_args::Split;
 use crate::part_plan::PartPlan;
 use crate::parts::PartKinds;
+use crate::sees::AiCeilings;
 use crate::text::{TextFields, args as text_args};
 use crate::{HostUnit, SecretArgs};
 
@@ -25,6 +26,7 @@ pub struct WordHandler {
     secrets: SecretArgs,
     parts: Arc<PartKinds>,
     texts: Arc<TextFields>,
+    ceilings: Option<Arc<AiCeilings>>,
 }
 
 impl WordHandler {
@@ -56,6 +58,7 @@ impl WordHandler {
             kind,
             parts: Arc::default(),
             texts: Arc::default(),
+            ceilings: None,
         }
     }
 
@@ -71,6 +74,15 @@ impl WordHandler {
     #[must_use]
     pub fn texting(mut self, texts: Arc<TextFields>) -> Self {
         self.texts = texts;
+        self
+    }
+
+    /// The same handler under the `ai_access` ceilings of the sheet: a sender that is not a person is refused unless the ceiling of the
+    /// kind opens the word for an AI (bots, module seats and unplaceable senders under no value; `purge` for no AI). The door asks the
+    /// declared audience first; this is the host's own check of the same sentence (defence in depth).
+    #[must_use]
+    pub fn policed(mut self, ceilings: Arc<AiCeilings>) -> Self {
+        self.ceilings = Some(ceilings);
         self
     }
 
@@ -131,6 +143,15 @@ impl Handler<HostUnit> for WordHandler {
                     &kinds::BAD_ARGUMENTS,
                     "secret-through-host",
                 ));
+            }
+            if let Some(ceilings) = &self.ceilings
+                && !ceilings.admits_write(
+                    &self.kind.description().name,
+                    self.word.key(),
+                    sent.who().initiator(),
+                )
+            {
+                return Err(Refusal::saying(&kinds::FORBIDDEN, "ai-not-allowed"));
             }
             let mut unit = state
                 .clone()

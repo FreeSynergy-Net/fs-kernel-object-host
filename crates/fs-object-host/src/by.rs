@@ -3,13 +3,17 @@
 //! Pattern: Adapter (`Context` -> `By`) - the actor is the system user of the connection, the origin is what the program claimed, the
 //! owner is the installation owner (a new record belongs to it). A step of a run makes the unit repeat-safe.
 
-use fs_kernel_interfaces::module::{Caller, Context, StepRef};
+use fs_kernel_interfaces::module::{Caller, Context, Initiator, StepRef};
 use fs_objects::{By, Origin};
 use fs_types::PersonRef;
 
 /// The actor text of a connection; a context that is no connection has none.
 fn actor_of(cx: &Context) -> String {
     match cx.caller() {
+        // A.2: an AI never acts in a person's name: what it writes is stamped with the AI actor (so versions and activity say it).
+        Caller::Connection { system_id, .. } if cx.initiator() == Initiator::Ai => {
+            format!("urn:freesynergy:ai:{system_id}")
+        }
         Caller::Connection { system_id, .. } => format!("urn:freesynergy:os-user:{system_id}"),
         _ => String::from("urn:freesynergy:no-connection"),
     }
