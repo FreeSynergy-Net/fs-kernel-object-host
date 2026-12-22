@@ -56,6 +56,19 @@ impl HostService {
         Self::build(name, modules_dir, SystemPlaces::standard())
     }
 
+    /// The service for the SHEET KIT over a user's own checkout (`fs-object-host kit --checkout`): the folder `modules_dir/name` is the
+    /// only place, owned by the user of the process (or the system) and not writable by anybody else, no link below it.
+    ///
+    /// Only for a read-only tool run (the kit uses an in-memory store and serves nothing); never for a service, which takes
+    /// [`Self::new`]. The one caller is `kit::run_checkout`; a row (`tests/kit_checkout.rs`) holds that no other source file calls it.
+    ///
+    /// # Errors
+    /// As [`Self::new`].
+    pub fn for_checkout(name: &str, modules_dir: PathBuf) -> io::Result<Self> {
+        let root = modules_dir.join(name);
+        Self::build(name, modules_dir, SystemPlaces::checkout(root))
+    }
+
     /// [`Self::new`] with other system places (a test names its own folder as the system's; the real places are the default).
     /// Only with the `test-support` feature: no composition can hand the host a permissive place policy.
     ///

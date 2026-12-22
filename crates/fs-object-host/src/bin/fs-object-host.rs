@@ -42,13 +42,22 @@ fn own_of(args: Vec<std::ffi::OsString>) -> Option<Own> {
 /// `fs-object-host kit <module folder>`: the generated kit of a sheet. One line per row; exit 0 all ok, 1 a row failed, 2 the sheet could
 /// not be read, 3 the sheet is no start.
 fn kit(args: &[std::ffi::OsString]) -> ExitCode {
-    let [folder] = args else {
-        eprintln!(
-            "fs-object-host kit: one argument, the module folder (it holds catalog/commands.json)"
-        );
-        return ExitCode::from(2);
+    let (checkout, folder) = match args {
+        [flag, folder] if flag == "--checkout" => (true, folder),
+        [folder] => (false, folder),
+        _ => {
+            eprintln!(
+                "fs-object-host kit [--checkout] <module folder> (the folder holds catalog/commands.json; --checkout runs over your own checkout, never as root)"
+            );
+            return ExitCode::from(2);
+        }
     };
-    let outcome = fs_object_host::run_kit(&PathBuf::from(folder));
+    let folder = PathBuf::from(folder);
+    let outcome = if checkout {
+        fs_object_host::run_kit_checkout(&folder)
+    } else {
+        fs_object_host::run_kit(&folder)
+    };
     print!("{}", outcome.text());
     ExitCode::from(outcome.code())
 }

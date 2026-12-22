@@ -14,4 +14,4 @@ mod word_rows;
 mod world;
 
 pub use self::outcome::{Line, Outcome};
-pub use self::run::{run, run_with};
+pub use self::run::{may_run_checkout, run, run_checkout, run_with};

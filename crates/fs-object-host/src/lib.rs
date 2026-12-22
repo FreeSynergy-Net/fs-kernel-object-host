@@ -54,7 +54,8 @@ pub use self::host_offers::{
     BINDING_CONFLICT, HostOffers, NoLocks, SeatLocks, StaticBindings, WorkflowBindings,
 };
 pub use self::kit::{
-    Line as KitLine, Outcome as KitOutcome, run as run_kit, run_with as run_kit_with,
+    Line as KitLine, Outcome as KitOutcome, may_run_checkout, run as run_kit,
+    run_checkout as run_kit_checkout, run_with as run_kit_with,
 };
 pub use self::limits::{
     PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SAMPLE_BLOB_MAX, SAMPLES_FILE_MAX, SHEET_FILE_MAX,

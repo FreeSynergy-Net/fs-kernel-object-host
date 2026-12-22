@@ -46,3 +46,40 @@ pub fn run(folder: &Path) -> Outcome {
         Err(why) => Outcome::Unreadable(why.to_string()),
     }
 }
+
+/// Whether the kit may run over a checkout for this user: never as the system owner (root), so a tool run by an administrator or by
+/// an AI under root never reads a user's folder with the user's own trust. Windows: the process token is not asked here (card).
+#[must_use]
+pub fn may_run_checkout(is_system_owner: bool) -> bool {
+    !is_system_owner
+}
+
+#[cfg(unix)]
+fn is_system_owner() -> bool {
+    rustix::process::geteuid().is_root()
+}
+
+#[cfg(not(unix))]
+fn is_system_owner() -> bool {
+    false
+}
+
+/// Runs the kit over the checkout `folder` of the user's own module (`fs-object-host kit --checkout`): the folder is the only place,
+/// the user of the process the only owner besides the system. Refused as root. Read-only: the kit uses an in-memory store.
+#[must_use]
+pub fn run_checkout(folder: &Path) -> Outcome {
+    if !may_run_checkout(is_system_owner()) {
+        return Outcome::Unreadable("kit --checkout never runs as root".into());
+    }
+    let Ok(folder) = std::fs::canonicalize(folder) else {
+        return Outcome::Unreadable("host.sheet.missing: the module folder is not there".into());
+    };
+    let (Some(name), Some(parent)) = (folder.file_name().and_then(|n| n.to_str()), folder.parent())
+    else {
+        return Outcome::Unreadable("usage: fs-object-host kit --checkout <module folder>".into());
+    };
+    match HostService::for_checkout(name, parent.to_path_buf()) {
+        Ok(service) => run_with(&service),
+        Err(why) => Outcome::Unreadable(why.to_string()),
+    }
+}
