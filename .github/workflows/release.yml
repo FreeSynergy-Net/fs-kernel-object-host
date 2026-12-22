@@ -1,0 +1,25 @@
+# Release of FreeSynergy fs-object-host on a version tag (fs-release caller, pinned). The object host is the program that serves any module
+# that ships its kinds as a sheet (`fs-object-host --module <name>`); a sheet module's package says `host = ">= x.y"` and so requires it.
+name: release
+on:
+  push: { tags: ["v*"] }
+permissions:
+  actions: read # the release waits for the check run of the tag (the shared release workflow plan job asks for it)
+  contents: write
+  id-token: write
+  attestations: write
+  packages: write
+jobs:
+  release:
+    uses: FreeSynergy-Net/fs-tool-release/.github/workflows/release.yml@9409e878a870c6b7770b598b7b8794bfa4c5e56b
+    with:
+      binaries: fs-object-host
+      cargo-package: fs-object-host
+      name: fs-object-host
+      kind: cli
+      macos: false
+      windows-targets: x86_64
+      smoke-args: --version
+    secrets:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

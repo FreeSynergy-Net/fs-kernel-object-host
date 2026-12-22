@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## 0.4.4
+
+- Added: `fs-object-host --version` (prints the version, exit 0), the start test of the release. Added the release caller `.github/workflows/release.yml` (tool pin 9409e878, kind cli, binary `fs-object-host`, Linux x86_64 and aarch64 and Windows x86_64): the package `fs-object-host` that a sheet module's `host = ">= 0.4"` requires.
+
 ## 0.4.3
 
 - Added (AI help, Claude Sonnet 5.5; slice 2 of `ideas/CUT-history-entry.md`, the stamped fields): the host STAMPS `at` and `by` of every record a native word makes in a history kind (`Natives::with_history(JsonSheet::history_kinds(..))`; `HostService` does it from the sheet). `at` is the time of the stamp of the command that runs (`Stamped::at`: the door's clock, not the caller's), `by` is who sent it (the person at their own connection; an AI is stamped as the AI actor, never in a person's name). A value the native passes for either field is dropped. A record of a history kind made outside a native word (a unit with no command stamp) is refused `history-unstamped`. The unit holds what the sheet says in one `SheetFacts` (projections and history kinds). Every other write of a history kind (update, trash, archive, remove, copy) is refused `history-append-only`, so a native cannot rewrite `at` and `by` or take an entry away. Rows `tests/history_stamp.rs` (4; a mutant without the append-only check is killed). Open (cards): the stamped-field key for other kinds (picture capture, the helpdesk asker), the versions columns and their floors, retention, forget.

@@ -64,6 +64,10 @@ fn kit(args: &[std::ffi::OsString]) -> ExitCode {
 
 fn main() -> ExitCode {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if args.first().is_some_and(|word| word == "--version") {
+        println!("fs-object-host {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     if args.first().is_some_and(|word| word == "kit") {
         return kit(&args[1..]);
     }

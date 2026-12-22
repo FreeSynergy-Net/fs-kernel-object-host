@@ -26,7 +26,9 @@ use crate::{
     declaration_under, shipped_words,
 };
 
-/// Where the installed modules keep their sheets (`<module>/catalog/commands.json`).
+/// Where the installed modules keep their sheets (`<module>/catalog/commands.json`): the DEFAULT, the place every installed module uses
+/// (`/usr/libexec/freesynergy/modules/<name>/`). The program takes another folder with `--modules DIR`; it must still be a system place
+/// (the trust check). Card: the Windows place (`Program Files\FreeSynergy\modules`).
 pub const MODULES_DIR: &str = "/usr/libexec/freesynergy/modules";
 
 /// The grammar of a module name (the same as the shell's `ModuleName`): no separator, no dot, nothing that is a path.

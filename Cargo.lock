@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "fs-object-host"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "async-trait",
  "capnp",
