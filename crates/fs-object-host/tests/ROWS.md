@@ -32,5 +32,8 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | R-O12 | a one-value owned field takes one part (help-context-like) | owned_parts.rs `r_o12_...` | covered (built) |
 | R-O13 | route B: a plain create/update carrying a `read_only` owned field is refused; natives write parts in one unit (`create_with_parts`, `add_part`, `set_part`), a read-only part field is set at create and refused on update | owned_parts_native.rs | covered (built) |
 | R-O14 | undo of an update brings the dropped part back with the parent; a purged unit is not revertible | owned_parts_native.rs `undoing_an_update_...` | covered (built) |
+| R-O15 | a purge of the parent purges every part an update dropped before (no object and no old image with `part_of` = parent remains); undo of a drop works before the purge | owned_parts_fix.rs `m2_...` | covered (built) |
+| R-O16 | a parent list that names a foreign id (a part of another parent, another kind) deletes nothing foreign; the update is refused `unknown-record` | owned_parts_fix.rs `m3_...` | covered (built) |
+| R-O17 | the re-stamp of a composed create/update keeps `who` and `at`; only the arguments differ (the part values become the ids) | owned_parts_fix.rs `the_restamp_...` | covered (built) |
 
 Not testable without a change in src/: a Run-origin sender (`in_run`) on the shared words (the `Audience::not_ai()` card needs it).

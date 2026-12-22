@@ -12,7 +12,7 @@ use fs_objects::{Envelope, ObjectId, StoredObject, Write as StoreWrite};
 use fs_record_words::Fields;
 use serde_json::Value;
 
-use crate::map::{PART_OF, content_of, fields_of, object_id, record_id};
+use crate::map::{DROPPED, PART_OF, content_of, fields_of, object_id, record_id};
 use crate::parts::{Composed, PartKinds};
 use crate::store_shelf::refuse_layer_named;
 
@@ -117,6 +117,13 @@ impl PartPlan {
                     object: stored(&field.composed, part, &owner),
                     expect: None,
                 });
+            }
+            if !field.dropped.is_empty() {
+                // remembered on the parent: a purge of the parent purges these too (undo of the drop still works until then)
+                let entry = parent.index.entry(DROPPED.into()).or_default();
+                entry.extend(field.dropped.iter().map(|id| record_id(*id)));
+                entry.sort();
+                entry.dedup();
             }
             writes.extend(field.dropped.iter().map(|id| StoreWrite::Delete {
                 id: *id,

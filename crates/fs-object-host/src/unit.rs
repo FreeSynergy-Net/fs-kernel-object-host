@@ -7,7 +7,7 @@
 
 #![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
@@ -17,6 +17,7 @@ use fs_record_words::{Fields, RecordUnit, ResolvedKind, Stored, Write, WriteKind
 use fs_types::BasicValue as _;
 
 use crate::failure::{of_error, of_outcome};
+use crate::map::DROPPED;
 use crate::map::{
     PART_OF, content_of, fields_of, object_id, record_id, stored_of, trashing, types_of,
 };
@@ -46,6 +47,8 @@ pub struct HostUnit {
     plan: Option<Arc<PartPlan>>,
     /// The parts this unit has seen listed by their parent: the only parts it may read or write ("valid only together with its parent").
     opened: Arc<Mutex<BTreeSet<String>>>,
+    /// The parts earlier updates dropped, by the parent this unit removed: a purge of the parent purges them too.
+    dropped: Arc<Mutex<BTreeMap<String, Vec<String>>>>,
 }
 
 /// What a helper that wrote a part (or a record with its parts) answers: the id and the change to undo.
@@ -70,6 +73,7 @@ impl HostUnit {
             parts: Arc::default(),
             plan: None,
             opened: Arc::default(),
+            dropped: Arc::default(),
         }
     }
 
@@ -149,11 +153,27 @@ impl HostUnit {
     }
 
     /// The parts stored under the ids `ids`, in that order (one that is gone is left out).
-    pub(crate) async fn parts_stored(&self, ids: &[String]) -> Result<Vec<StoredObject>, Refusal> {
+    ///
+    /// Every object found must BE a part: of the part kind `part_type` and owned by `owner` (its `part_of`). Anything else in the list
+    /// is not a part, is never written or dropped, and refuses the write (`unknown-record`).
+    pub(crate) async fn parts_stored(
+        &self,
+        ids: &[String],
+        part_type: &str,
+        owner: &str,
+    ) -> Result<Vec<StoredObject>, Refusal> {
         let mut out = Vec::new();
         for id in ids {
             let Some(oid) = object_id(id) else { continue };
             if let Some(object) = self.store.get(oid).await.map_err(|e| of_error(&e))? {
+                let mine = object.content_type == part_type
+                    && object
+                        .index
+                        .get(PART_OF)
+                        .is_some_and(|o| o.iter().any(|v| v == owner));
+                if !mine {
+                    return Err(Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"));
+                }
                 out.push(object);
             }
         }
@@ -194,6 +214,11 @@ impl HostUnit {
             }
             WriteKind::Trash(to) => object = trashing(object, *to),
             WriteKind::Remove => {
+                if let (Some(gone), Ok(mut dropped)) =
+                    (object.index.get(DROPPED), self.dropped.lock())
+                {
+                    dropped.insert(record_id(object.envelope.id), gone.clone());
+                }
                 return Ok(StoreWrite::Delete {
                     id: object.envelope.id,
                     expect,
@@ -302,11 +327,24 @@ impl RecordUnit for HostUnit {
             }
             let id = object_id(id)
                 .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
+            let earlier = self
+                .dropped
+                .lock()
+                .ok()
+                .and_then(|mut d| d.remove(&record_id(id)))
+                .unwrap_or_default();
             self.store
                 .purge_object(id)
                 .await
-                .map(|_| ())
-                .map_err(|e| of_error(&e))
+                .map_err(|e| of_error(&e))?;
+            // the parts earlier updates dropped: their old images go with the parent
+            for part in earlier.iter().filter_map(|p| object_id(p)) {
+                self.store
+                    .purge_object(part)
+                    .await
+                    .map_err(|e| of_error(&e))?;
+            }
+            Ok(())
         })
     }
 }
@@ -344,7 +382,9 @@ impl HostUnit {
             .get(&composed.field)
             .cloned()
             .unwrap_or_default();
-        let existing = self.parts_stored(&ids).await?;
+        let existing = self
+            .parts_stored(&ids, &composed.part.description().name, &parent.id)
+            .await?;
         PartPlan::empty().with_field(&self.parts, composed, existing, keep)
     }
 
