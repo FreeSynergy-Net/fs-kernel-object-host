@@ -4,6 +4,7 @@ Version = tag.
 
 ## Unreleased
 
+- Added (AI help, Claude Sonnet 5.5): `HostService::door(store, owner, ports) -> Guarded<Handled<ObjectHost>>`, the door of a sheet module for IN-PROCESS composition (the one `serve_late` builds for a served module): a process that holds the host and the workflow runner side by side makes the link of a run with `Guarded::connect_run_link(&Rc<Run>)` (rpc 0.14.4); the host builds no `Caller`, seat, context or permit. Row `tests/service_door.rs` D-1.
 ## 0.3.1
 
 - Added (AI help, Claude Sonnet 5.5): `fs-object-host kit --checkout <module folder>`: the sheet kit over a user's OWN checkout, read-only, with an in-memory store, for a module's CI and a rootless local run. The folder is the only place (`SystemPlaces::checkout` of fs-trusted-path 0.14.4): owned by the user of the process (or the system), nobody else may write it, no link below it; never as root (`may_run_checkout`, exit 2). `HostService::for_checkout` is built only by the kit (row C-4 scans the sources). Pins: the rpc family 0.14.4, fs-types 0.2.4. Rows `tests/kit_checkout.rs` C-1 to C-4. Open (card): Windows has no root check yet.

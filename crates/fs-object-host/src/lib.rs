@@ -34,6 +34,7 @@ mod sample;
 mod secret_args;
 mod sees;
 mod service;
+mod service_door;
 mod service_memory;
 mod sheet;
 mod sheet_sees;
