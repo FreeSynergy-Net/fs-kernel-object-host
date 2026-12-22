@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use super::interim::kind_of_word;
+use super::sheet_words::kind_of_word;
 
 /// Whether this field entry of the sheet is a text object that asks to be secret (refused at start, `host.sheet.text-secret`).
 pub(crate) fn is_secret_text(field: &Value) -> bool {

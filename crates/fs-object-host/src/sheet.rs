@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::limits::reason;
 use crate::start::problem;
 use crate::text::TextFields;
-use crate::text::interim::basic_of_word;
+use crate::text::sheet_words::basic_of_word;
 use crate::{DeclaredParam, HostedKind, PartLimits, StartProblem};
 
 /// Pattern: Port - where the kinds a host serves come from.

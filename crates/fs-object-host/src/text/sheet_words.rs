@@ -1,9 +1,8 @@
-//! INTERIM: removed when fs-kernel-types 0.2.3 + interfaces 0.8.5 are indexed (C1, C6).
+//! The sheet words `line` / `prose` read as the types crate names them (`BasicType::Line`, `BasicType::Prose`).
 //!
-//! Pattern: Tolerant Reader. The words `line` / `prose` are not yet words of `fs-kernel-types` (`BasicType::from_word`), nor of the forms'
-//! `Art::allowed_basics`; the host reads them here, as the basic type of ONE language, and lists the text fields of the emitted
-//! `commands.json` with the ceilings on the field. Everything in this file is deleted when the words are released; nothing else in the
-//! host names them. Deviation: none.
+//! Pattern: Adapter - the sheet speaks `line` / `prose` (one text in every language); the host checks ONE language at a time as a
+//! plain `Text` / `MultilineText`. Everything that maps a sheet word to a text kind stands here; nothing else in the host names them.
+//! Deviation: none.
 
 use fs_types::BasicType;
 use serde_json::Value;
@@ -14,9 +13,9 @@ use crate::JsonSheet;
 /// The kind of a sheet word (`line`, `prose`); `None` for every other word.
 #[must_use]
 pub fn kind_of_word(word: &str) -> Option<TextKind> {
-    match word {
-        "line" => Some(TextKind::Line),
-        "prose" => Some(TextKind::Prose),
+    match BasicType::from_word(word)? {
+        BasicType::Line => Some(TextKind::Line),
+        BasicType::Prose => Some(TextKind::Prose),
         _ => None,
     }
 }

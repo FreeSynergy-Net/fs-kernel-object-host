@@ -64,7 +64,7 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 
 ## Text values `line` / `prose` (22.12.2026, Advisor1 + Advisor2, option A: the field value IS `Translated<V>`)
 - [x] (22.12.2026, Advisor1 option (d)) Stored side of a text value: one index key per language in the same object through one codec (`src/text/codec.rs`), door args `field.<tag>`, answer with the full map, sample `{ en, de }` loads; rows TS-1 to TS-12
-- [ ] Words `line` / `prose` in `fs-kernel-types` (`BasicType::from_word`, the forms `Art::allowed_basics` list in fs-kernel-interfaces; C1 owns): then delete the host's interim file `src/text/interim.rs` (fs-kernel-types 0.2.3 + interfaces 0.8.5)
+- [x] 22.12. Words `line` / `prose` in `fs-kernel-types` (`BasicType::from_word`, the forms `Art::allowed_basics` list in fs-kernel-interfaces; C1 owns): then delete the host's interim file `src/text/interim.rs` (fs-kernel-types 0.2.3 + interfaces 0.8.5) - DONE: types 0.2.3 names the words, the file is now `src/text/sheet_words.rs` (an adapter, no interim)
 - [ ] Card: search and sort per language (an index per language) when a list sorts or filters by a translated field
 - [ ] Card: a `prose` map in answers (`Value.text_map` is a `Line`; a `Prose` slot in fs-kernel-interfaces) and the AS2 role key of a field (`summaryMap`): a field-level key naming the role, today line = nameMap, prose = contentMap
 - [ ] Card: the `Copy` word on the host (`unsupported` today) reads and writes text maps through `text::codec`; the list query that sorts or filters by `<field>#<tag>` (`with_index`)

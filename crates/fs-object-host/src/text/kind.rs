@@ -1,7 +1,7 @@
 //! The two words of a text field and the ceilings of its map.
 //!
 //! Pattern: Value object (a kind with its basic type; the ceilings are DATA of the field's sheet entry with a code floor no sheet
-//! lifts). Deviation: none (the sheet words are read in `interim.rs`).
+//! lifts). Deviation: none (the sheet words are read in `sheet_words.rs`).
 
 use fs_types::{BasicType, BasicValue as _, MultilineText, Text, TypeProblem};
 
