@@ -24,6 +24,7 @@ mod host_open;
 mod kit;
 mod limits;
 mod map;
+mod native_inherit;
 mod page;
 mod part_args;
 mod part_plan;

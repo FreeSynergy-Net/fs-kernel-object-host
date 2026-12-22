@@ -150,6 +150,11 @@ impl ObjectHost {
     ) -> Result<Self, StartProblem> {
         let secrets = SecretArgs::from_kinds(&kinds);
         let parts = Arc::new(PartKinds::of(&kinds, limits));
+        let natives = natives.inheriting(
+            &kinds,
+            &declared,
+            (!policy.is_open()).then(|| policy.ceilings()),
+        )?;
         let handlers = with_natives(
             handlers_policed(
                 &kinds,

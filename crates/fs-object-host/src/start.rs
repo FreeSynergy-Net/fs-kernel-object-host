@@ -148,8 +148,8 @@ pub struct DeclaredParam {
 /// Pattern: Parameter Object (what a hybrid module hands in at start).
 #[derive(Default)]
 pub struct Natives {
-    handlers: Vec<Box<dyn Handler<HostUnit>>>,
-    params: Vec<DeclaredParam>,
+    pub(crate) handlers: Vec<Box<dyn Handler<HostUnit>>>,
+    pub(crate) params: Vec<DeclaredParam>,
 }
 
 impl Natives {

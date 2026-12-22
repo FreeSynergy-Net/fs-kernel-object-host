@@ -46,6 +46,8 @@ pub mod reason {
     pub const KEY_TAKEN: &str = "host.start.key-taken";
     /// A hybrid module's native handler whose word the sheet does not declare (the sheet is the one list of what the module answers).
     pub const NATIVE_UNDECLARED: &str = "host.start.native-undeclared";
+    /// A native that replaces a generic word is declared wider than that word (open to an AI where the kind's ceiling bars it).
+    pub const NATIVE_WEAKER: &str = "host.start.native-weaker";
     /// A native word whose declared parameters name a `secret` field (a secret value never travels as an argument; natives get ids).
     pub const NATIVE_SECRET_PARAM: &str = "host.start.native-secret-param";
     /// A word the sheet declares that no handler answers (neither a shared word nor a native one).
