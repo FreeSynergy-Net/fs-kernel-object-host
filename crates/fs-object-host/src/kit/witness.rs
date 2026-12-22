@@ -34,8 +34,15 @@ fn value_of(field: &Value) -> String {
     match field.get("basic").and_then(Value::as_str).unwrap_or("text") {
         "integer" | "whole" => "1".into(),
         "dateTime" => START.into(),
+        "date" => "2026-01-01".into(),
+        "language" => "en".into(),
+        "link" => "https://example.org/x".into(),
+        "email" => "a@example.org".into(),
+        "mediaType" => "text/plain".into(),
+        "color" => "#336699".into(),
+        "timeZone" => "Europe/Berlin".into(),
         "flag" => "false".into(),
-        "reference" => fresh(),
+        "reference" | "objectId" => fresh(),
         "choice" => field
             .get("choices")
             .and_then(|c| c.get(0))

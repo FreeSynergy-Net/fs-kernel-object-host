@@ -98,9 +98,12 @@ pub(super) fn words(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
     }
     grant_rows(world, hosted, entry, out);
     if hosted.kind.words().any(|w| w == "create") {
+        // Only the REQUIRED fields (with a value that fits their type): any other typed field could be refused first for its own value, and
+        // the row would then say nothing about the read-only field it asks about.
         let ok_args: Vec<(String, String)> = plain_fields(entry)
             .into_iter()
             .filter(|(name, _)| !read_only(hosted, name) && !secret(hosted, name))
+            .filter(|(name, _)| required(hosted, name))
             .map(|(n, v)| (n, v.concat()))
             .collect();
         for field in hosted
@@ -123,10 +126,20 @@ pub(super) fn words(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
                 "readonly.generic",
                 &hosted.key,
                 &field.name,
-                said.is_some_and(|d| d.contains("read-only")),
+                said.is_some_and(|d| {
+                    d.contains("read-only") || d.contains("a field the store makes")
+                }),
             ));
         }
     }
+}
+
+fn required(hosted: &HostedKind, name: &str) -> bool {
+    hosted
+        .kind
+        .description()
+        .find_field(name)
+        .is_some_and(|f| f.required)
 }
 
 fn read_only(hosted: &HostedKind, name: &str) -> bool {
