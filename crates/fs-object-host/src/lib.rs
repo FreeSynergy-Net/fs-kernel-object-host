@@ -26,9 +26,11 @@ mod limits;
 mod map;
 mod native_inherit;
 mod page;
+mod page_source;
 mod part_args;
 mod part_plan;
 mod parts;
+mod projection;
 mod revert;
 mod rights;
 mod sample;
@@ -65,7 +67,9 @@ pub use self::limits::{
     TEXT_LANGUAGES_DEFAULT, TEXT_LANGUAGES_HARD_MAX, TEXT_TOTAL_DEFAULT, TEXT_TOTAL_HARD_MAX,
     reason,
 };
+pub use self::page_source::PageSource;
 pub use self::parts::{Composed, PartKinds, PartLimits};
+pub use self::projection::{Match, ProjectedPage, ProjectedRow, Projections};
 pub use self::rights::HostRights;
 pub use self::sample::confined_sample_file;
 pub use self::secret_args::SecretArgs;

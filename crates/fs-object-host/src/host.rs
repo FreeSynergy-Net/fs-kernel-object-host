@@ -25,6 +25,7 @@ use crate::by::by_of;
 use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
+use crate::page_source::PageSources;
 use crate::revert::reverted;
 use crate::rights::secret_fields;
 use crate::sees::{Guard, Policy, Reader, Reading};
@@ -47,6 +48,8 @@ pub struct ObjectHost {
     pub(crate) texts: Arc<TextFields>,
     feeds: Feeds,
     pub(crate) policy: Policy,
+    pages: PageSources,
+    projections: Arc<crate::Projections>,
 }
 
 impl ObjectHost {
@@ -148,6 +151,7 @@ impl ObjectHost {
         limits: &PartLimits,
         policy: Policy,
     ) -> Result<Self, StartProblem> {
+        let (natives, pages, projections) = natives.split(&kinds)?;
         let secrets = SecretArgs::from_kinds(&kinds);
         let parts = Arc::new(PartKinds::of(&kinds, limits));
         let natives = natives.inheriting(
@@ -180,6 +184,8 @@ impl ObjectHost {
             texts: Arc::new(limits.texts().clone()),
             feeds: Feeds::default(),
             policy,
+            pages,
+            projections,
         })
     }
 }
@@ -206,6 +212,9 @@ impl ModuleRead for ObjectHost {
     }
 
     async fn page(&self, cx: &Context, query: PageQuery) -> Result<Page, Refusal> {
+        if let Some(answer) = self.pages.answer(cx, &self.unit(cx), &query).await {
+            return answer;
+        }
         let reading = Reading::of(self.enforcing(), &self.store, cx);
         page_of(
             self.store.as_ref(),
@@ -260,7 +269,8 @@ impl Parts for ObjectHost {
     fn unit(&self, cx: &Context) -> HostUnit {
         let unit = HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
             .with_parts(Arc::clone(&self.parts))
-            .with_texts(Arc::clone(&self.texts));
+            .with_texts(Arc::clone(&self.texts))
+            .with_projections(Arc::clone(&self.projections));
         match self.enforcing() {
             Some(policy) => unit.with_guard(
                 Guard::new(

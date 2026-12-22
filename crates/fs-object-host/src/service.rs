@@ -204,6 +204,7 @@ impl HostService {
             .lowered_by(Arc::clone(&self.lowering));
         let declared = declaration_under(&kinds, policy.ceilings())
             .map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
+        let projections = sheet.projections(&kinds).map_err(unusable)?;
         ObjectHost::start_policed(
             self.module,
             store,
@@ -212,7 +213,7 @@ impl HostService {
             declared,
             kinds,
             &shipped_words(),
-            Natives::none(),
+            Natives::none().with_projections(projections),
             &limits,
             policy,
         )

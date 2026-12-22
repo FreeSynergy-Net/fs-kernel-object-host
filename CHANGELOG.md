@@ -2,6 +2,11 @@
 
 Version = tag.
 
+## 0.4.1
+
+- Added (AI help, Claude Sonnet 5.5, for the person module S4): a COMPUTED form, `PageSource` (`Natives::with_pages`): a module hands in one source per form no hosted kind lists; the host routes `ModuleRead::page` of that form to it over the reader-bound `HostUnit`, for a PERSON only (an AI, a bot, a neighbour seat and a module seat get `unknown-form`). A form named by a hosted kind or by two sources is no start `host.start.form-taken`. Rows `tests/page_source.rs`. Card: the audience of the page of a computed form is declared by the module's sheet (page audiences), not by the host.
+- Added: PROJECTIONS (`projections` in the sheet; `JsonSheet::projections`, `Natives::with_projections`, `HostUnit::project_get` / `project_find`): the declared fields of the records of a kind, read with the host's own authority for a native that computes something from them. The sheet declares name -> kind key -> field list; every field must exist on the kind and none may be a `secret` (`host.sheet.projection`). The answer holds ONLY the declared fields; `project_find` matches by text over the naming field or by a declared field, pages by the last id (at most 200), and refuses a kind with more records than the scan ceiling (`scan-ceiling`, never cut). An unknown projection, kind, record, a trashed or nameless record and a part answer ONE refusal `unknown-record`. No audience of its own: the native that asks is reached under the declared audience of its command (the door enforces it). `HostService` reads the sheet's projections. Rows `tests/projection.rs`.
+
 ## 0.4.0
 
 - Changed (breaking): `Seat` gets the variant `Neighbour` and is now `#[non_exhaustive]` (an outside exhaustive `match` over it must add a wildcard). `Reader::of` makes it from a door-made neighbour read seat on a LIVING link (`fs_rpc::NeighbourMark::of` and `link().living()`, one function `neighbour_seat` for the reader and the rights rule); a dead link is nobody.

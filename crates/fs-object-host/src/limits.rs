@@ -44,6 +44,10 @@ pub mod reason {
 
     /// Two handlers for one command key (two kinds under one key, or a native word on a shared key).
     pub const KEY_TAKEN: &str = "host.start.key-taken";
+    /// A computed form named by a hosted kind or by two sources.
+    pub const FORM_TAKEN: &str = "host.start.form-taken";
+    /// A `projections` entry of the sheet that cannot be served.
+    pub const SHEET_PROJECTION: &str = "host.sheet.projection";
     /// A hybrid module's native handler whose word the sheet does not declare (the sheet is the one list of what the module answers).
     pub const NATIVE_UNDECLARED: &str = "host.start.native-undeclared";
     /// A native that replaces a generic word is declared wider than that word (open to an AI where the kind's ceiling bars it).

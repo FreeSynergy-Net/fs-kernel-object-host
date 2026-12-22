@@ -150,6 +150,8 @@ pub struct DeclaredParam {
 pub struct Natives {
     pub(crate) handlers: Vec<Box<dyn Handler<HostUnit>>>,
     pub(crate) params: Vec<DeclaredParam>,
+    pub(crate) pages: Vec<Box<dyn crate::page_source::PageSource>>,
+    pub(crate) projections: crate::Projections,
 }
 
 impl Natives {
@@ -164,7 +166,26 @@ impl Natives {
     /// command that arrives.
     #[must_use]
     pub fn of(handlers: Vec<Box<dyn Handler<HostUnit>>>, params: Vec<DeclaredParam>) -> Self {
-        Self { handlers, params }
+        Self {
+            handlers,
+            params,
+            pages: Vec::new(),
+            projections: crate::Projections::default(),
+        }
+    }
+
+    /// The same natives, reading these projections (see [`JsonSheet::projections`](crate::JsonSheet::projections)).
+    #[must_use]
+    pub fn with_projections(mut self, projections: crate::Projections) -> Self {
+        self.projections = projections;
+        self
+    }
+
+    /// The same natives, also answering these computed forms (a form no hosted kind lists; see [`PageSource`]).
+    #[must_use]
+    pub fn with_pages(mut self, pages: Vec<Box<dyn crate::page_source::PageSource>>) -> Self {
+        self.pages = pages;
+        self
     }
 }
 
