@@ -2,6 +2,7 @@
 name = "fs-object-host"
 description = "The one host that serves any object kind described as data: the shared write words (create, update, delete, restore, purge) over the object store, once, with no module code"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
