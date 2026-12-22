@@ -19,7 +19,7 @@ use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 
 use crate::limits::{SAMPLES_FILE_MAX, SHEET_FILE_MAX, reason};
 use crate::sample::SampleSet;
-use crate::sees::{GroupRights, NoGroups};
+use crate::sees::{CeilingLowering, GroupRights, NoGroups, NoLowering};
 use crate::start::problem;
 use crate::{
     HostRights, JsonSheet, Natives, ObjectHost, PartKinds, SheetSource, StartProblem,
@@ -39,11 +39,12 @@ fn is_module_name(name: &str) -> bool {
 
 /// The host of ONE module, whose sheet it reads.
 pub struct HostService {
-    module: &'static str,
+    pub(crate) module: &'static str,
     modules_dir: PathBuf,
     places: SystemPlaces,
     cap: u64,
     samples_cap: u64,
+    lowering: Arc<dyn CeilingLowering>,
 }
 
 impl HostService {
@@ -78,6 +79,7 @@ impl HostService {
             places,
             cap: SHEET_FILE_MAX,
             samples_cap: SAMPLES_FILE_MAX,
+            lowering: Arc::new(NoLowering),
         })
     }
 
@@ -92,6 +94,14 @@ impl HostService {
     #[must_use]
     pub fn with_samples_cap(mut self, cap: u64) -> Self {
         self.samples_cap = cap.min(SAMPLES_FILE_MAX);
+        self
+    }
+
+    /// The same service under an instance setting that LOWERS the `ai_access` ceilings of the sheet (never raises them: A-3). The real
+    /// adapter (the settings module's instance setting) is not released yet; a fake serves the rows.
+    #[must_use]
+    pub fn with_lowering(mut self, lowering: Arc<dyn CeilingLowering>) -> Self {
+        self.lowering = lowering;
         self
     }
 
@@ -136,7 +146,7 @@ impl HostService {
             .transpose()
     }
 
-    fn sheet(&self) -> Result<JsonSheet, StartProblem> {
+    pub(crate) fn sheet(&self) -> Result<JsonSheet, StartProblem> {
         // The place of the whole folder is checked first, so a refused place says so also when a file is missing.
         self.places
             .check(&self.modules_dir.join(self.module))
@@ -154,7 +164,7 @@ impl HostService {
     }
 
     /// The host over `store`, asking `groups` for group membership (the rights of the group module; a fake for the kit).
-    fn parts_with(
+    pub(crate) fn parts_with(
         &self,
         store: Arc<dyn Store>,
         owner: &PersonRef,
@@ -177,7 +187,8 @@ impl HostService {
                 &owner.id.canonical(),
                 groups,
             )
-            .map_err(unusable)?;
+            .map_err(unusable)?
+            .lowered_by(Arc::clone(&self.lowering));
         let declared = declaration_under(&kinds, policy.ceilings())
             .map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
         ObjectHost::start_policed(
@@ -253,38 +264,5 @@ impl ServiceStart for HostService {
             .await
             .map_err(io::Error::other)?;
         self.parts(Arc::new(store), me)
-    }
-}
-
-impl HostService {
-    /// The in-memory host of the kit and of the rows: the sheet's host over an empty store owned by a fresh person, no sample rows, group
-    /// membership asked of `groups` (a fake). Never a host a user talks to.
-    ///
-    /// # Errors
-    /// The sheet is not readable or not a start (the text names the reason word).
-    pub fn in_memory(
-        &self,
-        groups: Arc<dyn GroupRights>,
-    ) -> io::Result<(ObjectHost, Arc<dyn Store>, PersonRef)> {
-        let me = PersonRef {
-            id: Reference::parse(&format!("urn:uuid:{}", ObjectId::new()))
-                .map_err(io::Error::other)?,
-            art: PersonArt::Person,
-            abzug: None,
-        };
-        let options = OpenOptions::default()
-            .with_sensitive_unencrypted()
-            .with_owner(me.clone());
-        let store: Arc<dyn Store> = Arc::new(
-            futures_executor::block_on(TursoStore::open_with(":memory:", options))
-                .map_err(io::Error::other)?,
-        );
-        let parts = self.parts_with(Arc::clone(&store), &me, groups)?;
-        Ok((parts, store, me))
-    }
-
-    /// The sheet the host reads, for the kit's own derived rows.
-    pub(crate) fn kit_sheet(&self) -> Result<JsonSheet, StartProblem> {
-        self.sheet()
     }
 }

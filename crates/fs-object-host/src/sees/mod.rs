@@ -18,6 +18,8 @@ mod reading;
 mod source;
 mod sources;
 mod stay;
+#[cfg(test)]
+mod tests;
 mod through;
 mod writes;
 

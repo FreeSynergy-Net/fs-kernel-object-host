@@ -25,6 +25,13 @@ impl Policy {
         }
     }
 
+    /// The same policy under an instance setting that LOWERS the ceilings (never raises them: A-3).
+    #[must_use]
+    pub fn lowered_by(mut self, lowering: Arc<dyn super::CeilingLowering>) -> Self {
+        self.ceilings = self.ceilings.lowered_by(lowering);
+        self
+    }
+
     /// The rules.
     #[must_use]
     pub fn sees(&self) -> &Arc<Sees> {

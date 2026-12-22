@@ -53,6 +53,41 @@ pub fn world_edited(module: &str, test: &str, edit: impl FnOnce(&mut Value)) -> 
     Ok(W { parts, store, me, alice, bob, group })
 }
 
+/// A world over an already built service (a lowering, other places).
+pub fn build(service: HostService) -> W {
+    let (alice, bob) = (person(), person());
+    let group = format!("urn:uuid:{}", ObjectId::new());
+    let groups = StaticGroups::default().with(&group, &id_of(&alice));
+    let (parts, store, me) = service.in_memory(Arc::new(groups)).expect("starts");
+    W { parts, store, me, alice, bob, group }
+}
+
+/// What the declaration says of a command.
+pub struct Declared {
+    pub barred: bool,
+}
+
+impl W {
+    pub fn parts_declared(&self, key: &str) -> Declared {
+        let facts = self.parts.declared().get(key).expect("declared");
+        Declared { barred: facts.ai == fs_kernel_interfaces::module::AiAccess::Barred }
+    }
+}
+
+/// Resolves a store read that returns `Result<Option<T>>` in a test.
+pub trait Now<T> {
+    fn await_now(self) -> T;
+}
+
+impl<F, T, E: std::fmt::Debug> Now<T> for F
+where
+    F: std::future::Future<Output = Result<Option<T>, E>>,
+{
+    fn await_now(self) -> T {
+        runtime().block_on(self).expect("the store answers").expect("a record")
+    }
+}
+
 pub fn world(module: &str, test: &str) -> W {
     world_edited(module, test, |_| {}).expect("the module starts")
 }
@@ -120,6 +155,11 @@ impl W {
 
     /// A shared word run as the door would run it: key `<kind>.<word>`.
     pub fn run(&self, who: &Context, key: &str, record: Option<&str>, args: &[(&str, &str)]) -> Result<Applied, Refusal> {
+        self.run_as_seen(who, key, record, record, args)
+    }
+
+    /// As [`W::run`], but the revision sent is the one of `seen_as` (a record that is not there is asked with a revision that was).
+    pub fn run_as_seen(&self, who: &Context, key: &str, record: Option<&str>, seen_as: Option<&str>, args: &[(&str, &str)]) -> Result<Applied, Refusal> {
         let kind = self.parts.hosted().iter().find(|k| key.starts_with(&format!("{}.", k.key))).unwrap();
         let ty = kind.kind.description().name.clone();
         let mut c = Command::new(KindName::parse(&ty).unwrap(), "Update", &CommandKey::parse(key).unwrap());
@@ -128,6 +168,9 @@ impl W {
         }
         if let Some(r) = record {
             c = c.on(r);
+            // the revision the caller "saw": taken from the store, so the refusal that follows is the one under test
+            let stored = seen_as.unwrap_or(r).parse::<ObjectId>().ok().and_then(|id| runtime().block_on(self.store.get(id)).ok().flatten());
+            c.what.expect = stored.and_then(|o| fs_kernel_interfaces::module::RevisionToken::from_wire_text(&o.rev.to_string()));
         }
         let sent = c.stamped_by_connection(who.clone(), Utc::from_millis(0));
         let unit = self.parts.unit(who);
