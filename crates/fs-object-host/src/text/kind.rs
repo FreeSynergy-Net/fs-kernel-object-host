@@ -1,7 +1,7 @@
 //! The two words of a text field and the ceilings of its map.
 //!
-//! Pattern: Value object (a named word with its basic type; the ceilings are DATA of the field's sheet entry with a code floor no
-//! sheet lifts). Deviation: the words `line` / `prose` are read here until `fs-kernel-types` names them in `BasicType::from_word`.
+//! Pattern: Value object (a kind with its basic type; the ceilings are DATA of the field's sheet entry with a code floor no sheet
+//! lifts). Deviation: none (the sheet words are read in `interim.rs`).
 
 use fs_types::{BasicType, BasicValue as _, MultilineText, Text, TypeProblem};
 
@@ -20,16 +20,6 @@ pub enum TextKind {
 }
 
 impl TextKind {
-    /// The kind of a sheet word (`line`, `prose`); `None` for every other word. Edge only.
-    #[must_use]
-    pub fn from_word(word: &str) -> Option<Self> {
-        match word {
-            "line" => Some(Self::Line),
-            "prose" => Some(Self::Prose),
-            _ => None,
-        }
-    }
-
     /// The basic type one value of ONE language has (the single-language checks of the shared words read it).
     #[must_use]
     pub fn basic(self) -> BasicType {

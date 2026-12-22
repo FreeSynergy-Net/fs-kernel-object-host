@@ -93,7 +93,8 @@ pub fn handlers_with_parts(
                 Arc::clone(&hosted.kind),
                 secrets.clone(),
             )
-            .composing(Arc::clone(&parts));
+            .composing(Arc::clone(&parts))
+            .texting(Arc::new(limits.texts().clone()));
             let key = handler.key().to_owned();
             handlers
                 .register(Box::new(handler))

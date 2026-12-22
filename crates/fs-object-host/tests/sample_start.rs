@@ -165,3 +165,59 @@ fn s6_a_sample_file_over_the_ceiling_is_no_start() {
         .to_string();
     assert!(said.contains(reason::SAMPLE_TOO_LARGE), "{said}");
 }
+
+/// TS-12: the shipped sample shape `title = { en = "..", de = ".." }` LOADS on a `line` field (the same edge parser as a door write); a plain
+/// string is untagged; a table on a field that is no text object is still refused; a bad tag in the table is no start.
+#[test]
+fn ts12_a_sample_table_loads_on_a_line_field() {
+    let line = |root: &std::path::Path| {
+        let sheet = root.join("film/catalog/commands.json");
+        let text = std::fs::read_to_string(&sheet).expect("the sheet");
+        std::fs::write(
+            &sheet,
+            text.replacen("\"basic\": \"text\"", "\"basic\": \"line\"", 1),
+        )
+        .expect("the sheet");
+    };
+    let set = "[[movies]]\nid = \"a\"\ntitle = { en = \"Arrival\", de = \"Ankunft\" }\n[[movies]]\nid = \"b\"\ntitle = \"Plain\"\n";
+    let root = film_root("ts12", Some(set));
+    line(&root);
+    let parts = started(&root);
+    let query = || {
+        let mut q = fs_kernel_interfaces::module::PageQuery::default();
+        q.form = "rows@1.0.0".into();
+        q
+    };
+    let page = runtime()
+        .block_on(fs_kernel_interfaces::module::ModuleRead::page(
+            &parts,
+            &support::who(fs_kernel_interfaces::module::Actor::Person),
+            query(),
+        ))
+        .expect("a page");
+    let titles: Vec<_> = page
+        .records
+        .iter()
+        .filter_map(|r| r.values.iter().find(|v| v.path == "title"))
+        .collect();
+    let both = titles
+        .iter()
+        .find(|v| v.text == "Arrival")
+        .expect("the table's record");
+    assert_eq!(
+        fs_object_host::TextMap::of_line(&both.text_map)
+            .entries()
+            .len(),
+        2
+    );
+    assert!(
+        titles
+            .iter()
+            .any(|v| v.text == "Plain" && v.text_map.is_empty())
+    );
+    // a bad tag in the table is no start; a table on a non-text field still is (S-3b)
+    let bad = "[[movies]]\nid = \"a\"\ntitle = { \"not a tag\" = \"A\" }\n";
+    let root = film_root("ts12-bad", Some(bad));
+    line(&root);
+    assert!(says(&root).contains(reason::SAMPLE_REFUSED));
+}

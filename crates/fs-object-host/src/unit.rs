@@ -25,6 +25,7 @@ use crate::part_plan::PartPlan;
 use crate::parts::PartKinds;
 use crate::sample::{Sampling, mark_sample};
 use crate::store_shelf::{refuse_layer_named, refuse_shipped_row};
+use crate::text::{TextFields, TextPlan};
 
 /// What a unit may touch while a word of ONE kind runs: the types of the kind and of its owned parts, and the field that names a record.
 #[derive(Clone)]
@@ -52,6 +53,10 @@ pub struct HostUnit {
     dropped: Arc<Mutex<BTreeMap<String, Vec<String>>>>,
     /// Set only by the sample start: the records this unit makes get stable ids and are marked as sample rows (read-only).
     sampling: Option<Arc<Sampling>>,
+    /// The text fields of the hosted kinds (maps live in the record's index).
+    texts: Arc<TextFields>,
+    /// The text maps the word that runs sets.
+    text_plan: Option<Arc<TextPlan>>,
 }
 
 /// What a helper that wrote a part (or a record with its parts) answers: the id and the change to undo.
@@ -78,6 +83,8 @@ impl HostUnit {
             opened: Arc::default(),
             dropped: Arc::default(),
             sampling: None,
+            texts: Arc::default(),
+            text_plan: None,
         }
     }
 
@@ -211,6 +218,9 @@ impl HostUnit {
                 if let (Some(plan), StoreWrite::Put { object, .. }) = (&self.plan, &mut one) {
                     parts = plan.apply(object);
                 }
+                if let (Some(plan), StoreWrite::Put { object, .. }) = (&self.text_plan, &mut one) {
+                    plan.apply(object);
+                }
                 head = match &one {
                     StoreWrite::Put { object, .. } => record_id(object.envelope.id),
                     StoreWrite::Delete { id, .. } => record_id(*id),
@@ -250,17 +260,6 @@ impl HostUnit {
     }
 }
 
-/// The name of a record: the first value of the field that names the kind, else `fallback` (never empty).
-fn name_of(scope: &Scope, fields: &Fields, fallback: &str) -> String {
-    scope
-        .names
-        .as_ref()
-        .and_then(|field| fields.get(field))
-        .and_then(|texts| texts.first())
-        .filter(|text| !text.is_empty())
-        .map_or_else(|| fallback.to_owned(), Clone::clone)
-}
-
 impl RecordUnit for HostUnit {
     fn get<'a>(&'a self, id: &'a str) -> Reply<'a, Option<Stored>> {
         Box::pin(async move {
@@ -268,7 +267,11 @@ impl RecordUnit for HostUnit {
             if let Some(object) = &found {
                 self.open_parts_of(object);
             }
-            Ok(found.map(|object| stored_of(&object, self.anchored(object.envelope.id))))
+            Ok(found.map(|object| {
+                let mut stored = stored_of(&object, self.anchored(object.envelope.id));
+                self.see_whole_texts(&object, &mut stored);
+                stored
+            }))
         })
     }
 
@@ -282,7 +285,8 @@ impl RecordUnit for HostUnit {
 }
 
 mod helpers;
-use self::helpers::expected;
+mod texts;
+use self::helpers::{expected, name_of};
 mod opened;
 mod purge;
 #[cfg(test)]

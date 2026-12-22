@@ -1,0 +1,49 @@
+{
+ "commands": [],
+ "contract": "notes",
+ "contract_version": "0.1.0",
+ "form_source_level": 2,
+ "generated": "test fixture of the text value rows: do not edit",
+ "kinds": [
+  {
+   "fields": [
+    {
+     "basic": "line",
+     "label": "x.title",
+     "max_languages": 3,
+     "name": "title",
+     "required": true
+    },
+    {
+     "basic": "prose",
+     "label": "x.body",
+     "name": "body"
+    },
+    {
+     "basic": "text",
+     "label": "x.slug",
+     "name": "slug"
+    }
+   ],
+   "kind": "notes",
+   "label": "x.notes",
+   "object": "Note",
+   "sets": [
+    {
+     "set": "records",
+     "version": 1
+    },
+    {
+     "set": "records.trash",
+     "version": 1
+    }
+   ],
+   "standard": "as2:Note"
+  }
+ ],
+ "module": "notes",
+ "requires": [],
+ "rights": "owner-only",
+ "scope": "own-contract",
+ "version": "0.0.1"
+}

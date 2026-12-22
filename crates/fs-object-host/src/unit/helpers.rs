@@ -7,7 +7,7 @@
 use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
 use fs_record_words::{Fields, RecordUnit, Stored, Write, WriteKind};
 
-use super::{Added, HostUnit};
+use super::{Added, HostUnit, Scope};
 use crate::part_plan::{Entry, PartPlan};
 
 /// The helpers of a native word over an owned field the shared words do not write (`read_only`): the part goes in the SAME unit as its
@@ -183,4 +183,15 @@ pub(super) fn expected(write: &Write) -> Result<Option<u64>, Refusal> {
                 .map_err(|_| Refusal::saying(&kinds::BAD_ARGUMENTS, "revision"))
         })
         .transpose()
+}
+
+/// The name of a record: the first value of the field that names the kind, else `fallback` (never empty).
+pub(super) fn name_of(scope: &Scope, fields: &Fields, fallback: &str) -> String {
+    scope
+        .names
+        .as_ref()
+        .and_then(|field| fields.get(field))
+        .and_then(|texts| texts.first())
+        .filter(|text| !text.is_empty())
+        .map_or_else(|| fallback.to_owned(), Clone::clone)
 }

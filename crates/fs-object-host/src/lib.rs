@@ -63,7 +63,8 @@ pub use self::start::{
     shipped_words, with_natives,
 };
 pub use self::store_shelf::StoreShelf;
+pub use self::text::codec as text_codec;
 pub use self::text::{
-    TextEdit, TextField, TextKind, TextLimits, TextMap, TextRefusal, text_fields,
+    TextEdit, TextField, TextFields, TextKind, TextLimits, TextMap, TextPlan, TextRefusal,
 };
 pub use self::unit::{Added, HostUnit};

@@ -28,6 +28,7 @@ use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
 use crate::sample::Sampling;
+use crate::text::TextFields;
 use crate::{
     HostRights, HostUnit, HostedKind, Natives, PartKinds, PartLimits, SecretArgs, StartProblem,
     handlers_with_parts, with_natives,
@@ -43,6 +44,7 @@ pub struct ObjectHost {
     owner: PersonRef,
     kinds: Vec<HostedKind>,
     parts: Arc<PartKinds>,
+    texts: Arc<TextFields>,
     feeds: Feeds,
 }
 
@@ -136,6 +138,7 @@ impl ObjectHost {
             owner,
             kinds,
             parts,
+            texts: Arc::new(limits.texts().clone()),
             feeds: Feeds::default(),
         })
     }
@@ -148,12 +151,18 @@ impl ObjectHost {
         let by = By::new("urn:freesynergy:object-host:sample", self.owner.clone());
         HostUnit::new(Arc::clone(&self.store), by)
             .with_parts(Arc::clone(&self.parts))
+            .with_texts(Arc::clone(&self.texts))
             .sampling(sampling)
     }
 
     /// The kinds the host serves.
     pub(crate) fn hosted(&self) -> &[HostedKind] {
         &self.kinds
+    }
+
+    /// The text fields (`line` / `prose`) of the kinds.
+    pub(crate) fn text_fields(&self) -> &TextFields {
+        &self.texts
     }
 
     /// The composed fields of the kinds.
@@ -198,6 +207,7 @@ impl ModuleRead for ObjectHost {
             self.store.as_ref(),
             &self.kinds,
             &self.parts,
+            &self.texts,
             &query,
             cx.in_person(),
         )
@@ -232,6 +242,7 @@ impl Parts for ObjectHost {
     fn unit(&self, cx: &Context) -> HostUnit {
         HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
             .with_parts(Arc::clone(&self.parts))
+            .with_texts(Arc::clone(&self.texts))
     }
 
     async fn revert(

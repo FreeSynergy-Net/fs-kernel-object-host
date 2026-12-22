@@ -12,10 +12,12 @@ use fs_record_words::ResolvedKind;
 
 use crate::HostedKind;
 use crate::limits::{PARTS_DEFAULT_MAX, PARTS_HARD_MAX};
+use crate::text::TextFields;
 
 /// Pattern: Value object - how many parts one owned field may hold: a default and the sheet's own numbers, under the hard floor.
 #[derive(Clone, Debug)]
 pub struct PartLimits {
+    texts: TextFields,
     default_max: usize,
     own: BTreeMap<(String, String), usize>,
 }
@@ -23,6 +25,7 @@ pub struct PartLimits {
 impl Default for PartLimits {
     fn default() -> Self {
         Self {
+            texts: TextFields::default(),
             default_max: PARTS_DEFAULT_MAX,
             own: BTreeMap::new(),
         }
@@ -30,6 +33,19 @@ impl Default for PartLimits {
 }
 
 impl PartLimits {
+    /// The text fields of the sheet ride with its ceilings: one hand-over at start (`handlers_with_parts`, `start_composed`).
+    #[must_use]
+    pub fn with_texts(mut self, texts: TextFields) -> Self {
+        self.texts = texts;
+        self
+    }
+
+    /// The text fields of the sheet.
+    #[must_use]
+    pub fn texts(&self) -> &TextFields {
+        &self.texts
+    }
+
     /// The sheet asks `max` parts for the owned field `field` of the kind of type `kind` (its `max_parts`).
     #[must_use]
     pub fn limiting(mut self, kind: &str, field: &str, max: usize) -> Self {

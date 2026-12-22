@@ -8,14 +8,13 @@
 use fs_kernel_interfaces::function_sets::FunctionSets;
 use fs_kernel_module::{DeclaredKind, read_kinds, read_rights};
 use fs_record_words::ResolvedKind;
-use fs_types::{
-    BasicType, CheckedName as _, DimensionName, FieldDescription, PartName, TypeDescription,
-};
+use fs_types::{CheckedName as _, DimensionName, FieldDescription, PartName, TypeDescription};
 use serde_json::Value;
 
 use crate::limits::reason;
 use crate::start::problem;
-use crate::text::TextKind;
+use crate::text::TextFields;
+use crate::text::interim::basic_of_word;
 use crate::{DeclaredParam, HostedKind, PartLimits, StartProblem};
 
 /// Pattern: Port - where the kinds a host serves come from.
@@ -84,7 +83,7 @@ impl JsonSheet {
     /// Text that is not the emitted JSON gives the defaults: the kinds of the sheet refuse it first.
     #[must_use]
     pub fn part_limits(&self) -> PartLimits {
-        let mut limits = PartLimits::default();
+        let mut limits = PartLimits::default().with_texts(TextFields::of(self.text_fields()));
         let Ok(sheet) = serde_json::from_str::<Value>(&self.commands) else {
             return limits;
         };
@@ -256,17 +255,16 @@ fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> 
         .get("basic")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    // INTERIM (see `crate::text`): `line` / `prose` are read here until `BasicType::from_word` knows them.
-    let basic = TextKind::from_word(word)
-        .map(TextKind::basic)
-        .or_else(|| BasicType::from_word(word))
-        .ok_or_else(|| {
-            bad(
-                "host.sheet.basic",
-                key,
-                &format!("field {name}: unknown basic type {word}"),
-            )
-        })?;
+    if name.contains(crate::limits::TEXT_KEY_SEP) {
+        return Err(bad(reason::FIELD_NAME_SEPARATOR, key, name));
+    }
+    let basic = basic_of_word(word).ok_or_else(|| {
+        bad(
+            "host.sheet.basic",
+            key,
+            &format!("field {name}: unknown basic type {word}"),
+        )
+    })?;
     let flag = |f: &str| field.get(f).and_then(Value::as_bool).unwrap_or(false);
     let mut out = FieldDescription::new(name, basic);
     if flag("required") {

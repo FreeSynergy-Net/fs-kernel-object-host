@@ -21,6 +21,8 @@ pub(crate) struct SampleRecord {
     pub(crate) fields: Fields,
     pub(crate) parts: Vec<(String, Fields)>,
     pub(crate) files: Vec<(String, String)>,
+    /// A table `{ en = "..", de = ".." }` on a field: only a text field (`line` / `prose`) takes one; the start decides which.
+    pub(crate) tables: Vec<(String, Table)>,
 }
 
 /// The records of one `samples.toml`, in file order per kind.
@@ -120,6 +122,7 @@ impl SampleSet {
             fields: Fields::new(),
             parts: Vec::new(),
             files: Vec::new(),
+            tables: Vec::new(),
         };
         for (field, value) in table {
             if field == "id" {
@@ -131,6 +134,7 @@ impl SampleSet {
                     (1, Some(Value::String(file))) => {
                         record.files.push((field.clone(), file.clone()));
                     }
+                    _ if !one.is_empty() => record.tables.push((field.clone(), one.clone())),
                     _ => return Err(bad()),
                 },
                 Value::Array(all) if !all.is_empty() && all.iter().all(Value::is_table) => {

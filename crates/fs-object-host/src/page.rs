@@ -12,7 +12,31 @@ use fs_objects::{Query, Store};
 use fs_types::BasicType;
 
 use crate::map::{fields_of, is_trashed, object_id, record_id};
+use crate::text::{TextField, TextFields, TextKind, TextMap, codec};
 use crate::{HostedKind, PartKinds};
+
+/// The answer for a text field: the representative in `text` (what an old reader shows) and, for a `line`, the FULL map in `text_map`;
+/// whatever the caller's language (the host never picks one, the text object does when it is shown). A `prose` map has no slot in the
+/// answer yet (card: `Value` carries a `Line` only), so it answers its representative.
+fn whole_text(
+    object: &fs_objects::StoredObject,
+    field: &TextField,
+    held: Option<&String>,
+) -> Value {
+    let map: TextMap = codec::read(&object.index, held.map(String::as_str), &field.field);
+    let mut value = Value::new(
+        &field.field,
+        codec::representative(&map).unwrap_or_default(),
+    );
+    if field.kind == TextKind::Line
+        && let Some(line) = map
+            .line()
+            .filter(|l| l.languages().count() > 1 || map.get(None).is_none())
+    {
+        value.text_map = line;
+    }
+    value
+}
 
 const LIMIT: usize = 50;
 
@@ -20,6 +44,7 @@ pub(crate) async fn page_of(
     store: &dyn Store,
     hosted: &[HostedKind],
     parts: &PartKinds,
+    texts: &TextFields,
     query: &PageQuery,
     person: bool,
 ) -> Result<Page, Refusal> {
@@ -66,9 +91,14 @@ pub(crate) async fn page_of(
         view.id = record_id(object.envelope.id);
         view.revision = RevisionToken::from_wire_text(&object.rev.to_string());
         let composed = parts.of_parent(&object.content_type);
+        let text_fields = texts;
         for (name, texts) in fields_of(&object.content) {
             // The ids of the parts are not a value of the parent: the parts come nested, in order, as `field[N].part-field`.
             if hidden.contains(&name.as_str()) || composed.iter().any(|c| c.field == name) {
+                continue;
+            }
+            if let Some(field) = text_fields.find(&object.content_type, &name) {
+                view.values.push(whole_text(object, field, texts.first()));
                 continue;
             }
             view.values

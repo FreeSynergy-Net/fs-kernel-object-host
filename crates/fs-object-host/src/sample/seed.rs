@@ -18,7 +18,15 @@ use super::read::{SampleRecord, SampleSet};
 use super::{Sampling, confined_sample_file};
 use crate::limits::{SAMPLE_BLOB_MAX, reason};
 use crate::start::problem;
+use crate::text::{TextEdit, TextMap, TextPlan, TextRefusal, codec};
 use crate::{HostedKind, ObjectHost, StartProblem};
+
+/// The representative value of the map the plan holds for `field`.
+fn plan_text(plan: &TextPlan, field: &str) -> Option<String> {
+    plan.map_of(field)
+        .and_then(codec::representative)
+        .map(str::to_owned)
+}
 
 /// The folder of the files the records name, inside the package.
 const FILES: &str = "samples";
@@ -136,6 +144,57 @@ impl ObjectHost {
         }
     }
 
+    /// The fields of the record with every text field made ONE representative value (what the shared checks read) and the plan of its
+    /// maps: a table `{ en, de }` and a plain string go through the same edge parser as a door write. A table on any other field is refused.
+    fn texts_of(
+        &self,
+        hosted: &HostedKind,
+        record: &SampleRecord,
+    ) -> Result<(Fields, TextPlan), StartProblem> {
+        let object = &hosted.kind.description().name;
+        let texts = self.text_fields();
+        let refused_text = |why: TextRefusal| {
+            problem(
+                reason::SAMPLE_REFUSED,
+                &record.kind,
+                &format!("{}: {}", record.name, why.detail()),
+            )
+        };
+        let mut fields = record.fields.clone();
+        let mut plan = TextPlan::default();
+        for (field, table) in &record.tables {
+            let found = texts.find(object, field).ok_or_else(|| {
+                problem(
+                    reason::SAMPLE_VALUE,
+                    &record.kind,
+                    &format!("{}.{field}", record.name),
+                )
+            })?;
+            let map = TextEdit::of_table(found.kind, found.limits, table)
+                .and_then(|edit| edit.apply(&TextMap::default()))
+                .map_err(refused_text)?;
+            plan = plan.with(field, map);
+        }
+        for found in texts.of_type(object) {
+            let Some(text) = fields.get(&found.field).and_then(|v| v.first()).cloned() else {
+                continue;
+            };
+            if record.tables.iter().any(|(f, _)| *f == found.field) {
+                continue;
+            }
+            let map = TextEdit::parse(found.kind, found.limits, &[(None, text.as_str())])
+                .and_then(|edit| edit.apply(&TextMap::default()))
+                .map_err(refused_text)?;
+            plan = plan.with(&found.field, map);
+        }
+        for (field, _) in &record.tables {
+            if let Some(text) = plan_text(&plan, field) {
+                fields.insert(field.clone(), vec![text]);
+            }
+        }
+        Ok((fields, plan))
+    }
+
     fn create_sample(
         &self,
         sampling: &Arc<Sampling>,
@@ -144,10 +203,14 @@ impl ObjectHost {
         record: &SampleRecord,
     ) -> Result<(), StartProblem> {
         let kind = &hosted.kind;
-        let unit = self.sample_unit(Arc::clone(sampling)).scoped(kind);
+        let (fields, plan) = self.texts_of(hosted, record)?;
+        let unit = self
+            .sample_unit(Arc::clone(sampling))
+            .texted(plan)
+            .scoped(kind);
         let composed = self.part_kinds().of_parent(&kind.description().name);
         let secret = |problem_of: &str| problem(reason::SAMPLE_SECRET, &record.kind, problem_of);
-        if secret_in(kind, &record.fields) {
+        if secret_in(kind, &fields) {
             return Err(secret(&record.name));
         }
         let parts: Vec<(String, Fields)> = record
@@ -174,16 +237,13 @@ impl ObjectHost {
                 return Err(secret(&format!("{}.{field}", record.name)));
             }
         }
-        if composed
-            .iter()
-            .any(|c| record.fields.contains_key(&c.field))
-        {
+        if composed.iter().any(|c| fields.contains_key(&c.field)) {
             return Err(problem(reason::SAMPLE_VALUE, &record.kind, &record.name));
         }
         // ONLY here (a private step of the sample start, reachable from no word of the door) a read-only field may be set once: the
         // sample rows of a hybrid module have read-only link fields (author, context, sent) that only its natives write. Types,
         // `require_complete` and the secret floor stay; a person is only a sample person of this set.
-        let named = with_sample_people(kind, &record.fields, set, sampling, record)?;
+        let named = with_sample_people(kind, &fields, set, sampling, record)?;
         let checked = checked_fields(kind, &named, ReadOnly::OnceStored)
             .map_err(|why| refused(record, &why))?;
         // A composed field is filled by its parts when the parent is written (the plan puts their ids in); the whole state is asked

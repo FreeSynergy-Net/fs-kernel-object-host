@@ -30,6 +30,9 @@ pub mod reason {
     /// `forms.json` is there but does not parse (a missing one is allowed).
     pub const FORMS_UNREADABLE: &str = "host.sheet.forms-unreadable";
 
+    /// A field name of the sheet contains [`super::TEXT_KEY_SEP`]: it could pose as the index key of a language of another field.
+    pub const FIELD_NAME_SEPARATOR: &str = "host.sheet.field-name-separator";
+
     /// Two handlers for one command key (two kinds under one key, or a native word on a shared key).
     pub const KEY_TAKEN: &str = "host.start.key-taken";
     /// A hybrid module's native handler whose word the sheet does not declare (the sheet is the one list of what the module answers).
@@ -108,3 +111,8 @@ pub const TEXT_TOTAL_DEFAULT: usize = 1 << 20;
 
 /// The floor no sheet lifts: the most bytes of the whole map of one text value (4 MiB).
 pub const TEXT_TOTAL_HARD_MAX: usize = 4 << 20;
+
+/// The character that joins a text field's name and a language tag into ONE index key of the record (`title#de`; the untagged value is
+/// `title#`). Fixed by the field-name rule: a field name is `[a-z][A-Za-z0-9]*` (`PartName`), so `#` can never be part of one, and the
+/// sheet reader refuses ([`reason::FIELD_NAME_SEPARATOR`]) any field name that contains it, so a field name can never pose as `field#tag`.
+pub const TEXT_KEY_SEP: char = '#';

@@ -77,5 +77,16 @@ Not testable without a change in src/: a Run-origin sender (`in_run`) on the sha
 | TX-8 | a language is removed only by an explicit empty value; an absent one cannot be removed (M7) | `tx8_...` | covered |
 | TX-9 | the full map whatever the viewer, no language parameter, order kept (M8) | `tx9_...` | covered |
 | TX-10 | the sheet words `line` / `prose` and the ceilings on the field are read (interim) | `tx10_...` | covered |
-| TX-S1 | stored round trip, stale `expect` refused and nothing written, trash/restore/purge move the rows, `ask`/`sees` see the whole map, a sample table on a `line` field loads | none | open: no store hook for `record_text` (CHECKLIST) |
+| TS-1 | create with untagged + en + de: one index key per language in the SAME object (`title#`, `title#de`, `title#en`), the answer carries the full map, no `#` on the wire, a raw `title#de` argument is refused | text_stored.rs `ts1_...` | covered |
+| TS-2 | update `title.de` keeps `en` and the untagged value (M7) | `ts2_...` | covered |
+| TS-3 | removal only by an explicit empty value; left out keeps; removing what is not there is refused | `ts3_...` | covered |
+| TS-4 | a stale `expect` is refused and writes nothing | `ts4_...` | covered |
+| TS-5 | trash / restore / purge move all languages together; a purge leaves no key | `ts5_...` | covered |
+| TS-6 | undo restores the map | `ts6_...` | covered |
+| TS-7 | the tag is canonical before the key (`de-de` = `de-DE`, one key; together a duplicate) | `ts7_...` | covered |
+| TS-8 | `max_languages` bounds the keys; bad tag, empty map refused; nothing written | `ts8_...` | covered |
+| TS-9 | the unit (rules, `ask`, `sees`) reads the WHOLE map | `ts9_...` | covered |
+| TS-10 | a field name with the separator is no start (`host.sheet.field-name-separator`) | `ts10_...` | covered |
+| TS-11 | the full map whatever the viewer (M8) | `ts11_...` | covered |
+| TS-12 | the shipped sample shape `title = { en, de }` loads on a `line` field; a plain string is untagged; a bad tag is no start | sample_start.rs `ts12_...` | covered |
 | S-3b | a table on a field that is not a text object is still refused `host.sample.value-shape` | sample_start.rs `s3b_...` | covered (text field today) |

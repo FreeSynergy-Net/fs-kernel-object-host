@@ -14,6 +14,7 @@ use fs_record_words::{RecordUnit, RecordWord, ResolvedKind};
 use crate::part_args::Split;
 use crate::part_plan::PartPlan;
 use crate::parts::PartKinds;
+use crate::text::{TextFields, args as text_args};
 use crate::{HostUnit, SecretArgs};
 
 /// Pattern: Adapter - the word `word` for the kind `kind`, registered under the key `<kind key>.<word key>`.
@@ -23,6 +24,7 @@ pub struct WordHandler {
     kind: Arc<ResolvedKind>,
     secrets: SecretArgs,
     parts: Arc<PartKinds>,
+    texts: Arc<TextFields>,
 }
 
 impl WordHandler {
@@ -53,6 +55,7 @@ impl WordHandler {
             secrets,
             kind,
             parts: Arc::default(),
+            texts: Arc::default(),
         }
     }
 
@@ -61,6 +64,13 @@ impl WordHandler {
     #[must_use]
     pub fn composing(mut self, parts: Arc<PartKinds>) -> Self {
         self.parts = parts;
+        self
+    }
+
+    /// The same handler under the text fields of the sheet (`line` / `prose`): a create or update takes `field` and `field.<tag>`.
+    #[must_use]
+    pub fn texting(mut self, texts: Arc<TextFields>) -> Self {
+        self.texts = texts;
         self
     }
 
@@ -122,10 +132,22 @@ impl Handler<HostUnit> for WordHandler {
                     "secret-through-host",
                 ));
             }
-            let unit = state
+            let mut unit = state
                 .clone()
                 .with_parts(Arc::clone(&self.parts))
+                .with_texts(Arc::clone(&self.texts))
                 .scoped(&self.kind);
+            let mut texted = None;
+            if matches!(self.word.key(), "create" | "update") {
+                let object = &self.kind.description().name;
+                if let Some((plan, sent)) =
+                    text_args::planned(&self.texts, object, &unit, sent).await?
+                {
+                    unit = unit.texted(plan);
+                    texted = Some(sent);
+                }
+            }
+            let sent = texted.as_ref().unwrap_or(sent);
             if let Some((unit, sent)) = self.composed(&unit, sent).await? {
                 return self.word.run(&self.kind, &unit, &sent).await;
             }
