@@ -267,11 +267,14 @@ impl Parts for ObjectHost {
             .with_parts(Arc::clone(&self.parts))
             .with_texts(Arc::clone(&self.texts));
         match self.enforcing() {
-            Some(policy) => unit.with_guard(Guard::new(
-                Arc::clone(policy.sees()),
-                Arc::clone(&self.store),
-                Reader::of(cx),
-            )),
+            Some(policy) => unit.with_guard(
+                Guard::new(
+                    Arc::clone(policy.sees()),
+                    Arc::clone(&self.store),
+                    Reader::of(cx),
+                )
+                .with_ceilings(policy.ceilings().clone()),
+            ),
             None => unit,
         }
     }

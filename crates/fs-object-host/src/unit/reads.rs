@@ -1,7 +1,9 @@
 //! The READ helpers of a native word over records of another kind, and the birth of the anchor.
 //!
 //! Pattern: Facade over the store under the guard - a native asks the unit; it never holds the store. Every record passes the same
-//! `sees` guard as a read through the door (a record the reader may not see is not there). Deviation: none.
+//! `sees` guard as a read through the door (a record the reader may not see is not there) and the `ai_access` ceiling of the kind
+//! (an AI reads nothing of a kind under `no`). A unit WITHOUT a guard (a host with no policy) is open by design: a native on a sensitive
+//! kind must assert that its host is policed. Deviation: none.
 
 #![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
 
@@ -58,6 +60,14 @@ impl HostUnit {
         }
     }
 
+    /// Whether the reader may read this kind at all (the `ai_access` ceiling of the kind: an AI under `no` reads nothing of it). Fails
+    /// closed: no records, no refusal text that would tell the kind exists. A unit without a guard (no policy) is open by design.
+    fn may_read_kind(&self, kind: &KindName) -> bool {
+        self.guard
+            .as_ref()
+            .is_none_or(|g| g.admits_kind(kind.as_str()))
+    }
+
     fn record(&self, object: &StoredObject, kind: &KindName) -> HostRecord {
         HostRecord {
             kind: kind.clone(),
@@ -66,6 +76,9 @@ impl HostUnit {
     }
 
     async fn of_kind(&self, kind: &KindName) -> Result<Vec<StoredObject>, Refusal> {
+        if !self.may_read_kind(kind) {
+            return Ok(Vec::new());
+        }
         let scan = self
             .guard
             .as_ref()
@@ -89,6 +102,9 @@ impl HostUnit {
     /// # Errors
     /// The store refuses.
     pub async fn anchor(&self, kind: &KindName) -> Result<Option<HostRecord>, Refusal> {
+        if !self.may_read_kind(kind) {
+            return Ok(None);
+        }
         let Some(id) = object_id(&self.by.owner.id.canonical()) else {
             return Ok(None);
         };

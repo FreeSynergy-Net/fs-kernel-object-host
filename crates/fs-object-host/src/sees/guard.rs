@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use fs_objects::{Store, StoredObject};
 
-use super::{Reader, Sees, Session};
+use super::{AiCeilings, Reader, Sees, Session};
 
 /// Pattern: Facade - `Sees` + the store + the reader of one request.
 #[derive(Clone)]
@@ -15,6 +15,8 @@ pub struct Guard {
     sees: Arc<Sees>,
     store: Arc<dyn Store>,
     reader: Reader,
+    /// The `ai_access` ceilings of the kinds, when the host enforces them (`None`: a guard built by hand, no ceiling asked).
+    ceilings: Option<AiCeilings>,
 }
 
 impl Guard {
@@ -25,7 +27,24 @@ impl Guard {
             sees,
             store,
             reader,
+            ceilings: None,
         }
+    }
+
+    /// The same guard that also asks the `ai_access` ceiling of the kind a native reads ([`Guard::admits_kind`]).
+    #[must_use]
+    pub fn with_ceilings(mut self, ceilings: AiCeilings) -> Self {
+        self.ceilings = Some(ceilings);
+        self
+    }
+
+    /// Whether the reader may read records of the kind of type `kind` at all: an AI only under `read` or `write`, a seat nobody can place
+    /// never. A guard without ceilings asks nothing (a hand-built guard of a test); a host always sets them.
+    #[must_use]
+    pub fn admits_kind(&self, kind: &str) -> bool {
+        self.ceilings
+            .as_ref()
+            .is_none_or(|c| c.admits_read(kind, self.reader.initiator()))
     }
 
     /// Who reads.
