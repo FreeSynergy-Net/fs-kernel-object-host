@@ -20,7 +20,28 @@ use support::*;
 
 const ENTRY: &str = "Entry";
 const WORD: &str = "entries.write";
-const WORDS: [&str; 4] = [WORD, "entries.rewrite", "entries.discard", "entries.erase"];
+const WORDS: [&str; 5] = [
+    WORD,
+    "entries.rewrite",
+    "entries.discard",
+    "entries.erase",
+    "entries.via",
+];
+
+/// A kind that owns entries as parts: its unit may touch the entry type too (the scope check passes), the target floor must stop it.
+fn owner_kind() -> fs_record_words::ResolvedKind {
+    let description = TypeDescription::new("Thread", "threads", "as2:Note", "Thread")
+        .field(FieldDescription::new("title", BasicType::Text).required())
+        .field(
+            FieldDescription::new("entries", BasicType::Reference)
+                .multiple()
+                .target(ENTRY),
+        );
+    fs_record_words::ResolvedKind::new(description)
+        .naming(PartName::parse("title").unwrap())
+        .expect("the field exists")
+        .owning("entries")
+}
 
 fn entry_kind() -> fs_record_words::ResolvedKind {
     let description = TypeDescription::new(ENTRY, "entries", "as2:Note", "Entry")
@@ -39,6 +60,8 @@ enum Then {
     Update,
     Trash,
     Remove,
+    /// An update through the unit of ANOTHER kind that owns the entry kind as a part.
+    UpdateViaOwner,
 }
 
 /// The one writer: makes a record of the kind with the fields it is given, passing its OWN values for `at` and `by` (they must be dropped);
@@ -71,6 +94,17 @@ impl Handler<HostUnit> for Writer {
                             Write::on(&id, &change.revision, WriteKind::Update(forged))
                         }
                         Then::Trash => Write::on(&id, &change.revision, WriteKind::Trash(true)),
+                        Then::UpdateViaOwner => {
+                            let mut forged = Fields::new();
+                            forged.insert("by".into(), vec!["urn:uuid:forged".into()]);
+                            let owner = unit.scoped(&owner_kind());
+                            let write = Write::on(&id, &change.revision, WriteKind::Update(forged));
+                            let said = match owner.write(vec![write]).await {
+                                Ok(_) => "ACCEPTED".to_owned(),
+                                Err(refusal) => refusal.detail().to_owned(),
+                            };
+                            return Err(Refusal::saying(&kinds::UNSUPPORTED, &said));
+                        }
                         _ => Write::on(&id, &change.revision, WriteKind::Remove),
                     };
                     match scoped.write(vec![write]).await {
@@ -108,6 +142,11 @@ fn world() -> World {
         kind: Arc::new(entry_kind()),
         forms: vec!["entries".into()],
     };
+    let owner_hosted = fs_object_host::HostedKind {
+        key: "threads".into(),
+        kind: Arc::new(owner_kind()),
+        forms: vec!["threads".into()],
+    };
     let mut facts = facts_of(&kind).expect("facts");
     for word in WORDS {
         facts.push(CommandFacts::new(
@@ -122,7 +161,7 @@ fn world() -> World {
         owner.clone(),
         rights(&owner),
         Declaration::of(facts).expect("a declaration"),
-        vec![kind],
+        vec![kind, owner_hosted],
         &shipped_words(),
         Natives::of(
             vec![
@@ -130,6 +169,7 @@ fn world() -> World {
                 Box::new(Writer(entry_kind(), "entries.rewrite", Then::Update)),
                 Box::new(Writer(entry_kind(), "entries.discard", Then::Trash)),
                 Box::new(Writer(entry_kind(), "entries.erase", Then::Remove)),
+                Box::new(Writer(entry_kind(), "entries.via", Then::UpdateViaOwner)),
             ],
             vec![],
         )
@@ -218,11 +258,17 @@ fn a_record_made_outside_a_native_word_is_refused() {
     assert_eq!(refused.as_deref(), Some("history-unstamped"));
 }
 
-/// An entry is APPEND-ONLY: a native cannot update it (rewrite `by`), trash it or remove it.
+/// An entry is APPEND-ONLY: a native cannot update it (rewrite `by`), trash it or remove it, not even through the unit of a kind that owns
+/// entries as parts (the floor judges the TARGET record, not only the scope of the unit).
 #[test]
 fn a_native_cannot_update_trash_or_remove_an_entry() {
     let w = world();
-    for word in ["entries.rewrite", "entries.discard", "entries.erase"] {
+    for word in [
+        "entries.rewrite",
+        "entries.discard",
+        "entries.erase",
+        "entries.via",
+    ] {
         let said = w.run_word(word, &who(Actor::Person), 0);
         assert_eq!(said, "history-append-only", "{word}");
     }

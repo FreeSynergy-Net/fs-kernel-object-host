@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/fs-object-host"]
 
 [workspace.package]
-version = "0.4.4"
+version = "0.4.5"
 authors = ["FreeSynergy <support@freesynergy.net>"]
 edition = "2024"
 license = "MIT OR Apache-2.0"

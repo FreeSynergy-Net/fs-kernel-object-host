@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## 0.4.5
+
+- Fixed (history cut, Advisor1 card): the append-only floor of a history kind judges the TARGET record too (`HostUnit::refuse_entry`): a record of a history kind is never changed or removed through the unit of ANOTHER kind that owns it as a part either (the scope check passed it before). Row `a_native_cannot_update_trash_or_remove_an_entry` (`entries.via`), mutant without the target check killed.
+
 ## 0.4.4
 
 - Added: `fs-object-host --version` (prints the version, exit 0), the start test of the release. Added the release caller `.github/workflows/release.yml` (tool pin 9409e878, kind cli, binary `fs-object-host`, Linux x86_64 and aarch64 and Windows x86_64): the package `fs-object-host` that a sheet module's `host = ">= 0.4"` requires.

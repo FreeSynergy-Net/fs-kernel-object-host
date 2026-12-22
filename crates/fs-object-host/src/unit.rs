@@ -173,6 +173,7 @@ impl HostUnit {
     }
 
     async fn changed(&self, write: &Write, kind: &WriteKind) -> Result<StoreWrite, Refusal> {
+        self.append_only()?;
         let scope = self.scope()?;
         let record = write.id.as_deref().unwrap_or_default();
         let mut object = self
@@ -181,6 +182,7 @@ impl HostUnit {
             .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
         let expect = expected(write)?;
         refuse_shipped_row(&object)?;
+        self.refuse_entry(&object)?;
         match kind {
             WriteKind::Update(edit) => {
                 refuse_layer_named(edit)?;
@@ -216,10 +218,7 @@ impl HostUnit {
             self.guarded_grants(write).await?;
             let mut one = match &write.kind {
                 WriteKind::Create(fields) => self.created(fields)?,
-                kind => {
-                    self.append_only()?;
-                    self.changed(write, kind).await?
-                }
+                kind => self.changed(write, kind).await?,
             };
             if head.is_empty() {
                 // the part writes follow the record in the SAME batch: one transaction, one undo unit, the record's revision covers them
