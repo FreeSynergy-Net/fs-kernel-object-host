@@ -116,3 +116,18 @@ fn a_secret_that_belongs_to_an_owned_part_is_refused_through_the_parent() {
     }
     assert!(!secrets.names_secret(&holder, "title"));
 }
+
+#[test]
+fn k3_the_host_takes_no_where_so_a_secret_field_is_no_oracle() {
+    // Filter/sort on a secret field must be refused before the vault lands (V3): the host offers NO filter makers for any of its forms
+    // (`ModuleRead::filters` = None, the safe default), so a `where` naming a secret field is refused by the wrapper and never reaches
+    // a record; the page of a sender that is not a person holds no secret value to compare against either.
+    use fs_kernel_interfaces::module::{ModuleRead as _, PageQuery};
+    let (_rt, parts) = vault_parts();
+    for form in ["vaults", "notes", "elsewhere"] {
+        assert!(parts.filters(form).is_none(), "{form}");
+    }
+    let mut query = PageQuery::default();
+    query.form = "vaults".into();
+    assert!(parts.filters_for(&query).is_none());
+}
