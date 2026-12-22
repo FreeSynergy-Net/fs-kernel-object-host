@@ -80,6 +80,21 @@ impl SecretArgs {
                 .any(hit)
     }
 
+    /// `fields` without the ones that name a secret of `kind` at any depth: the ONE guard of the history cut. An entry of a history kind
+    /// (a log entry, a run step) and the view of the past versions of a record are made from this, never from a copy of the rule.
+    #[must_use]
+    pub fn stripped(
+        &self,
+        kind: &KindName,
+        fields: &fs_record_words::Fields,
+    ) -> fs_record_words::Fields {
+        fields
+            .iter()
+            .filter(|(name, _)| !self.names_secret(kind, name))
+            .map(|(name, values)| (name.clone(), values.clone()))
+            .collect()
+    }
+
     /// Whether the command carries an argument for a secret field of the kind it is for.
     #[must_use]
     pub fn carries(&self, kind: &KindName, sent: &Stamped) -> bool {

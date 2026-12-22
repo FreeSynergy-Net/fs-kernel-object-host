@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## 0.4.2
+
+- Added (AI help, Claude Sonnet 5.5; slice 1 of `ideas/CUT-history-entry.md`, rows of Advisor1 + Advisor2 on the paper): the kinds that extend the base kind `history-entry` (the existing `extends` list of the kind entry names `history-entry`, or the object of another history kind; other `extends` entries are the kind hierarchy and change nothing; `JsonSheet::history_kinds`, read by `HostService` at start). Such a kind is APPEND-ONLY: it joins no shared word (the generic create, update, delete, trash and purge words are closed to every seat; the one writer is a native word), and its fields `at` (a date and time) and `by` (a reference) must be `read_only` (host-stamped, never a client value); a kept shared word or a missing stamped field is no start `host.sheet.history`. Added `SecretArgs::stripped(kind, fields)`: the ONE guard that drops every secret field (at any depth) from the values of an entry or of a past version; no copy of the rule elsewhere. Rows `tests/history_kinds.rs`. Open (cards): the stamping of `at` and `by` by the host (the stamped-field card), the `records.versions@1` columns and their floors (H1), retention profile, forget.
+
 ## 0.4.1
 
 - Added (AI help, Claude Sonnet 5.5, for the person module S4): a COMPUTED form, `PageSource` (`Natives::with_pages`): a module hands in one source per form no hosted kind lists; the host routes `ModuleRead::page` of that form to it over the reader-bound `HostUnit`, for a PERSON only (an AI, a bot, a neighbour seat and a module seat get `unknown-form`). A form named by a hosted kind or by two sources is no start `host.start.form-taken`. Rows `tests/page_source.rs`. Card: the audience of the page of a computed form is declared by the module's sheet (page audiences), not by the host.

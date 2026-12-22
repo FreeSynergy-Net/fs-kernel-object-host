@@ -16,6 +16,7 @@ mod failure;
 mod feed;
 mod format_chars;
 mod handler;
+mod history_kinds;
 mod host;
 mod host_access;
 mod host_offers;

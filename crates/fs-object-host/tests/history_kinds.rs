@@ -1,0 +1,105 @@
+//! The kinds that extend the base kind `history-entry` (cut `ideas/CUT-history-entry.md`, slice 1): append-only, no shared word, stamped
+//! `at` and `by`; and the ONE secret guard that strips what may never enter an entry.
+//! Pattern: Conformance rows over a sheet module in memory.
+#![allow(clippy::doc_markdown, clippy::too_many_lines)]
+
+mod support;
+
+use fs_kernel_interfaces::object::{CheckedName as _, KindName};
+use fs_object_host::SecretArgs;
+use fs_record_words::Fields;
+use serde_json::{Value, json};
+use support::sees::*;
+
+/// The kind `read-marks` made a history entry: no sets (no shared word), stamped `at` and `by` as the sheet says it.
+fn entry(sheet: &mut Value, edit: impl FnOnce(&mut Value)) {
+    let kinds = sheet["kinds"].as_array_mut().unwrap();
+    let marks = kinds
+        .iter_mut()
+        .find(|k| k["kind"] == "read-marks")
+        .unwrap();
+    marks["extends"] = json!(["history-entry"]);
+    marks["sets"] = json!([]);
+    let fields = marks["fields"].as_array_mut().unwrap();
+    fields.push(json!({ "basic": "dateTime", "label": "x.at", "name": "at", "read_only": true }));
+    fields.push(json!({ "basic": "reference", "label": "x.by", "name": "by", "target": "Person", "read_only": true }));
+    edit(marks);
+}
+
+fn started(test: &str, edit: impl FnOnce(&mut Value)) -> Result<W, String> {
+    world_edited("messaging", test, |sheet| entry(sheet, edit))
+}
+
+/// A kind that extends it, joins no word and has its stamped fields starts.
+#[test]
+fn an_entry_kind_with_no_word_and_stamped_fields_starts() {
+    started("hist-ok", |_| {}).expect("starts");
+}
+
+/// A kind that extends it and keeps a shared word is no start (the generic write words are closed).
+#[test]
+fn an_entry_kind_that_keeps_a_shared_word_is_no_start() {
+    let said = started("hist-word", |marks| {
+        marks["sets"] = json!([{ "set": "records", "version": 1 }]);
+    })
+    .err()
+    .expect("no start");
+    assert!(said.contains("host.sheet.history"), "{said}");
+}
+
+/// The stamped fields must exist and be `read_only`: a client value for them is not possible.
+#[test]
+fn the_stamped_fields_must_be_read_only() {
+    for (label, name) in [("at", "at"), ("by", "by")] {
+        let said = started(&format!("hist-stamp-{label}"), |marks| {
+            for f in marks["fields"].as_array_mut().unwrap() {
+                if f["name"] == name {
+                    f["read_only"] = json!(false);
+                }
+            }
+        })
+        .err()
+        .expect("no start");
+        assert!(said.contains("host.sheet.history"), "{label}: {said}");
+    }
+}
+
+/// An `extends` list that does not name `history-entry` is the kind hierarchy of the sheet: the kind stays as it was (it keeps its words).
+#[test]
+fn an_unrelated_extends_changes_nothing() {
+    world_edited("messaging", "hist-other", |sheet| {
+        sheet["kinds"][0]["extends"] = json!(["CreativeWork"]);
+    })
+    .expect("starts");
+}
+
+/// An extension of an extension is a history kind too: it must obey the same rules.
+#[test]
+fn an_extension_of_an_extension_obeys_the_same_rules() {
+    let said = started("hist-chain", |marks| {
+        marks["object"] = json!("LogEntry");
+    })
+    .and_then(|_| {
+        world_edited("messaging", "hist-chain-2", |sheet| {
+            entry(sheet, |marks| marks["object"] = json!("LogEntry"));
+            // a second kind that extends the first by its object name keeps a shared word: no start
+            sheet["kinds"][0]["extends"] = json!(["LogEntry"]);
+        })
+    })
+    .err()
+    .expect("no start");
+    assert!(said.contains("host.sheet.history"), "{said}");
+}
+
+/// The shared guard strips a secret field (and a nested path of one) from the values of an entry, whatever the kind says.
+#[test]
+fn the_one_guard_strips_secret_fields() {
+    let w = world("messaging", "hist-guard");
+    let guard = SecretArgs::from_kinds(w.parts.hosted());
+    let kind = KindName::parse("Message").unwrap();
+    let mut fields = Fields::new();
+    fields.insert("body".into(), vec!["hello".into()]);
+    fields.insert("secretNote".into(), vec!["s3cret".into()]);
+    let kept = guard.stripped(&kind, &fields);
+    assert_eq!(kept.keys().collect::<Vec<_>>(), vec!["body"]);
+}

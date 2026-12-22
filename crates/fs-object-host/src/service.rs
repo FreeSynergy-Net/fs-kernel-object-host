@@ -205,6 +205,7 @@ impl HostService {
         let declared = declaration_under(&kinds, policy.ceilings())
             .map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
         let projections = sheet.projections(&kinds).map_err(unusable)?;
+        sheet.history_kinds(&kinds).map_err(unusable)?;
         ObjectHost::start_policed(
             self.module,
             store,
