@@ -1,5 +1,15 @@
 //! The sources of `sees`, one row each: owner, via, through, group, stay (with the window), self, shipped, and "no key = owner only".
 //! Pattern: Conformance rows over a sheet module started in memory (messaging, tasks, memo), records put as the natives would put them.
+#![allow(
+    clippy::map_unwrap_or,
+    clippy::doc_markdown,
+    clippy::semicolon_if_nothing_returned,
+    clippy::assert_is_empty,
+    clippy::too_many_lines,
+    clippy::needless_pass_by_value,
+    clippy::similar_names,
+    clippy::many_single_char_names
+)]
 
 mod support;
 
@@ -9,7 +19,11 @@ const JOIN: &str = "2026-01-10T00:00:00Z";
 const LEFT: &str = "2026-01-20T00:00:00Z";
 
 fn conv(w: &W, participants: &[&str]) -> String {
-    w.put(&rec("Conversation", &w.me, &[("title", &["t"]), ("participants", participants)]))
+    w.put(&rec(
+        "Conversation",
+        &w.me,
+        &[("title", &["t"]), ("participants", participants)],
+    ))
 }
 
 /// SRC-1 owner: the owner always sees; nobody else on the strength of that.
@@ -40,9 +54,27 @@ fn src2_via_participants_see_and_the_count_does_not_leak() {
 #[test]
 fn src3_through_follows_the_rule_of_the_record_it_points_at() {
     let w = world("tasks", "src3");
-    let task = w.put(&rec("Task", &w.me, &[("title", &["t"]), ("assignee", &[&id_of(&w.alice)])]));
-    let comment = w.put(&rec("Comment", &w.me, &[("body", &["b"]), ("task", &[&task])]));
-    let orphan = w.put(&rec("Comment", &w.me, &[("body", &["b"]), ("task", &[&format!("urn:uuid:{}", fs_objects::ObjectId::new())])]));
+    let task = w.put(&rec(
+        "Task",
+        &w.me,
+        &[("title", &["t"]), ("assignee", &[&id_of(&w.alice)])],
+    ));
+    let comment = w.put(&rec(
+        "Comment",
+        &w.me,
+        &[("body", &["b"]), ("task", &[&task])],
+    ));
+    let orphan = w.put(&rec(
+        "Comment",
+        &w.me,
+        &[
+            ("body", &["b"]),
+            (
+                "task",
+                &[&format!("urn:uuid:{}", fs_objects::ObjectId::new())],
+            ),
+        ],
+    ));
     assert!(w.sees(&cx(&w.alice), "comments", &comment));
     assert!(!w.sees(&cx(&w.bob), "comments", &comment));
     assert!(!w.sees(&cx(&w.alice), "comments", &orphan));
@@ -52,10 +84,17 @@ fn src3_through_follows_the_rule_of_the_record_it_points_at() {
 #[test]
 fn src4_group_members_see_and_an_ai_is_never_a_member() {
     let w = world("tasks", "src4");
-    let task = w.put(&rec("Task", &w.me, &[("title", &["t"]), ("team", &[&w.group])]));
+    let task = w.put(&rec(
+        "Task",
+        &w.me,
+        &[("title", &["t"]), ("team", &[&w.group])],
+    ));
     assert!(w.sees(&cx(&w.alice), "tasks", &task));
     assert!(!w.sees(&cx(&w.bob), "tasks", &task));
-    assert!(!w.sees(&ai(&w.alice), "tasks", &task), "AI status never counts as a group member");
+    assert!(
+        !w.sees(&ai(&w.alice), "tasks", &task),
+        "AI status never counts as a group member"
+    );
 }
 
 /// SRC-5 stay window: before the join not seen, after it seen, shared history lifts the start, a closed stay ends at `leftAt`.
@@ -65,10 +104,30 @@ fn src5_a_message_is_seen_from_the_join_on_and_until_the_leave() {
     let c = conv(&w, &[]);
     let alice = id_of(&w.alice);
     let join = |shared: &str, left: &[&str]| {
-        w.put(&rec("Membership", &w.me, &[("conversation", &[&c]), ("person", &[&alice]), ("joinedAt", &[JOIN]), ("leftAt", left), ("sharedHistory", &[shared])]))
+        w.put(&rec(
+            "Membership",
+            &w.me,
+            &[
+                ("conversation", &[&c]),
+                ("person", &[&alice]),
+                ("joinedAt", &[JOIN]),
+                ("leftAt", left),
+                ("sharedHistory", &[shared]),
+            ],
+        ))
     };
-    let msg = |sent: &str| w.put(&rec("Message", &w.me, &[("body", &["b"]), ("context", &[&c]), ("sent", &[sent])]));
-    let (early, mid, late) = (msg("2026-01-05T00:00:00Z"), msg("2026-01-15T00:00:00Z"), msg("2026-01-25T00:00:00Z"));
+    let msg = |sent: &str| {
+        w.put(&rec(
+            "Message",
+            &w.me,
+            &[("body", &["b"]), ("context", &[&c]), ("sent", &[sent])],
+        ))
+    };
+    let (early, mid, late) = (
+        msg("2026-01-05T00:00:00Z"),
+        msg("2026-01-15T00:00:00Z"),
+        msg("2026-01-25T00:00:00Z"),
+    );
     let a = cx(&w.alice);
     join("false", &[]);
     assert!(!w.sees(&a, "messages", &early), "before the join");
@@ -84,21 +143,55 @@ fn src5b_shared_history_a_closed_stay_and_the_rejoin() {
     let c = conv(&w, &[]);
     let alice = id_of(&w.alice);
     let stay = |from: &str, left: &[&str], shared: &str| {
-        w.put(&rec("Membership", &w.me, &[("conversation", &[&c]), ("person", &[&alice]), ("joinedAt", &[from]), ("leftAt", left), ("sharedHistory", &[shared])]))
+        w.put(&rec(
+            "Membership",
+            &w.me,
+            &[
+                ("conversation", &[&c]),
+                ("person", &[&alice]),
+                ("joinedAt", &[from]),
+                ("leftAt", left),
+                ("sharedHistory", &[shared]),
+            ],
+        ))
     };
-    let msg = |sent: &str| w.put(&rec("Message", &w.me, &[("body", &["b"]), ("context", &[&c]), ("sent", &[sent])]));
-    let (early, inside, gap, again, after) = (msg("2026-01-05T00:00:00Z"), msg("2026-01-12T00:00:00Z"), msg("2026-01-22T00:00:00Z"), msg("2026-02-05T00:00:00Z"), msg("2026-03-01T00:00:00Z"));
+    let msg = |sent: &str| {
+        w.put(&rec(
+            "Message",
+            &w.me,
+            &[("body", &["b"]), ("context", &[&c]), ("sent", &[sent])],
+        ))
+    };
+    let (early, inside, gap, again, after) = (
+        msg("2026-01-05T00:00:00Z"),
+        msg("2026-01-12T00:00:00Z"),
+        msg("2026-01-22T00:00:00Z"),
+        msg("2026-02-05T00:00:00Z"),
+        msg("2026-03-01T00:00:00Z"),
+    );
     let a = cx(&w.alice);
     stay(JOIN, &[LEFT], "false");
     assert!(w.sees(&a, "messages", &inside));
-    assert!(!w.sees(&a, "messages", &early) && !w.sees(&a, "messages", &gap), "a closed stay sees exactly its window");
+    assert!(
+        !w.sees(&a, "messages", &early) && !w.sees(&a, "messages", &gap),
+        "a closed stay sees exactly its window"
+    );
     stay("2026-02-01T00:00:00Z", &[], "false");
-    assert!(w.sees(&a, "messages", &inside), "the first window still counts: the union of ALL windows");
+    assert!(
+        w.sees(&a, "messages", &inside),
+        "the first window still counts: the union of ALL windows"
+    );
     assert!(w.sees(&a, "messages", &again) && w.sees(&a, "messages", &after));
-    assert!(!w.sees(&a, "messages", &gap), "the gap between the stays stays hidden");
+    assert!(
+        !w.sees(&a, "messages", &gap),
+        "the gap between the stays stays hidden"
+    );
     assert!(!w.sees(&a, "messages", &early));
     stay("2026-02-01T00:00:00Z", &[], "true");
-    assert!(w.sees(&a, "messages", &gap) && w.sees(&a, "messages", &early), "sharedHistory lifts the start");
+    assert!(
+        w.sees(&a, "messages", &gap) && w.sees(&a, "messages", &early),
+        "sharedHistory lifts the start"
+    );
 }
 
 /// SRC-5e a closed stay with sharedHistory still ends at leftAt (history lifts the start, not the end).
@@ -106,8 +199,24 @@ fn src5b_shared_history_a_closed_stay_and_the_rejoin() {
 fn src5e_shared_history_does_not_lift_the_end() {
     let w = world("messaging", "src5e");
     let c = conv(&w, &[]);
-    w.put(&rec("Membership", &w.me, &[("conversation", &[&c]), ("person", &[&id_of(&w.alice)]), ("joinedAt", &[JOIN]), ("leftAt", &[LEFT]), ("sharedHistory", &["true"])]));
-    let msg = |sent: &str| w.put(&rec("Message", &w.me, &[("body", &["b"]), ("context", &[&c]), ("sent", &[sent])]));
+    w.put(&rec(
+        "Membership",
+        &w.me,
+        &[
+            ("conversation", &[&c]),
+            ("person", &[&id_of(&w.alice)]),
+            ("joinedAt", &[JOIN]),
+            ("leftAt", &[LEFT]),
+            ("sharedHistory", &["true"]),
+        ],
+    ));
+    let msg = |sent: &str| {
+        w.put(&rec(
+            "Message",
+            &w.me,
+            &[("body", &["b"]), ("context", &[&c]), ("sent", &[sent])],
+        ))
+    };
     let (before, after) = (msg("2026-01-02T00:00:00Z"), msg("2026-02-01T00:00:00Z"));
     assert!(w.sees(&cx(&w.alice), "messages", &before));
     assert!(!w.sees(&cx(&w.alice), "messages", &after));
@@ -117,10 +226,17 @@ fn src5e_shared_history_does_not_lift_the_end() {
 #[test]
 fn src6_a_read_mark_is_seen_by_its_reader_only() {
     let w = world("messaging", "src6");
-    let mark = w.put(&rec("ReadMark", &w.alice, &[("reader", &[&id_of(&w.alice)])]));
+    let mark = w.put(&rec(
+        "ReadMark",
+        &w.alice,
+        &[("reader", &[&id_of(&w.alice)])],
+    ));
     assert!(w.sees(&cx(&w.alice), "read-marks", &mark));
     assert!(!w.sees(&cx(&w.bob), "read-marks", &mark));
-    assert!(!w.sees(&cx(&w.me), "read-marks", &mark), "not even the owner of the store");
+    assert!(
+        !w.sees(&cx(&w.me), "read-marks", &mark),
+        "not even the owner of the store"
+    );
 }
 
 /// SRC-7 shipped (S8): the sample layer is seen by every person; a kind without the source does not show it.
@@ -128,12 +244,22 @@ fn src6_a_read_mark_is_seen_by_its_reader_only() {
 fn src7_shipped_rows_are_seen_by_every_person() {
     let w = world("tasks", "src7");
     let mut shipped = rec("CatalogEntry", &w.me, &[("title", &["s"])]);
-    shipped.index.insert("shelf.layer".into(), vec!["sample".into()]);
+    shipped
+        .index
+        .insert("shelf.layer".into(), vec!["sample".into()]);
     let id = w.put(&shipped);
-    assert!(w.sees(&cx(&w.alice), "catalog-entries", &id) && w.sees(&cx(&w.bob), "catalog-entries", &id));
+    assert!(
+        w.sees(&cx(&w.alice), "catalog-entries", &id)
+            && w.sees(&cx(&w.bob), "catalog-entries", &id)
+    );
     let mut other = rec("Task", &w.me, &[("title", &["s"])]);
-    other.index.insert("shelf.layer".into(), vec!["sample".into()]);
-    assert!(!w.sees(&cx(&w.alice), "tasks", &w.put(&other)), "a kind without `shipped` shows no sample row");
+    other
+        .index
+        .insert("shelf.layer".into(), vec!["sample".into()]);
+    assert!(
+        !w.sees(&cx(&w.alice), "tasks", &w.put(&other)),
+        "a kind without `shipped` shows no sample row"
+    );
 }
 
 /// SRC-8 no `sees` key = owner only (fail closed), also for a person who has the kind's read right.
@@ -150,7 +276,11 @@ fn src8_a_kind_without_a_key_is_owner_only() {
 fn w1_via_goes_one_level_into_an_owned_part() {
     let w = world("games", "w1");
     let seat = w.put(&rec("MatchSeat", &w.me, &[("player", &[&id_of(&w.alice)])]));
-    let m = w.put(&rec("Match", &w.me, &[("title", &["m"]), ("seats", &[&seat])]));
+    let m = w.put(&rec(
+        "Match",
+        &w.me,
+        &[("title", &["m"]), ("seats", &[&seat])],
+    ));
     assert!(w.sees(&cx(&w.alice), "matches", &m));
     assert!(!w.sees(&cx(&w.bob), "matches", &m));
 }

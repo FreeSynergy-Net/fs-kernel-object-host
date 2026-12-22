@@ -85,24 +85,7 @@ pub(crate) async fn page_of(
         .filter(|f| f.basic == BasicType::Secret && !person)
         .map(|f| f.name.as_str())
         .collect();
-    let found = store
-        .query(&Query::new().of_type(&kind.kind.description().name))
-        .await
-        .map_err(|_| Refusal::saying(&kinds::INTERNAL, "store"))?;
-    // `sees` BEFORE anything is counted, cut or matched: the page, the total and the cursor are over the records this reader sees, from
-    // the first `scan` records at most (S7). The wrapper's filter then runs over what is left, so a term an unseen record holds changes
-    // nothing here (W-2).
-    let session = Session::default();
-    let mut alive = Vec::new();
-    for object in found
-        .into_iter()
-        .filter(|o| !is_trashed(o))
-        .take(reading.scan())
-    {
-        if reading.visible(&session, &object).await {
-            alive.push(object);
-        }
-    }
+    let alive = visible_records(store, kind, reading).await?;
     let total = alive.len();
     let mut records = Vec::new();
     for object in alive.iter().skip(offset).take(limit) {
@@ -167,4 +150,30 @@ pub(crate) async fn page_of(
         page.next = (offset + limit).to_string();
     }
     Ok(page)
+}
+
+/// The live records of the kind this reader sees: `sees` BEFORE anything is counted, cut or matched, so the page, the total and the cursor
+/// are over what this reader sees, from the first `scan` records at most (S7). The wrapper's filter then runs over what is left, so a term
+/// an unseen record holds changes nothing here (W-2).
+async fn visible_records(
+    store: &dyn Store,
+    kind: &HostedKind,
+    reading: &Reading,
+) -> Result<Vec<fs_objects::StoredObject>, Refusal> {
+    let found = store
+        .query(&Query::new().of_type(&kind.kind.description().name))
+        .await
+        .map_err(|_| Refusal::saying(&kinds::INTERNAL, "store"))?;
+    let session = Session::default();
+    let mut alive = Vec::new();
+    for object in found
+        .into_iter()
+        .filter(|o| !is_trashed(o))
+        .take(reading.scan())
+    {
+        if reading.visible(&session, &object).await {
+            alive.push(object);
+        }
+    }
+    Ok(alive)
 }

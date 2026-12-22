@@ -19,7 +19,9 @@ fn person() -> PersonRef {
 }
 
 fn store(owner: &PersonRef) -> Arc<dyn Store> {
-    let options = OpenOptions::default().with_sensitive_unencrypted().with_owner(owner.clone());
+    let options = OpenOptions::default()
+        .with_sensitive_unencrypted()
+        .with_owner(owner.clone());
     Arc::new(futures_executor::block_on(TursoStore::open_with(":memory:", options)).unwrap())
 }
 
@@ -31,7 +33,14 @@ fn node(owner: &str, next: &[&str]) -> StoredObject {
 }
 
 fn put(store: &dyn Store, by: &By, object: &StoredObject) {
-    futures_executor::block_on(store.write_by(by, vec![Write::Put { object: object.clone(), expect: None }])).unwrap();
+    futures_executor::block_on(store.write_by(
+        by,
+        vec![Write::Put {
+            object: object.clone(),
+            expect: None,
+        }],
+    ))
+    .unwrap();
 }
 
 fn id(o: &StoredObject) -> String {
@@ -39,8 +48,10 @@ fn id(o: &StoredObject) -> String {
 }
 
 fn sees(owner: &PersonRef, limits: SeesLimits) -> Sees {
-    let rules: BTreeMap<String, Vec<Box<dyn SeesSource>>> =
-        BTreeMap::from([("Node".to_owned(), vec![Box::new(Through::of("next")) as Box<dyn SeesSource>])]);
+    let rules: BTreeMap<String, Vec<Box<dyn SeesSource>>> = BTreeMap::from([(
+        "Node".to_owned(),
+        vec![Box::new(Through::of("next")) as Box<dyn SeesSource>],
+    )]);
     Sees::new(rules, &owner.id.canonical()).with_limits(limits)
 }
 
@@ -57,7 +68,8 @@ fn s3_a_data_cycle_is_unseen_not_an_error() {
     put(store.as_ref(), &by, &b);
     let rule = sees(&me, SeesLimits::default());
     let reader = Reader::person_named(&alice.id.canonical());
-    let seen = futures_executor::block_on(rule.allows(store.as_ref(), &reader, &Session::default(), &a));
+    let seen =
+        futures_executor::block_on(rule.allows(store.as_ref(), &reader, &Session::default(), &a));
     assert!(!seen, "the loop ends at the hop floor as UNSEEN");
 }
 
@@ -84,11 +96,25 @@ fn s3_the_hop_floor_bounds_a_long_chain_and_a_sheet_cannot_lift_it() {
         futures_executor::block_on(rule.allows(store.as_ref(), &reader, &Session::default(), &head))
     };
     assert!(!asked(4), "nine hops are more than four");
-    assert!(!asked(8), "and more than the floor, whatever the sheet asks");
+    assert!(
+        !asked(8),
+        "and more than the floor, whatever the sheet asks"
+    );
     assert!(!asked(1_000), "a sheet cannot lift the floor");
     let near = &chain[2];
     let rule = sees(&me, SeesLimits::new(2, 100));
-    assert!(futures_executor::block_on(rule.allows(store.as_ref(), &reader, &Session::default(), near)), "two hops with two allowed");
+    assert!(
+        futures_executor::block_on(rule.allows(store.as_ref(), &reader, &Session::default(), near)),
+        "two hops with two allowed"
+    );
     let tight = sees(&me, SeesLimits::new(1, 100));
-    assert!(!futures_executor::block_on(tight.allows(store.as_ref(), &reader, &Session::default(), near)), "two hops with one allowed");
+    assert!(
+        !futures_executor::block_on(tight.allows(
+            store.as_ref(),
+            &reader,
+            &Session::default(),
+            near
+        )),
+        "two hops with one allowed"
+    );
 }

@@ -24,7 +24,7 @@ pub struct Look<'a> {
     pub(crate) hops: usize,
 }
 
-impl<'a> Look<'a> {
+impl Look<'_> {
     /// The same look one hop deeper; `None` when the hops are used up (the caller answers UNSEEN, never an error with detail).
     pub(crate) fn deeper(self) -> Option<Self> {
         self.hops.checked_sub(1).map(|hops| Self { hops, ..self })
@@ -52,7 +52,11 @@ impl Session {
         }
         let found = store.query(&Query::new().of_type(kind)).await.ok();
         let answer = found
-            .map(|all| all.into_iter().filter(|o| !is_trashed(o)).collect::<Vec<_>>())
+            .map(|all| {
+                all.into_iter()
+                    .filter(|o| !is_trashed(o))
+                    .collect::<Vec<_>>()
+            })
             .filter(|all| all.len() <= ceiling)
             .map(Rc::new);
         self.scans.borrow_mut().insert(kind.into(), answer.clone());

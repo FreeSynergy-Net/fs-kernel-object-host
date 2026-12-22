@@ -43,7 +43,9 @@ fn own_of(args: Vec<std::ffi::OsString>) -> Option<Own> {
 /// not be read, 3 the sheet is no start.
 fn kit(args: &[std::ffi::OsString]) -> ExitCode {
     let [folder] = args else {
-        eprintln!("fs-object-host kit: one argument, the module folder (it holds catalog/commands.json)");
+        eprintln!(
+            "fs-object-host kit: one argument, the module folder (it holds catalog/commands.json)"
+        );
         return ExitCode::from(2);
     };
     let outcome = fs_object_host::run_kit(&PathBuf::from(folder));

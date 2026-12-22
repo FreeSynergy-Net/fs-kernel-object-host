@@ -67,6 +67,20 @@ impl Reading {
         }
     }
 
+    /// Whether the sender may read, as a kind, and sees the record named `record` (a record that is not there is not seen).
+    pub(crate) async fn admits_record(&self, store: &dyn Store, record: &str) -> bool {
+        let object = match crate::map::object_id(record) {
+            Some(id) => store.get(id).await.ok().flatten(),
+            None => None,
+        };
+        match &object {
+            Some(o) => {
+                self.admits_kind(&o.content_type) && self.visible(&Session::default(), o).await
+            }
+            None => false,
+        }
+    }
+
     pub(crate) fn guard(&self) -> Option<&Guard> {
         self.guard.as_ref()
     }

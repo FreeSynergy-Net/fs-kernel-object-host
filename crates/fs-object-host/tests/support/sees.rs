@@ -1,5 +1,5 @@
 //! Pattern: Object Mother (a sheet module started in memory with its policy, three people, a group, and the helpers the `sees` rows share).
-#![allow(dead_code)]
+#![allow(dead_code, clippy::needless_pass_by_value)]
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -49,8 +49,17 @@ pub fn world_edited(module: &str, test: &str, edit: impl FnOnce(&mut Value)) -> 
     let (alice, bob) = (person(), person());
     let group = format!("urn:uuid:{}", ObjectId::new());
     let groups = StaticGroups::default().with(&group, &id_of(&alice));
-    let (parts, store, me) = service.in_memory(Arc::new(groups)).map_err(|e| e.to_string())?;
-    Ok(W { parts, store, me, alice, bob, group })
+    let (parts, store, me) = service
+        .in_memory(Arc::new(groups))
+        .map_err(|e| e.to_string())?;
+    Ok(W {
+        parts,
+        store,
+        me,
+        alice,
+        bob,
+        group,
+    })
 }
 
 /// A world over an already built service (a lowering, other places).
@@ -59,7 +68,14 @@ pub fn build(service: HostService) -> W {
     let group = format!("urn:uuid:{}", ObjectId::new());
     let groups = StaticGroups::default().with(&group, &id_of(&alice));
     let (parts, store, me) = service.in_memory(Arc::new(groups)).expect("starts");
-    W { parts, store, me, alice, bob, group }
+    W {
+        parts,
+        store,
+        me,
+        alice,
+        bob,
+        group,
+    }
 }
 
 /// What the declaration says of a command.
@@ -70,7 +86,9 @@ pub struct Declared {
 impl W {
     pub fn parts_declared(&self, key: &str) -> Declared {
         let facts = self.parts.declared().get(key).expect("declared");
-        Declared { barred: facts.ai == fs_kernel_interfaces::module::AiAccess::Barred }
+        Declared {
+            barred: facts.ai == fs_kernel_interfaces::module::AiAccess::Barred,
+        }
     }
 }
 
@@ -84,7 +102,10 @@ where
     F: std::future::Future<Output = Result<Option<T>, E>>,
 {
     fn await_now(self) -> T {
-        runtime().block_on(self).expect("the store answers").expect("a record")
+        runtime()
+            .block_on(self)
+            .expect("the store answers")
+            .expect("a record")
     }
 }
 
@@ -93,7 +114,10 @@ pub fn world(module: &str, test: &str) -> W {
 }
 
 pub fn cx(p: &PersonRef) -> Context {
-    let caller = Caller::Connection { system_id: "1000".into(), system_name: None };
+    let caller = Caller::Connection {
+        system_id: "1000".into(),
+        system_name: None,
+    };
     Context::from_connection(caller, Actor::Person, p.clone())
 }
 
@@ -105,7 +129,12 @@ pub fn ai(p: &PersonRef) -> Context {
 pub fn rec(object: &str, owner: &PersonRef, fields: &[(&str, &[&str])]) -> StoredObject {
     let map: BTreeMap<_, _> = fields
         .iter()
-        .map(|(k, v)| ((*k).to_owned(), Value::from(v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>())))
+        .map(|(k, v)| {
+            (
+                (*k).to_owned(),
+                Value::from(v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>()),
+            )
+        })
         .collect();
     let mut envelope = Envelope::new(object, "x");
     envelope.attributed_to = Some(id_of(owner));
@@ -119,11 +148,23 @@ pub fn rid(o: &StoredObject) -> String {
 impl W {
     pub fn put(&self, o: &StoredObject) -> String {
         let by = By::new("test", self.me.clone());
-        runtime().block_on(self.store.write_by(&by, vec![Write::Put { object: o.clone(), expect: None }])).unwrap();
+        runtime()
+            .block_on(self.store.write_by(
+                &by,
+                vec![Write::Put {
+                    object: o.clone(),
+                    expect: None,
+                }],
+            ))
+            .unwrap();
         rid(o)
     }
 
-    pub fn page(&self, who: &Context, form: &str) -> Result<fs_kernel_interfaces::module::Page, Refusal> {
+    pub fn page(
+        &self,
+        who: &Context,
+        form: &str,
+    ) -> Result<fs_kernel_interfaces::module::Page, Refusal> {
         let mut q = PageQuery::default();
         q.form = format!("{form}@1.0.0");
         q.limit = 500;
@@ -131,7 +172,9 @@ impl W {
     }
 
     pub fn ids(&self, who: &Context, form: &str) -> Vec<String> {
-        self.page(who, form).map(|p| p.records.iter().map(|r| r.id.clone()).collect()).unwrap_or_default()
+        self.page(who, form)
+            .map(|p| p.records.iter().map(|r| r.id.clone()).collect())
+            .unwrap_or_default()
     }
 
     pub fn total(&self, who: &Context, form: &str) -> Option<u64> {
@@ -144,36 +187,78 @@ impl W {
 
     pub fn changed(&self, who: &Context) -> Vec<String> {
         let page = runtime().block_on(self.parts.changes(who, ChangesQuery::default()));
-        page.map(|p| p.changes.into_iter().map(|c| c.object).collect()).unwrap_or_default()
+        page.map(|p| p.changes.into_iter().map(|c| c.object).collect())
+            .unwrap_or_default()
     }
 
     pub fn got(&self, who: &Context, key: &str, id: &str) -> bool {
-        let kind = self.parts.hosted().iter().find(|k| k.key == key).unwrap().kind.clone();
+        let kind = self
+            .parts
+            .hosted()
+            .iter()
+            .find(|k| k.key == key)
+            .unwrap()
+            .kind
+            .clone();
         let unit = self.parts.unit(who).scoped(&kind);
         matches!(runtime().block_on(unit.get(id)), Ok(Some(_)))
     }
 
     /// A shared word run as the door would run it: key `<kind>.<word>`.
-    pub fn run(&self, who: &Context, key: &str, record: Option<&str>, args: &[(&str, &str)]) -> Result<Applied, Refusal> {
+    pub fn run(
+        &self,
+        who: &Context,
+        key: &str,
+        record: Option<&str>,
+        args: &[(&str, &str)],
+    ) -> Result<Applied, Refusal> {
         self.run_as_seen(who, key, record, record, args)
     }
 
     /// As [`W::run`], but the revision sent is the one of `seen_as` (a record that is not there is asked with a revision that was).
-    pub fn run_as_seen(&self, who: &Context, key: &str, record: Option<&str>, seen_as: Option<&str>, args: &[(&str, &str)]) -> Result<Applied, Refusal> {
-        let kind = self.parts.hosted().iter().find(|k| key.starts_with(&format!("{}.", k.key))).unwrap();
+    pub fn run_as_seen(
+        &self,
+        who: &Context,
+        key: &str,
+        record: Option<&str>,
+        seen_as: Option<&str>,
+        args: &[(&str, &str)],
+    ) -> Result<Applied, Refusal> {
+        let kind = self
+            .parts
+            .hosted()
+            .iter()
+            .find(|k| key.starts_with(&format!("{}.", k.key)))
+            .unwrap();
         let ty = kind.kind.description().name.clone();
-        let mut c = Command::new(KindName::parse(&ty).unwrap(), "Update", &CommandKey::parse(key).unwrap());
+        let mut c = Command::new(
+            KindName::parse(&ty).unwrap(),
+            "Update",
+            &CommandKey::parse(key).unwrap(),
+        );
         for (p, t) in args {
             c = c.arg(p, t);
         }
         if let Some(r) = record {
             c = c.on(r);
             // the revision the caller "saw": taken from the store, so the refusal that follows is the one under test
-            let stored = seen_as.unwrap_or(r).parse::<ObjectId>().ok().and_then(|id| runtime().block_on(self.store.get(id)).ok().flatten());
-            c.what.expect = stored.and_then(|o| fs_kernel_interfaces::module::RevisionToken::from_wire_text(&o.rev.to_string()));
+            let stored = seen_as
+                .unwrap_or(r)
+                .parse::<ObjectId>()
+                .ok()
+                .and_then(|id| runtime().block_on(self.store.get(id)).ok().flatten());
+            c.what.expect = stored.and_then(|o| {
+                fs_kernel_interfaces::module::RevisionToken::from_wire_text(&o.rev.to_string())
+            });
         }
         let sent = c.stamped_by_connection(who.clone(), Utc::from_millis(0));
         let unit = self.parts.unit(who);
-        runtime().block_on(self.parts.handlers().get(key).expect("a handler").run(&unit, &sent))
+        runtime().block_on(
+            self.parts
+                .handlers()
+                .get(key)
+                .expect("a handler")
+                .run(&unit, &sent),
+        )
     }
 }

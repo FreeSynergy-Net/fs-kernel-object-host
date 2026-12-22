@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex};
 
 use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
 use fs_kernel_interfaces::object::Reply;
-use fs_objects::{By, Envelope, ObjectId, Store, StoredObject, Write as StoreWrite};
-use fs_record_words::{Fields, RecordUnit, ResolvedKind, Stored, Write, WriteKind};
+use fs_objects::{By, ObjectId, Store, StoredObject, Write as StoreWrite};
+use fs_record_words::{RecordUnit, ResolvedKind, Stored, Write, WriteKind};
 use fs_types::BasicValue as _;
 
 use crate::failure::{of_error, of_outcome};
@@ -93,14 +93,6 @@ impl HostUnit {
         }
     }
 
-    /// The same unit for a request whose reader the guard names: records the reader does not see are not there, and a new record is
-    /// the reader's own (S6: the owner of an AI-made record is the person the AI acts for).
-    #[must_use]
-    pub fn with_guard(mut self, guard: Guard) -> Self {
-        self.guard = Some(guard);
-        self
-    }
-
     /// The same unit for the sample start (host composition only, never a request): see [`Sampling`].
     pub(crate) fn sampling(mut self, sampling: Arc<Sampling>) -> Self {
         self.sampling = Some(sampling);
@@ -172,23 +164,6 @@ impl HostUnit {
 
     fn anchored(&self, id: ObjectId) -> bool {
         self.by.owner.id.canonical() == record_id(id)
-    }
-
-    fn created(&self, fields: &Fields) -> Result<StoreWrite, Refusal> {
-        refuse_layer_named(fields)?;
-        let scope = self.scope()?;
-        let mut envelope = Envelope::new(&scope.own, name_of(scope, fields, &scope.own));
-        if let Some(person) = self.guard.as_ref().and_then(|g| g.reader().person()) {
-            envelope.attributed_to = Some(person.to_owned());
-        }
-        if let Some(id) = self.sampling.as_ref().and_then(|s| s.record_id()) {
-            envelope.id = id;
-        }
-        let object = StoredObject::new(envelope, &scope.own, content_of(fields));
-        Ok(StoreWrite::Put {
-            object,
-            expect: None,
-        })
     }
 
     async fn changed(&self, write: &Write, kind: &WriteKind) -> Result<StoreWrite, Refusal> {
@@ -270,22 +245,6 @@ impl HostUnit {
         let change = of_outcome(outcome, &head)?;
         self.note_removed(&batch);
         Ok(change)
-    }
-
-    fn note_removed(&self, batch: &[Write]) {
-        let gone = batch
-            .iter()
-            .filter(|w| matches!(w.kind, WriteKind::Remove))
-            .filter_map(|w| w.id.clone());
-        if let Ok(mut removed) = self.removed.lock() {
-            removed.extend(gone);
-        }
-    }
-
-    fn was_removed(&self, record: &str) -> bool {
-        self.removed
-            .lock()
-            .is_ok_and(|removed| removed.contains(record))
     }
 }
 

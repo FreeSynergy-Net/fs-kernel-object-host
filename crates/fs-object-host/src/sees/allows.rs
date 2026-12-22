@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use fs_objects::{Store, StoredObject};
 
-use super::source::{Look, Session, SeesSource};
+use super::source::{Look, SeesSource, Session};
 use super::{GroupRights, NoGroups, Reader, SeesLimits};
 
 /// Pattern: Specification - the rules of every hosted kind (by type name) and what they need to be asked.

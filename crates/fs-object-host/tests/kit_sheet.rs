@@ -1,5 +1,15 @@
 //! The generated sheet kit over the fixture modules: derived rows hold on a sound sheet, and the exits are 0/1/2/3.
 //! Pattern: Conformance kit, asked as the binary asks (`run_kit_with` over a closed copy of the module).
+#![allow(
+    clippy::map_unwrap_or,
+    clippy::doc_markdown,
+    clippy::semicolon_if_nothing_returned,
+    clippy::assert_is_empty,
+    clippy::too_many_lines,
+    clippy::needless_pass_by_value,
+    clippy::similar_names,
+    clippy::many_single_char_names
+)]
 
 mod support;
 

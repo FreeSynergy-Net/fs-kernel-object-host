@@ -65,7 +65,10 @@ pub fn facts_of(hosted: &HostedKind) -> Result<Vec<CommandFacts>, Refusal> {
 /// # Errors
 /// As [`facts_of`].
 #[allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
-pub fn facts_under(hosted: &HostedKind, ceilings: &AiCeilings) -> Result<Vec<CommandFacts>, Refusal> {
+pub fn facts_under(
+    hosted: &HostedKind,
+    ceilings: &AiCeilings,
+) -> Result<Vec<CommandFacts>, Refusal> {
     let kind = KindName::parse(&hosted.kind.description().name).map_err(|e| bad(&e.to_string()))?;
     hosted
         .kind

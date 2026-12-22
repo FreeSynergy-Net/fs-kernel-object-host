@@ -3,6 +3,8 @@
 //! Pattern: Object Mother - `me` owns the store, `alice` is in the fake group, `bob` is nobody's friend; records are put into the store
 //! directly (the host-stamped fields of a sheet cannot be set by a word), as the module's natives would write them.
 
+#![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -63,7 +65,7 @@ impl World {
     }
 
     /// The context of `who` in the seat `actor`; the claimed program is empty for everybody (so the changes of the world are one list).
-    pub(crate) fn cx(&self, who: &PersonRef, actor: Actor) -> Context {
+    pub(crate) fn cx(who: &PersonRef, actor: Actor) -> Context {
         let caller = Caller::Connection {
             system_id: "1000".into(),
             system_name: None,
@@ -71,8 +73,8 @@ impl World {
         Context::from_connection(caller, actor, who.clone())
     }
 
-    pub(crate) fn person_cx(&self, who: &PersonRef) -> Context {
-        self.cx(who, Actor::Person)
+    pub(crate) fn person_cx(who: &PersonRef) -> Context {
+        Self::cx(who, Actor::Person)
     }
 
     /// The raw entry of the kind `key` in the sheet.
@@ -90,7 +92,7 @@ impl World {
 
     /// Puts `object` into the store as the module's natives would.
     pub(crate) fn put(&self, object: StoredObject) {
-        let by = by_of(&self.person_cx(&self.me), &self.me, None);
+        let by = by_of(&Self::person_cx(&self.me), &self.me, None);
         let write = Write::Put {
             object,
             expect: None,
@@ -99,7 +101,11 @@ impl World {
     }
 
     /// A record of type `object` owned by `me` with `fields` (name -> texts).
-    pub(crate) fn record(&self, object: &str, fields: &BTreeMap<String, Vec<String>>) -> StoredObject {
+    pub(crate) fn record(
+        &self,
+        object: &str,
+        fields: &BTreeMap<String, Vec<String>>,
+    ) -> StoredObject {
         let content = Value::Object(
             fields
                 .iter()
@@ -121,7 +127,11 @@ impl World {
 
     /// The record ids a page of `form` shows to `cx`, and its total.
     pub(crate) fn ids(&self, cx: &Context, form: &str) -> Result<(Vec<String>, u64), Refusal> {
-        self.page(cx, form)
-            .map(|p| (p.records.iter().map(|r| r.id.clone()).collect(), p.total.unwrap_or(0)))
+        self.page(cx, form).map(|p| {
+            (
+                p.records.iter().map(|r| r.id.clone()).collect(),
+                p.total.unwrap_or(0),
+            )
+        })
     }
 }

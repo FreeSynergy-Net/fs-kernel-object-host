@@ -43,12 +43,17 @@ impl JsonSheet {
             let said = entry(&hosted.key).and_then(|e| e.get("ai_access"));
             let ceiling = match (said, new_format) {
                 (None, false) => AiAccess::No,
-                (Some(value), _) => value
-                    .as_str()
-                    .and_then(AiAccess::of_word)
-                    .ok_or_else(|| problem(reason::SHEET_AI_ACCESS, &hosted.key, "no, read or write"))?,
+                (Some(value), _) => {
+                    value.as_str().and_then(AiAccess::of_word).ok_or_else(|| {
+                        problem(reason::SHEET_AI_ACCESS, &hosted.key, "no, read or write")
+                    })?
+                }
                 (None, true) => {
-                    return Err(problem(reason::SHEET_AI_ACCESS, &hosted.key, "the key is missing"));
+                    return Err(problem(
+                        reason::SHEET_AI_ACCESS,
+                        &hosted.key,
+                        "the key is missing",
+                    ));
                 }
             };
             by_type.insert(hosted.kind.description().name.clone(), ceiling);

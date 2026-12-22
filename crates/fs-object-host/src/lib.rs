@@ -17,8 +17,9 @@ mod feed;
 mod format_chars;
 mod handler;
 mod host;
-mod kit;
+mod host_access;
 mod host_offers;
+mod kit;
 mod limits;
 mod map;
 mod page;
@@ -47,9 +48,11 @@ pub use self::declare::{
 };
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
-pub use self::kit::{Line as KitLine, Outcome as KitOutcome, run as run_kit, run_with as run_kit_with};
 pub use self::host_offers::{
     BINDING_CONFLICT, HostOffers, NoLocks, SeatLocks, StaticBindings, WorkflowBindings,
+};
+pub use self::kit::{
+    Line as KitLine, Outcome as KitOutcome, run as run_kit, run_with as run_kit_with,
 };
 pub use self::limits::{
     PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SAMPLE_BLOB_MAX, SAMPLES_FILE_MAX, SHEET_FILE_MAX,
@@ -61,10 +64,10 @@ pub use self::rights::HostRights;
 pub use self::sample::confined_sample_file;
 pub use self::secret_args::SecretArgs;
 pub use self::sees::{
-    AiAccess, AiCeilings, CeilingLowering, FixedLowering, GroupRights, Grant, GrantKind, Guard, Look,
-    NoGroups, NoLowering, PERSON_ONLY_WORDS, People, Policy, Reader, SEES_HOPS_DEFAULT,
-    SEES_HOPS_HARD_MAX, SEES_SCAN_DEFAULT, SEES_SCAN_HARD_MAX, SelfOnly, Seat, Sees, SeesLimits,
-    Session, Shipped, SeesSource, StaticGroups, Stay, Through, Window,
+    AiAccess, AiCeilings, CeilingLowering, FixedLowering, Grant, GrantKind, GroupRights, Guard,
+    Look, NoGroups, NoLowering, PERSON_ONLY_WORDS, People, Policy, Reader, SEES_HOPS_DEFAULT,
+    SEES_HOPS_HARD_MAX, SEES_SCAN_DEFAULT, SEES_SCAN_HARD_MAX, Seat, Sees, SeesLimits, SeesSource,
+    SelfOnly, Session, Shipped, StaticGroups, Stay, Through, Window,
 };
 pub use self::service::{HostService, MODULES_DIR};
 pub use self::sheet::{JsonSheet, SheetSource};
@@ -72,8 +75,8 @@ pub use self::shelf::{
     Layer, LayeredRecord, RecordName, RecordShelf, ShelfFuture, ShippedShelf, Source, Sourced,
 };
 pub use self::start::{
-    DeclaredParam, HostedKind, Natives, StartProblem, handlers_of, handlers_policed, handlers_with_parts,
-    shipped_words, with_natives,
+    DeclaredParam, HostedKind, Natives, StartProblem, handlers_of, handlers_policed,
+    handlers_with_parts, shipped_words, with_natives,
 };
 pub use self::store_shelf::StoreShelf;
 pub use self::text::codec as text_codec;

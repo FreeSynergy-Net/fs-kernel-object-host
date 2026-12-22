@@ -52,7 +52,11 @@ impl People {
         let mut named = Vec::new();
         for id in values {
             if let Some(part) = look.session.load(look.store, &id).await {
-                named.extend(fields_of(&part.content).remove(part_field).unwrap_or_default());
+                named.extend(
+                    fields_of(&part.content)
+                        .remove(part_field)
+                        .unwrap_or_default(),
+                );
             }
         }
         named

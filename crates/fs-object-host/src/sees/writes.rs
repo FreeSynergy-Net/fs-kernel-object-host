@@ -1,7 +1,7 @@
 //! The write side of `sees`: a grant field is guarded (S2).
 //!
 //! Pattern: Specification over a write - changing a field that GRANTS sight (`via`, `group`, `through`, the `on` of a stay, the `who` of
-//! a `self`) needs the writer to see the record (the unit already answers NotFound for an unseen one) AND the new target; nobody writes
+//! a `self`) needs the writer to see the record (the unit already answers `NotFound` for an unseen one) AND the new target; nobody writes
 //! themselves into the people of a record; a reader field names the writer and nobody else. Refused the way a missing record is
 //! refused, so a write is no oracle either. Deviation: part fields named through `via = "seats.player"` are written with the parent's part
 //! list and are not checked here (card).
@@ -11,7 +11,7 @@
 use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_record_words::Fields;
 
-use super::{Guard, GrantKind, Session};
+use super::{GrantKind, Guard, Session};
 
 fn missing() -> Refusal {
     Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record")
@@ -50,7 +50,10 @@ impl Guard {
                             return Err(Refusal::saying(&kinds::FORBIDDEN, "sees-reader"));
                         }
                         GrantKind::Record => {
-                            let target = session.load(self.store(), value).await.ok_or_else(missing)?;
+                            let target = session
+                                .load(self.store(), value)
+                                .await
+                                .ok_or_else(missing)?;
                             if !self.allows(&session, &target).await {
                                 return Err(missing());
                             }

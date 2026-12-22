@@ -17,7 +17,7 @@ use fs_kernel_interfaces::module::{
 };
 use fs_kernel_interfaces::object::Handlers;
 use fs_kernel_service_kit::feed::Feeds;
-use fs_objects::{By, Store};
+use fs_objects::Store;
 use fs_record_words::RecordWord;
 use fs_rpc::handled::Parts;
 use fs_types::{BasicType, PersonRef, Utc};
@@ -28,7 +28,6 @@ use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
 use crate::sees::{Guard, Policy, Reader, Reading};
-use crate::sample::Sampling;
 use crate::text::TextFields;
 use crate::{
     HostRights, HostUnit, HostedKind, Natives, PartKinds, PartLimits, SecretArgs, StartProblem,
@@ -41,13 +40,13 @@ pub struct ObjectHost {
     rights: HostRights,
     declared: Declaration,
     handlers: Handlers<HostUnit>,
-    store: Arc<dyn Store>,
-    owner: PersonRef,
-    kinds: Vec<HostedKind>,
-    parts: Arc<PartKinds>,
-    texts: Arc<TextFields>,
+    pub(crate) store: Arc<dyn Store>,
+    pub(crate) owner: PersonRef,
+    pub(crate) kinds: Vec<HostedKind>,
+    pub(crate) parts: Arc<PartKinds>,
+    pub(crate) texts: Arc<TextFields>,
     feeds: Feeds,
-    policy: Option<Policy>,
+    pub(crate) policy: Option<Policy>,
 }
 
 impl ObjectHost {
@@ -178,38 +177,6 @@ impl ObjectHost {
     }
 }
 
-impl ObjectHost {
-    /// The unit of the sample start: the sample person's, over the parts of the kinds, with the stable ids of `sampling` and every row
-    /// it writes marked as a sample row.
-    pub(crate) fn sample_unit(&self, sampling: Arc<Sampling>) -> HostUnit {
-        let by = By::new("urn:freesynergy:object-host:sample", self.owner.clone());
-        HostUnit::new(Arc::clone(&self.store), by)
-            .with_parts(Arc::clone(&self.parts))
-            .with_texts(Arc::clone(&self.texts))
-            .sampling(sampling)
-    }
-
-    /// The kinds the host serves.
-    pub fn hosted(&self) -> &[HostedKind] {
-        &self.kinds
-    }
-
-    /// The text fields (`line` / `prose`) of the kinds.
-    pub(crate) fn text_fields(&self) -> &TextFields {
-        &self.texts
-    }
-
-    /// The `ai_access` ceilings of the sheet (`None`: a host with no policy).
-    pub(crate) fn ceilings(&self) -> Option<&crate::sees::AiCeilings> {
-        self.policy.as_ref().map(Policy::ceilings)
-    }
-
-    /// The composed fields of the kinds.
-    pub(crate) fn part_kinds(&self) -> &PartKinds {
-        &self.parts
-    }
-}
-
 /// The names of the fields of the basic type `secret` of every hosted kind.
 fn secret_fields(kinds: &[HostedKind]) -> BTreeSet<String> {
     kinds
@@ -258,18 +225,7 @@ impl ModuleRead for ObjectHost {
     async fn blob(&self, cx: &Context, record: &str, _field: &str) -> Result<Blob, Refusal> {
         // The byte path asks `sees` before anything else: a record the reader does not see answers as one that is not there.
         let reading = Reading::of(self.policy.as_ref(), &self.store, cx);
-        let object = match crate::map::object_id(record) {
-            Some(id) => self.store.get(id).await.ok().flatten(),
-            None => None,
-        };
-        let seen = match &object {
-            Some(o) => {
-                reading.admits_kind(&o.content_type)
-                    && reading.visible(&crate::sees::Session::default(), o).await
-            }
-            None => false,
-        };
-        if !seen {
+        if !reading.admits_record(self.store.as_ref(), record).await {
             return Err(Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"));
         }
         Err(unsupported("blob"))

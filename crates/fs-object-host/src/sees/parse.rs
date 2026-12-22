@@ -18,6 +18,9 @@ use crate::limits::reason;
 use crate::start::problem;
 use crate::{HostedKind, PartKinds, StartProblem};
 
+/// What one source spec made: the source (the owner makes none) and the kind type a `through` leads to.
+type Made = (Option<Box<dyn SeesSource>>, Option<String>);
+
 /// The rules by type name.
 pub(crate) type Rules = BTreeMap<String, Vec<Box<dyn SeesSource>>>;
 
@@ -53,7 +56,10 @@ impl Ctx<'_> {
             return Err(self.fault(&format!("{}.{name}: wrong type", kind.key)));
         }
         if host_stamped && !field.read_only {
-            return Err(self.fault(&format!("{}.{name}: not host-stamped (read_only)", kind.key)));
+            return Err(self.fault(&format!(
+                "{}.{name}: not host-stamped (read_only)",
+                kind.key
+            )));
         }
         Ok(field)
     }
@@ -98,7 +104,11 @@ impl Ctx<'_> {
         }))
     }
 
-    fn stay(&self, join: &str, spec: &Map<String, Value>) -> Result<Box<dyn SeesSource>, StartProblem> {
+    fn stay(
+        &self,
+        join: &str,
+        spec: &Map<String, Value>,
+    ) -> Result<Box<dyn SeesSource>, StartProblem> {
         let joined = self.kind_named(join)?;
         let word = |key: &str| spec.get(key).and_then(Value::as_str).map(str::to_owned);
         let need = |key: &str| word(key).ok_or_else(|| self.fault(&format!("stay needs `{key}`")));
@@ -129,7 +139,10 @@ impl Ctx<'_> {
                     unless,
                 })
             }
-            None if ["from", "until", "unless"].iter().any(|k| spec.contains_key(*k)) => {
+            None if ["from", "until", "unless"]
+                .iter()
+                .any(|k| spec.contains_key(*k)) =>
+            {
                 return Err(self.fault("a window needs `at`"));
             }
             None => None,
@@ -144,7 +157,7 @@ impl Ctx<'_> {
     }
 
     /// The source a spec names, with the kind type a `through` field leads to (for the cycle check).
-    fn source(&self, spec: &Value) -> Result<(Option<Box<dyn SeesSource>>, Option<String>), StartProblem> {
+    fn source(&self, spec: &Value) -> Result<Made, StartProblem> {
         let map = spec
             .as_object()
             .ok_or_else(|| self.fault("a source is an object"))?;
@@ -161,7 +174,9 @@ impl Ctx<'_> {
             .filter(|k| map.contains_key(*k))
             .collect::<Vec<_>>();
         let [word] = named.as_slice() else {
-            return Err(self.fault("a source names exactly one of owner, via, through, group, by, shipped"));
+            return Err(
+                self.fault("a source names exactly one of owner, via, through, group, by, shipped")
+            );
         };
         match *word {
             "owner" if flag("owner") => only(&["owner"]).map(|()| (None, None)),
@@ -177,7 +192,11 @@ impl Ctx<'_> {
                 only(&["through"])?;
                 let field = text("through").ok_or_else(|| self.fault("a field name"))?;
                 let target = self.reference(field)?.target.clone();
-                if !self.kinds.iter().any(|k| k.kind.description().name == target) {
+                if !self
+                    .kinds
+                    .iter()
+                    .any(|k| k.kind.description().name == target)
+                {
                     return Err(self.fault(&format!("{field}: the target names no hosted kind")));
                 }
                 Ok((Some(Box::new(Through::of(field))), Some(target)))
@@ -202,7 +221,11 @@ impl Ctx<'_> {
 
 /// A `through` chain of kinds that leads back to itself (S3): the first type on a cycle.
 fn cyclic(edges: &BTreeMap<String, BTreeSet<String>>) -> Option<String> {
-    fn walks(at: &str, edges: &BTreeMap<String, BTreeSet<String>>, path: &mut Vec<String>) -> Option<String> {
+    fn walks(
+        at: &str,
+        edges: &BTreeMap<String, BTreeSet<String>>,
+        path: &mut Vec<String>,
+    ) -> Option<String> {
         if path.iter().any(|p| p == at) {
             return Some(at.to_owned());
         }
@@ -243,7 +266,11 @@ pub(crate) fn rules_of(
             Some(one @ Value::Object(_)) => vec![one],
             Some(_) => return Err(bad(hosted, "`sees` is a source or a list of sources")),
         };
-        let ctx = Ctx { own: hosted, kinds, parts };
+        let ctx = Ctx {
+            own: hosted,
+            kinds,
+            parts,
+        };
         let mut sources = Vec::new();
         for spec in specs {
             let (source, leads_to) = ctx.source(spec)?;

@@ -154,7 +154,11 @@ fn build(
     }
     let id = record_id(record.envelope.id);
     if let Some((join_object, join_entry, target)) = id_of_target {
-        let target = if target.is_empty() { id.clone() } else { target };
+        let target = if target.is_empty() {
+            id.clone()
+        } else {
+            target
+        };
         let mut join = plain_fields(join_entry);
         join.insert(text("of")?.into(), vec![target]);
         join.insert(text("who")?.into(), vec![who.into()]);

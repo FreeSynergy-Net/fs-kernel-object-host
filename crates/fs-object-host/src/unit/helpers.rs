@@ -8,8 +8,11 @@ use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
 use fs_record_words::{Fields, RecordUnit, Stored, Write, WriteKind};
 
 use super::{Added, HostUnit, Scope};
-use crate::map::fields_of;
+use crate::map::{content_of, fields_of};
 use crate::part_plan::{Entry, PartPlan};
+use crate::sees::Guard;
+use crate::store_shelf::refuse_layer_named;
+use fs_objects::{Envelope, StoredObject, Write as StoreWrite};
 
 /// The helpers of a native word over an owned field the shared words do not write (`read_only`): the part goes in the SAME unit as its
 /// parent, checked like a part of a shared write, under the parent's revision. Call them on the unit scoped to the parent's kind.
@@ -204,14 +207,58 @@ impl HostUnit {
         let (Some(guard), Some(scope)) = (&self.guard, &self.scope) else {
             return Ok(());
         };
-        let new = match &write.kind {
-            WriteKind::Create(fields) | WriteKind::Update(fields) => fields,
-            _ => return Ok(()),
+        let (WriteKind::Create(new) | WriteKind::Update(new)) = &write.kind else {
+            return Ok(());
         };
         let old = match (&write.kind, write.id.as_deref()) {
-            (WriteKind::Update(_), Some(id)) => self.object(id).await?.map(|o| fields_of(&o.content)),
+            (WriteKind::Update(_), Some(id)) => {
+                self.object(id).await?.map(|o| fields_of(&o.content))
+            }
             _ => None,
         };
         guard.grants_ok(&scope.own, old.as_ref(), new).await
+    }
+}
+
+impl HostUnit {
+    pub(super) fn created(&self, fields: &Fields) -> Result<StoreWrite, Refusal> {
+        refuse_layer_named(fields)?;
+        let scope = self.scope()?;
+        let mut envelope = Envelope::new(&scope.own, name_of(scope, fields, &scope.own));
+        if let Some(person) = self.guard.as_ref().and_then(|g| g.reader().person()) {
+            envelope.attributed_to = Some(person.to_owned());
+        }
+        if let Some(id) = self.sampling.as_ref().and_then(|s| s.record_id()) {
+            envelope.id = id;
+        }
+        let object = StoredObject::new(envelope, &scope.own, content_of(fields));
+        Ok(StoreWrite::Put {
+            object,
+            expect: None,
+        })
+    }
+
+    /// The same unit for a request whose reader the guard names: records the reader does not see are not there, and a new record is
+    /// the reader's own (S6: the owner of an AI-made record is the person the AI acts for).
+    #[must_use]
+    pub fn with_guard(mut self, guard: Guard) -> Self {
+        self.guard = Some(guard);
+        self
+    }
+
+    pub(super) fn note_removed(&self, batch: &[Write]) {
+        let gone = batch
+            .iter()
+            .filter(|w| matches!(w.kind, WriteKind::Remove))
+            .filter_map(|w| w.id.clone());
+        if let Ok(mut removed) = self.removed.lock() {
+            removed.extend(gone);
+        }
+    }
+
+    pub(super) fn was_removed(&self, record: &str) -> bool {
+        self.removed
+            .lock()
+            .is_ok_and(|removed| removed.contains(record))
     }
 }

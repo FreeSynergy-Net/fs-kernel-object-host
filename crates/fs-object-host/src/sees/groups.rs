@@ -34,7 +34,10 @@ impl StaticGroups {
     /// The table with `person` a member of `group`.
     #[must_use]
     pub fn with(mut self, group: &str, person: &str) -> Self {
-        self.0.entry(group.into()).or_default().insert(person.into());
+        self.0
+            .entry(group.into())
+            .or_default()
+            .insert(person.into());
         self
     }
 }

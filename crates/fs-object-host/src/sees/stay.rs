@@ -38,7 +38,7 @@ fn time(texts: Option<&Vec<String>>) -> Option<Timestamp> {
 }
 
 impl Stay {
-    fn covers(&self, window: &Window, at: Timestamp, join: &StoredObject) -> bool {
+    fn covers(window: &Window, at: Timestamp, join: &StoredObject) -> bool {
         let fields = fields_of(&join.content);
         let Some(from) = time(fields.get(&window.from)) else {
             return false;
@@ -97,7 +97,7 @@ impl SeesSource for Stay {
             points
                 && theirs
                 && match (&self.window, at) {
-                    (Some(window), Some(at)) => self.covers(window, at, join),
+                    (Some(window), Some(at)) => Self::covers(window, at, join),
                     _ => true,
                 }
         })
