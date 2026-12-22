@@ -7,6 +7,8 @@
 
 use fs_kernel_interfaces::function_sets::FunctionSets;
 use fs_kernel_module::{DeclaredKind, read_kinds, read_rights};
+use std::collections::BTreeSet;
+
 use fs_record_words::ResolvedKind;
 use fs_types::{CheckedName as _, DimensionName, FieldDescription, PartName, TypeDescription};
 use serde_json::Value;
@@ -144,6 +146,7 @@ impl SheetSource for JsonSheet {
             .unwrap_or_default();
         let forms = self.forms_value()?;
         let sets = FunctionSets::shipped();
+        let own = crate::sheet_words::own_commands(&root);
         let mut hosted = Vec::new();
         for kind in &declared {
             let key = kind.kind.to_string();
@@ -151,7 +154,7 @@ impl SheetSource for JsonSheet {
                 .iter()
                 .find(|e| e.get("kind").and_then(Value::as_str) == Some(key.as_str()))
                 .ok_or_else(|| bad("host.sheet.no-entry", &key, "the kind has no entry"))?;
-            let resolved = resolved_of(&self.program, kind, entry, &sets, &key)?;
+            let resolved = resolved_of(&self.program, kind, entry, &sets, &key, &own)?;
             hosted.push(HostedKind {
                 key: key.clone(),
                 kind: std::sync::Arc::new(resolved),
@@ -189,6 +192,7 @@ fn resolved_of(
     entry: &Value,
     sets: &FunctionSets,
     key: &str,
+    own: &BTreeSet<String>,
 ) -> Result<ResolvedKind, StartProblem> {
     let object = kind
         .object
@@ -208,7 +212,7 @@ fn resolved_of(
     // Fail loud: a host whose standard dimension registry does not build must not start (measure fields need it).
     let mut resolved = ResolvedKind::try_new(description)
         .map_err(|e| bad("host.sheet.dimensions", key, &e.to_string()))?;
-    for word in words_of(kind, sets) {
+    for word in crate::sheet_words::words_of(kind, sets, key, own) {
         resolved = resolved.joining(&word);
     }
     for rule in &kind.rules {
@@ -225,25 +229,6 @@ fn resolved_of(
             .map_err(|f| bad("host.sheet.names", key, &format!("no field {}", f.as_str())))?;
     }
     Ok(resolved)
-}
-
-/// The write words the kind joined: the functions of its sets, less what it declares absent. A word the host has no object for (a
-/// read word) is left to the read door.
-fn words_of(kind: &DeclaredKind, sets: &FunctionSets) -> Vec<String> {
-    let written: Vec<String> = crate::shipped_words()
-        .iter()
-        .map(|w| w.key().to_owned())
-        .collect();
-    let mut words = std::collections::BTreeSet::new();
-    for set in &kind.sets {
-        for function in sets.functions_of(&set.name, set.version) {
-            words.insert(function.word.clone());
-        }
-    }
-    words
-        .into_iter()
-        .filter(|w| written.contains(w) && !kind.absent.iter().any(|a| &a.function == w))
-        .collect()
 }
 
 fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> {

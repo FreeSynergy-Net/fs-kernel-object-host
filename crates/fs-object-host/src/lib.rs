@@ -38,6 +38,7 @@ mod service_door;
 mod service_memory;
 mod sheet;
 mod sheet_sees;
+mod sheet_words;
 mod shelf;
 mod start;
 mod store_shelf;

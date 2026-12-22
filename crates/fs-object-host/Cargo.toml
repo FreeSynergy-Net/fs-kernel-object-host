@@ -9,8 +9,17 @@ repository.workspace = true
 publish = ["freesynergy"]
 
 [features]
+default = ["serve"]
+# The program `fs-object-host` (asks the person module for the owner of the installation). A module that is a CONSUMER of this library
+# (the person hybrid) turns it off (`default-features = false`) so no dependency loop with the person module exists.
+serve = ["dep:fs-person-service"]
 # Test seams only (HostService::with_places); never on in the binary.
 test-support = []
+
+[[bin]]
+name = "fs-object-host"
+path = "src/bin/fs-object-host.rs"
+required-features = ["serve"]
 
 [dependencies]
 fs-record-words = { version = "0.14.4", registry = "freesynergy" }
@@ -19,7 +28,7 @@ fs-rpc = { version = "0.14.4", registry = "freesynergy" }
 fs-kernel-service-kit = { version = "0.14.4", registry = "freesynergy" }
 fs-kernel-interfaces = { version = "0.8.5", registry = "freesynergy" }
 fs-kernel-service-shell = { version = "0.14.4", registry = "freesynergy" }
-fs-person-service = { version = "0.8.0", registry = "freesynergy", default-features = false, features = ["client"] }
+fs-person-service = { version = "0.8.0", registry = "freesynergy", default-features = false, features = ["client"], optional = true }
 fs-kernel-module = { version = "0.8.0", registry = "freesynergy" }
 fs-objects = { version = "0.5.1", registry = "freesynergy" }
 fs-trusted-path = { version = "0.14.4", registry = "freesynergy" }

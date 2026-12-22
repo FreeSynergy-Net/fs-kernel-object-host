@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased
 
+- Added (feature `serve`, default on): the program `fs-object-host` needs the person module only for the owner of the installation (`fs_person_service::installation_source`); `fs-person-service` is now an OPTIONAL dependency behind `serve`, and the binary has `required-features = ["serve"]`. A module that CONSUMES this library (the person hybrid) uses `default-features = false`, so no dependency loop with the person module exists. The end state (the shell owns `installation_source`, the host drops the edge) is a later release.
+- Fixed (hybrid modules, C10): a word the sheet declares as a command of its OWN (`capability` = `<kind key>.<word>`, e.g. the native `group.delete`) replaces the generic function: the kind joins no generic word of that key, `facts_of` does not list it, and the native starts (before: `host.start.key-taken`). Row `tests/sheet_own_commands.rs`.
 ## 0.3.2
 
 - Fixed (kit, C16): the row `readonly.generic <kind>.<field>` sent the sample values of EVERY field, so a typed field (a date, a language) was refused for its own value before the read-only field was asked about, and the row failed for kinds with such fields. It now sends only the REQUIRED fields, with values that fit their type (`date`, `language`, `link`, `email`, `mediaType`, `color`, `timeZone`, `objectId` added), and accepts the host's refusal "a field the store makes" for the argument `id`. Row: the module `memo` joined `every_derived_row_holds_on_the_fixture_modules`.
