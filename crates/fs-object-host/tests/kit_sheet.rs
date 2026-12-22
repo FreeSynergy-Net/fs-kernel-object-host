@@ -30,7 +30,7 @@ fn lines(outcome: &KitOutcome) -> Vec<String> {
 
 #[test]
 fn every_derived_row_holds_on_the_fixture_modules() {
-    for module in ["messaging", "tasks", "games", "memo"] {
+    for module in ["messaging", "tasks", "games", "memo", "film"] {
         let out = outcome(module, "all-ok");
         let all = lines(&out);
         assert!(all.len() > 8, "{module}: {all:?}");
@@ -85,5 +85,21 @@ fn the_kit_has_ai_shared_and_ai_invited_rows() {
         "ok ai.invited conversations.list",
     ] {
         assert!(all.iter().any(|l| l == want), "{want}: {all:?}");
+    }
+}
+
+/// The owned-part rows are generated for a composed field (C16 route b): the film fixture has `movies.credits`.
+#[test]
+fn the_kit_generates_the_owned_part_rows_for_a_composed_field() {
+    let out = outcome("film", "part-rows");
+    let all = lines(&out);
+    for row in [
+        "part.update-adds-removes",
+        "part.stale-expect-writes-nothing",
+    ] {
+        assert!(
+            all.iter().any(|l| l == &format!("ok {row} movies.credits")),
+            "{row}: {all:#?}"
+        );
     }
 }

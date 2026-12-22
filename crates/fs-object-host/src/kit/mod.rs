@@ -7,6 +7,7 @@
 //! 1 a row failed, 2 the sheet could not be read (usage, io, not a trusted place), 3 the sheet is no start. Deviation: none.
 
 mod outcome;
+mod part_rows;
 mod rows;
 mod run;
 mod witness;

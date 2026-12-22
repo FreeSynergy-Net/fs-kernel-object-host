@@ -9,6 +9,7 @@ use fs_rpc::handled::Parts as _;
 use fs_types::{BasicType, BasicValue as _};
 
 use super::Line;
+use super::part_rows;
 use super::witness::{self, plain_fields};
 use super::word_rows;
 use super::world::World;
@@ -41,6 +42,7 @@ pub(crate) fn all(world: &World) -> Vec<Line> {
         }
         reads(world, hosted, &mut out);
         word_rows::words(world, hosted, &mut out);
+        part_rows::rows(world, hosted, parts.of_parent(&ty), &mut out);
     }
     out
 }

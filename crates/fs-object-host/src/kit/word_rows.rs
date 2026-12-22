@@ -22,7 +22,7 @@ fn line(row: &'static str, key: &str, word: &str, ok: bool) -> Line {
     }
 }
 
-fn stamped(
+pub(super) fn stamped(
     key: &str,
     ty: &str,
     cx: fs_kernel_interfaces::module::Context,
@@ -132,6 +132,19 @@ pub(super) fn words(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
             ));
         }
     }
+}
+
+pub(super) fn required_args(
+    hosted: &HostedKind,
+    entry: &serde_json::Value,
+) -> Vec<(String, String)> {
+    plain_fields(entry)
+        .into_iter()
+        .filter(|(name, _)| {
+            !read_only(hosted, name) && !secret(hosted, name) && required(hosted, name)
+        })
+        .map(|(n, v)| (n, v.concat()))
+        .collect()
 }
 
 fn required(hosted: &HostedKind, name: &str) -> bool {
