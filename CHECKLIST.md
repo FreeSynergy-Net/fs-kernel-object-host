@@ -79,3 +79,4 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 - [ ] Card (computed forms): the page audience of a computed form is declared by the sheet (`Declaration::admit_page`) before C2's S4 if neighbours must read Person; PageSource is person-only until then.
 - [ ] Card (history, PLAN §6 item 85): CUT-history-entry.md (ideas/): base kind `history-entry`, ONE `SecretGuard`, the view `<kind>.history` over activities; rows come from the advisors first.
 - [ ] K4/K5 row (C1 + Advisor1, 22.12., before V1, security list): a REAL vault door refuses the bot stamp of an AI seat made by `narrow_to_ai` with the switch ON, a profile and STOP KI free (all 13 vault methods). The rpc crate only has the Null vault door, so only the host can prove it.
+- [ ] Card (history, A2 22.12.): `JsonSheet::history_kinds` only validates for now; the stamping slice (host stamps `at` and `by` of a history kind, the stamped-field card) uses the returned set.

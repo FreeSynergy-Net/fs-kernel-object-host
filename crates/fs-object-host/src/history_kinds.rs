@@ -1,8 +1,8 @@
 //! The kinds of a sheet that extend the base kind `history-entry`: append-only records with ONE writer.
 //!
 //! Pattern: Tolerant Reader (the `extends` list of a kind entry - the object names it is a kind of - read as plain JSON beside the typed reader) + start check (fail closed).
-//! A kind that extends it is APPEND-ONLY: it joins NO shared word (create, update, delete, trash, purge and the rest are closed to every
-//! person, AI and module seat; the one writer of the kind is a native word), and the fields `at` and `by` are host-stamped, so they exist
+//! A kind that extends it is APPEND-ONLY: it joins NO shared word (every shared word writes: create, update, delete, trash, purge and the
+//! rest are closed to every person, AI and module seat; the one writer of the kind is a native word). Its READS stay the ordinary ones, and the fields `at` and `by` are host-stamped, so they exist
 //! and are `read_only` (a client value for them is refused by the words that would carry one). Which fields may enter an entry is the
 //! one `SecretArgs` guard ([`SecretArgs::stripped`](crate::SecretArgs::stripped)). Deviation: none.
 
@@ -66,6 +66,8 @@ impl JsonSheet {
         }
         for kind in hosted.iter().filter(|h| found.contains(&h.key)) {
             let key = &kind.key;
+            // every shared word WRITES (create, update, delete, restore, purge, copy, link, archive); the reads of a record are the form's
+            // page and the changes feed, which a kind with no word still has: a history kind is read by the ordinary read paths, under `sees`
             if let Some(word) = kind.kind.words().next() {
                 return Err(bad(
                     key,

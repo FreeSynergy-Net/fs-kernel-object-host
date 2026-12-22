@@ -103,3 +103,33 @@ fn the_one_guard_strips_secret_fields() {
     let kept = guard.stripped(&kind, &fields);
     assert_eq!(kept.keys().collect::<Vec<_>>(), vec!["body"]);
 }
+
+/// A history kind is READ by the ordinary read paths, under `sees` (the owner sees the entry, another person does not), and no write word
+/// of it is offered.
+#[test]
+fn an_entry_kind_is_read_by_the_ordinary_paths_under_sees() {
+    let w = started("hist-read", |marks| {
+        marks["sees"] = json!([{ "owner": true }]);
+    })
+    .expect("starts");
+    let id = w.put(&rec(
+        "ReadMark",
+        &w.alice,
+        &[("reader", &[&id_of(&w.alice)])],
+    ));
+    assert!(
+        w.sees(&cx(&w.alice), "read-marks", &id),
+        "the owner reads it"
+    );
+    assert!(
+        !w.sees(&cx(&w.bob), "read-marks", &id),
+        "sees still decides"
+    );
+    let handlers = fs_rpc::handled::Parts::handlers(&w.parts);
+    for word in ["create", "update", "delete", "restore", "purge"] {
+        assert!(
+            handlers.get(&format!("read-marks.{word}")).is_none(),
+            "no write word {word} is offered"
+        );
+    }
+}
