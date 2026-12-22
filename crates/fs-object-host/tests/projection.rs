@@ -158,3 +158,22 @@ fn a_bad_shape_is_no_start() {
         &["note.names"],
     );
 }
+
+/// A kind over the scan ceiling is refused even when a trashed row sits among the first rows (the raw count decides; never a short answer).
+#[test]
+fn a_find_over_the_ceiling_is_refused_even_with_a_trashed_row() {
+    let w = world(&projection(&["title"], &["note.names"]), &["note.names"]).expect("starts");
+    // the anchor of the world is one more record of the kind: ceiling 5000 = 4999 + the anchor
+    w.put_many(&titled("a"), 4999, 1);
+    let said = w.says("note.names", Ask::Find(text("a"), None, 10));
+    assert_eq!(said, "scan-ceiling");
+}
+
+/// With exactly the ceiling (and no more) the find answers.
+#[test]
+fn a_find_at_the_ceiling_answers() {
+    let w = world(&projection(&["title"], &["note.names"]), &["note.names"]).expect("starts");
+    w.put_many(&titled("a"), 4998, 0);
+    let said = w.says("note.names", Ask::Find(text("a"), None, 1));
+    assert!(said.contains("urn:uuid:"), "{said}");
+}

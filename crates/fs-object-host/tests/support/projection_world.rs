@@ -184,6 +184,29 @@ impl World {
         format!("urn:uuid:{id}")
     }
 
+    /// `real` records of `fields` and `trashed` more in the trash, in ONE write.
+    pub fn put_many(&self, fields: &Value, real: usize, trashed: usize) {
+        let writes = (0..real + trashed)
+            .map(|n| {
+                let mut o = StoredObject::new(Envelope::new(TYPE, "x"), TYPE, fields.clone());
+                o.envelope.id = ObjectId::new();
+                if n >= real {
+                    o.index.insert("trashed".into(), vec!["true".into()]);
+                }
+                Write::Put {
+                    object: o,
+                    expect: None,
+                }
+            })
+            .collect();
+        runtime()
+            .block_on(
+                self.store
+                    .write_by(&By::new("test", person_of(ObjectId::new())), writes),
+            )
+            .unwrap();
+    }
+
     /// The native `word` asked to do `ask`: what it says back.
     pub fn says(&self, word: &str, ask: Ask) -> String {
         *self.ask.lock().unwrap() = Some(ask);

@@ -54,7 +54,7 @@ fn real(object: &StoredObject) -> bool {
 impl HostUnit {
     /// The same unit with the projections of the sheet (what `project_get` and `project_find` may read).
     #[must_use]
-    pub fn with_projections(mut self, projections: Arc<crate::Projections>) -> Self {
+    pub(crate) fn with_projections(mut self, projections: Arc<crate::Projections>) -> Self {
         self.projections = projections;
         self
     }
@@ -68,6 +68,14 @@ impl HostUnit {
     }
 
     /// The declared fields of ONE record of `kind` (a kind KEY) under the projection `name`.
+    ///
+    /// The projections of a unit are the sheet's and only the host sets them; nothing outside the crate can put its own on a unit:
+    ///
+    /// ```compile_fail,E0624
+    /// fn forge(unit: fs_object_host::HostUnit, own: std::sync::Arc<fs_object_host::Projections>) {
+    ///     let _ = unit.with_projections(own);
+    /// }
+    /// ```
     ///
     /// # Errors
     /// `unknown-record`: no such projection, kind or record, a trashed record, a part, or a record with no name (all alike).
@@ -122,17 +130,16 @@ impl HostUnit {
             .guard
             .as_ref()
             .map_or(SEES_SCAN_DEFAULT, crate::sees::Guard::scan);
-        let mut all: Vec<StoredObject> = self
+        let raw = self
             .store
             .query(&Query::new().of_type(&shape.type_name).limit(ceiling + 1))
             .await
-            .map_err(|e| of_error(&e))?
-            .into_iter()
-            .filter(real)
-            .collect();
-        if all.len() > ceiling {
+            .map_err(|e| of_error(&e))?;
+        // the RAW count decides: a trashed, part or layer row among the first `ceiling + 1` must not hide that there are more
+        if raw.len() > ceiling {
             return Err(Refusal::saying(&kinds::BAD_ARGUMENTS, "scan-ceiling"));
         }
+        let mut all: Vec<StoredObject> = raw.into_iter().filter(real).collect();
         all.sort_by_key(|o| format!("urn:uuid:{}", o.envelope.id));
         let matching = |o: &StoredObject| match by {
             Match::Text(text) => {
