@@ -62,3 +62,20 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | S-c | the rows stay sample rows (update refused `shipped-layer`), an own record lives on the own layer, no `samples.toml` = no rows | sample_links.rs `s_c_...` | covered (built) |
 
 Not testable without a change in src/: a Run-origin sender (`in_run`) on the shared words (the `Audience::not_ai()` card needs it).
+
+## Text values (`line` / `prose`), edge side only
+
+| Row | What it proves | Test | State |
+|---|---|---|---|
+| TX-1 | en + de + untagged round trip through `Translated`; AS2 out is `name` + `nameMap` (`content` + `contentMap` for prose) | text_values.rs `tx1_...` | covered |
+| TX-2 | an invalid tag is refused, the detail names the key (M1) | `tx2_...` | covered |
+| TX-3 | case variants of one tag, and one key twice, are a duplicate (M1) | `tx3_...` | covered |
+| TX-4 | an empty map is refused (M3) | `tx4_...` | covered |
+| TX-5 | languages / bytes per value / total bytes are data with a floor (M2); the type's own rule per language | `tx5_...` | covered |
+| TX-6 | a TOML table is parsed by the same parser; a non-string value and a bad tag are refused | `tx6_...` | covered |
+| TX-7 | an update that carries `de` keeps `en` and the untagged value (M7) | `tx7_...` | covered |
+| TX-8 | a language is removed only by an explicit empty value; an absent one cannot be removed (M7) | `tx8_...` | covered |
+| TX-9 | the full map whatever the viewer, no language parameter, order kept (M8) | `tx9_...` | covered |
+| TX-10 | the sheet words `line` / `prose` and the ceilings on the field are read (interim) | `tx10_...` | covered |
+| TX-S1 | stored round trip, stale `expect` refused and nothing written, trash/restore/purge move the rows, `ask`/`sees` see the whole map, a sample table on a `line` field loads | none | open: no store hook for `record_text` (CHECKLIST) |
+| S-3b | a table on a field that is not a text object is still refused `host.sample.value-shape` | sample_start.rs `s3b_...` | covered (text field today) |

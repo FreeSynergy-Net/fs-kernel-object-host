@@ -1,0 +1,234 @@
+//! Text values (`line` / `prose`): the edge parser, the ceilings and the sheet words. Rows TX-1 to TX-10.
+//! Pattern: Conformance kit - one row per must of the cut (M1 tags, M2 ceilings, M3 empty, M7 per-language writes, M8 the full map).
+//! The STORED side (the `record_text` table, `expect`, trash/restore/purge, `ask` and `sees` on the whole map) is not built: the store
+//! has no hook for a table of the host (CHANGELOG, report), so its rows are not here.
+
+use fs_object_host::{
+    JsonSheet, SheetSource, TextEdit, TextKind, TextLimits, TextMap, TextRefusal,
+};
+use fs_types::Language;
+
+fn line() -> TextLimits {
+    TextLimits::of(TextKind::Line)
+}
+
+fn made(entries: &[(Option<&str>, &str)]) -> TextMap {
+    TextEdit::parse(TextKind::Line, line(), entries)
+        .and_then(|e| e.apply(&TextMap::default()))
+        .expect("a value")
+}
+
+fn lang(tag: &str) -> Language {
+    use fs_types::BasicValue as _;
+    Language::parse(tag).expect("a tag")
+}
+
+/// TX-1: en + de + untagged round trip through the text object; the AS2 shape carries the full map (`name`, `nameMap`).
+#[test]
+fn tx1_round_trip_en_de_untagged() {
+    let map = made(&[
+        (Some("en"), "Arrival"),
+        (Some("de"), "Ankunft"),
+        (None, "Arrival (plain)"),
+    ]);
+    assert_eq!(map.get(Some(&lang("de"))), Some("Ankunft"));
+    let line = map.line().expect("a line");
+    assert_eq!(TextMap::of_line(&line), map);
+    let wire = map.as2(TextKind::Line);
+    assert_eq!(wire["name"], "Arrival (plain)");
+    assert_eq!(wire["nameMap"]["en"], "Arrival");
+    assert_eq!(wire["nameMap"]["de"], "Ankunft");
+    let prose = made_prose();
+    assert_eq!(prose.as2(TextKind::Prose)["contentMap"]["en"], "One\nTwo");
+}
+
+fn made_prose() -> TextMap {
+    TextEdit::parse(
+        TextKind::Prose,
+        TextLimits::of(TextKind::Prose),
+        &[(Some("en"), "One\nTwo")],
+    )
+    .and_then(|e| e.apply(&TextMap::default()))
+    .expect("a prose")
+}
+
+/// TX-2 (M1): an invalid tag is refused and the detail names the key.
+#[test]
+fn tx2_an_invalid_tag_is_refused_naming_the_key() {
+    let refused = TextEdit::parse(
+        TextKind::Line,
+        line(),
+        &[(Some("en"), "A"), (Some("not a tag"), "B")],
+    )
+    .expect_err("refused");
+    assert_eq!(refused, TextRefusal::BadLanguage("not a tag".into()));
+    assert!(refused.detail().contains("not a tag"));
+}
+
+/// TX-3 (M1): two keys that are one tag once normalised are a duplicate; so is one key twice.
+#[test]
+fn tx3_case_variants_are_a_duplicate() {
+    for entries in [
+        [(Some("de-ch"), "A"), (Some("de-CH"), "B")],
+        [(Some("de"), "A"), (Some("de"), "B")],
+    ] {
+        let refused = TextEdit::parse(TextKind::Line, line(), &entries).expect_err("refused");
+        assert!(
+            matches!(refused, TextRefusal::DuplicateLanguage(_)),
+            "{refused:?}"
+        );
+    }
+    let two_plain = TextEdit::parse(TextKind::Line, line(), &[(None, "A"), (None, "B")]);
+    assert!(matches!(two_plain, Err(TextRefusal::DuplicateLanguage(_))));
+}
+
+/// TX-4 (M3): an empty map is refused: no entry, and a write that would leave nothing.
+#[test]
+fn tx4_an_empty_map_is_refused() {
+    assert_eq!(
+        TextEdit::parse(TextKind::Line, line(), &[]).expect_err("refused"),
+        TextRefusal::Empty
+    );
+    let only_removal =
+        TextEdit::parse(TextKind::Line, line(), &[(Some("en"), "")]).expect("parses");
+    assert_eq!(
+        only_removal.apply(&TextMap::default()),
+        Err(TextRefusal::NotThere("en".into()))
+    );
+    let stored = made(&[(Some("en"), "A")]);
+    assert_eq!(only_removal.apply(&stored), Err(TextRefusal::Empty));
+}
+
+/// TX-5 (M2): too many languages, a value over the ceiling of bytes, a map over the total; the sheet lowers them, never past the floor.
+#[test]
+fn tx5_ceilings_are_data_with_a_floor() {
+    let two = line().asking(TextKind::Line, Some(2), None, None);
+    let three = [(Some("en"), "A"), (Some("de"), "B"), (Some("fr"), "C")];
+    let edit = TextEdit::parse(TextKind::Line, two, &three).expect("parses");
+    assert_eq!(
+        edit.apply(&TextMap::default()),
+        Err(TextRefusal::TooManyLanguages)
+    );
+    let small = line().asking(TextKind::Line, None, Some(3), None);
+    let big = TextEdit::parse(TextKind::Line, small, &[(Some("en"), "four")]);
+    assert_eq!(big, Err(TextRefusal::ValueTooLarge("en".into())));
+    let total = line().asking(TextKind::Line, None, None, Some(5));
+    let edit = TextEdit::parse(
+        TextKind::Line,
+        total,
+        &[(Some("en"), "abc"), (Some("de"), "def")],
+    )
+    .expect("parses");
+    assert_eq!(edit.apply(&TextMap::default()), Err(TextRefusal::TooLarge));
+    // a sheet that asks for more than the floor gets the floor
+    let lifted = line().asking(
+        TextKind::Line,
+        Some(10_000),
+        Some(10_000_000),
+        Some(usize::MAX),
+    );
+    assert_eq!(lifted.languages, fs_object_host::TEXT_LANGUAGES_HARD_MAX);
+    assert_eq!(
+        lifted.value_bytes,
+        TextLimits::of(TextKind::Line).value_bytes
+    );
+    assert_eq!(lifted.total_bytes, fs_object_host::TEXT_TOTAL_HARD_MAX);
+    // the type's own rule applies per language: a line break in a line
+    let bad = TextEdit::parse(TextKind::Line, line(), &[(Some("en"), "a\nb")]);
+    assert_eq!(bad, Err(TextRefusal::BadValue("en".into())));
+}
+
+/// TX-6: the TOML table `{ en = "..", de = ".." }` goes through the same parser; a value that is no string is refused.
+#[test]
+fn tx6_a_table_is_parsed_once_at_the_edge() {
+    let table: toml::Table = "en = \"Arrival\"\nde = \"Ankunft\"\n"
+        .parse()
+        .expect("toml");
+    let map = TextEdit::of_table(TextKind::Line, line(), &table)
+        .and_then(|e| e.apply(&TextMap::default()))
+        .expect("a value");
+    assert_eq!(map.entries().len(), 2);
+    let odd: toml::Table = "en = 3\n".parse().expect("toml");
+    assert_eq!(
+        TextEdit::of_table(TextKind::Line, line(), &odd),
+        Err(TextRefusal::BadValue("en".into()))
+    );
+    let bad_tag: toml::Table = "\"x y\" = \"A\"\n".parse().expect("toml");
+    assert!(matches!(
+        TextEdit::of_table(TextKind::Line, line(), &bad_tag),
+        Err(TextRefusal::BadLanguage(_))
+    ));
+}
+
+/// TX-7 (M7): an update that carries `de` changes only `de`; `en` and the untagged value stay.
+#[test]
+fn tx7_an_update_changes_only_the_languages_it_carries() {
+    let stored = made(&[(Some("en"), "A"), (Some("de"), "B"), (None, "P")]);
+    let edit = TextEdit::parse(TextKind::Line, line(), &[(Some("de"), "B2")]).expect("parses");
+    let after = edit.apply(&stored).expect("applies");
+    assert_eq!(after.get(Some(&lang("en"))), Some("A"));
+    assert_eq!(after.get(Some(&lang("de"))), Some("B2"));
+    assert_eq!(after.get(None), Some("P"));
+}
+
+/// TX-8 (M7): a language goes away only by an explicit empty value; one that is not there cannot be removed.
+#[test]
+fn tx8_a_language_is_removed_only_explicitly() {
+    let stored = made(&[(Some("en"), "A"), (Some("de"), "B")]);
+    let remove = TextEdit::parse(TextKind::Line, line(), &[(Some("de"), "")]).expect("parses");
+    let after = remove.apply(&stored).expect("applies");
+    assert_eq!(after.entries().len(), 1);
+    assert_eq!(after.get(Some(&lang("en"))), Some("A"));
+    let absent = TextEdit::parse(TextKind::Line, line(), &[(Some("fr"), "")]).expect("parses");
+    assert_eq!(
+        absent.apply(&stored),
+        Err(TextRefusal::NotThere("fr".into()))
+    );
+}
+
+/// TX-9 (M8): the map is the same whoever asks: no language parameter exists on the way out, and the order of the entries is kept.
+#[test]
+fn tx9_the_full_map_whatever_the_viewer() {
+    let map = made(&[(Some("de"), "B"), (Some("en"), "A")]);
+    let order: Vec<_> = map
+        .entries()
+        .iter()
+        .map(|(l, _)| l.as_ref().map(fs_types::BasicValue::canonical))
+        .collect();
+    assert_eq!(order, [Some("de".to_string()), Some("en".to_string())]);
+    assert_eq!(
+        map.as2(TextKind::Line)["nameMap"]
+            .as_object()
+            .map(serde_json::Map::len),
+        Some(2)
+    );
+}
+
+const SHEET: &str = r#"{"commands":[],"contract":"t","contract_version":"0.1.0","form_source_level":2,"generated":"t","kinds":[
+ {"kind":"notes","object":"Note","standard":"s","label":"x.note","sets":[],"fields":[
+  {"basic":"line","name":"title","label":"x.title","required":true,"max_languages":3},
+  {"basic":"prose","name":"body","label":"x.body"},
+  {"basic":"text","name":"slug","label":"x.slug"}]}]}"#;
+
+/// TX-10: the sheet words `line` / `prose` are read (INTERIM, inside the host) and the ceilings on the field are data.
+#[test]
+fn tx10_the_sheet_words_are_read_with_their_ceilings() {
+    let sheet = JsonSheet::new("t", SHEET, "");
+    let fields = sheet.text_fields();
+    assert_eq!(fields.len(), 2, "slug is a plain text field");
+    assert_eq!(
+        (fields[0].field.as_str(), fields[0].kind),
+        ("title", TextKind::Line)
+    );
+    assert_eq!(fields[0].limits.languages, 3);
+    assert_eq!(
+        (fields[1].field.as_str(), fields[1].kind),
+        ("body", TextKind::Prose)
+    );
+    assert_eq!(fields[1].limits, TextLimits::of(TextKind::Prose));
+    let unknown = SHEET.replace("\"line\"", "\"lines\"");
+    assert!(
+        JsonSheet::new("t", &unknown, "").kinds().is_err(),
+        "an unknown word is still no start"
+    );
+}

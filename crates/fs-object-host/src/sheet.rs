@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use crate::limits::reason;
 use crate::start::problem;
+use crate::text::TextKind;
 use crate::{DeclaredParam, HostedKind, PartLimits, StartProblem};
 
 /// Pattern: Port - where the kinds a host serves come from.
@@ -35,7 +36,7 @@ pub trait SheetSource {
 /// The adapter over the emitted files of one module.
 pub struct JsonSheet {
     program: String,
-    commands: String,
+    pub(crate) commands: String,
     forms: String,
 }
 
@@ -255,13 +256,17 @@ fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> 
         .get("basic")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let basic = BasicType::from_word(word).ok_or_else(|| {
-        bad(
-            "host.sheet.basic",
-            key,
-            &format!("field {name}: unknown basic type {word}"),
-        )
-    })?;
+    // INTERIM (see `crate::text`): `line` / `prose` are read here until `BasicType::from_word` knows them.
+    let basic = TextKind::from_word(word)
+        .map(TextKind::basic)
+        .or_else(|| BasicType::from_word(word))
+        .ok_or_else(|| {
+            bad(
+                "host.sheet.basic",
+                key,
+                &format!("field {name}: unknown basic type {word}"),
+            )
+        })?;
     let flag = |f: &str| field.get(f).and_then(Value::as_bool).unwrap_or(false);
     let mut out = FieldDescription::new(name, basic);
     if flag("required") {

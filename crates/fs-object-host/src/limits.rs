@@ -89,3 +89,22 @@ pub const PARTS_DEFAULT_MAX: usize = 200;
 
 /// The floor no sheet lifts: the most parts of one owned field, whatever `max_parts` says (a sheet that asks for more gets this).
 pub const PARTS_HARD_MAX: usize = 1_000;
+
+/// The most languages one `line` or `prose` value holds when its field names no `max_languages` (the untagged value counts). Data a
+/// sheet may change, never beyond [`TEXT_LANGUAGES_HARD_MAX`].
+pub const TEXT_LANGUAGES_DEFAULT: usize = 16;
+
+/// The floor no sheet lifts: the most languages of one text value.
+pub const TEXT_LANGUAGES_HARD_MAX: usize = 64;
+
+/// The most bytes of ONE language of a `line` (the type's own ceiling, 4096 characters of at most four bytes). A sheet may only lower it.
+pub const TEXT_LINE_BYTES: usize = 16_384;
+
+/// The most bytes of ONE language of a `prose` (the type's own ceiling, 65 536 characters of at most four bytes). A sheet may only lower it.
+pub const TEXT_PROSE_BYTES: usize = 262_144;
+
+/// The most bytes of the whole map of one text value when its field names no `max_total_bytes`.
+pub const TEXT_TOTAL_DEFAULT: usize = 1 << 20;
+
+/// The floor no sheet lifts: the most bytes of the whole map of one text value (4 MiB).
+pub const TEXT_TOTAL_HARD_MAX: usize = 4 << 20;

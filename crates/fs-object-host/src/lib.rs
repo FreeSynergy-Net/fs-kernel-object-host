@@ -33,6 +33,7 @@ mod sheet;
 mod shelf;
 mod start;
 mod store_shelf;
+mod text;
 mod unit;
 
 pub use self::admit::{Grants, HostVersion, SheetClaim, StaticGrants, admit, host_need};
@@ -44,7 +45,9 @@ pub use self::host_offers::{
     BINDING_CONFLICT, HostOffers, NoLocks, SeatLocks, StaticBindings, WorkflowBindings,
 };
 pub use self::limits::{
-    PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SAMPLE_BLOB_MAX, SAMPLES_FILE_MAX, SHEET_FILE_MAX, reason,
+    PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SAMPLE_BLOB_MAX, SAMPLES_FILE_MAX, SHEET_FILE_MAX,
+    TEXT_LANGUAGES_DEFAULT, TEXT_LANGUAGES_HARD_MAX, TEXT_TOTAL_DEFAULT, TEXT_TOTAL_HARD_MAX,
+    reason,
 };
 pub use self::parts::{Composed, PartKinds, PartLimits};
 pub use self::rights::HostRights;
@@ -60,4 +63,7 @@ pub use self::start::{
     shipped_words, with_natives,
 };
 pub use self::store_shelf::StoreShelf;
+pub use self::text::{
+    TextEdit, TextField, TextKind, TextLimits, TextMap, TextRefusal, text_fields,
+};
 pub use self::unit::{Added, HostUnit};
