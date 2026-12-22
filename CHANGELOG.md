@@ -4,6 +4,9 @@ Version = tag.
 
 ## Unreleased
 
+- Added: `ObjectHost::start_with` (a hybrid module hands in the handlers of its own words) and `with_natives`; reason words `NATIVE_UNDECLARED`, `DECLARED_WITHOUT_HANDLER`, `KEY_TAKEN` in `limits::reason`; rows in `tests/hybrid.rs`.
+- Changed (behaviour): a word the sheet declares that no handler answers refuses the start (`host.start.declared-without-handler`), also for a host of sheets only. The next release is 0.3.0, not a patch.
+
 ## 0.2.0
 
 - Additive: the binding walk (`Bindings`, `Binding`, `Ancestry`, `BindingConflict`): which workflow a word starts for a kind, nearest binding up the extends graph, two nearest different workflows refused (cut §5a). Not yet wired to an `OffersSource` (follow-up).

@@ -76,11 +76,14 @@ pub fn handlers_of(
             let key = handler.key().to_owned();
             handlers
                 .register(Box::new(handler))
-                .map_err(|_| problem("host.start.key-taken", &hosted.key, &key))?;
+                .map_err(|_| problem(reason::KEY_TAKEN, &hosted.key, &key))?;
         }
     }
     Ok(handlers)
 }
+
+/// What the operator line names as the kind of a refusal about a native word (it belongs to no hosted kind).
+const NATIVE: &str = "native";
 
 /// The shipped word objects, as the host holds them.
 #[must_use]
@@ -106,14 +109,14 @@ pub fn with_natives(
     for native in natives {
         let key = native.key().to_owned();
         if declared.get(&key).is_none() {
-            return Err(problem(reason::NATIVE_UNDECLARED, "", &key));
+            return Err(problem(reason::NATIVE_UNDECLARED, NATIVE, &key));
         }
         handlers
             .register(native)
-            .map_err(|_| problem("host.start.key-taken", "", &key))?;
+            .map_err(|_| problem(reason::KEY_TAKEN, NATIVE, &key))?;
     }
     if let Some(key) = declared.keys().find(|key| handlers.get(key).is_none()) {
-        return Err(problem(reason::DECLARED_WITHOUT_HANDLER, "", key));
+        return Err(problem(reason::DECLARED_WITHOUT_HANDLER, NATIVE, key));
     }
     Ok(handlers)
 }
