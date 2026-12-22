@@ -33,6 +33,9 @@ pub mod reason {
     /// A field name of the sheet contains [`super::TEXT_KEY_SEP`]: it could pose as the index key of a language of another field.
     pub const FIELD_NAME_SEPARATOR: &str = "host.sheet.field-name-separator";
 
+    /// A text field (`line` / `prose`) is marked `secret`: its values sit in the index of the record, which never holds a secret.
+    pub const TEXT_SECRET: &str = "host.sheet.text-secret";
+
     /// Two handlers for one command key (two kinds under one key, or a native word on a shared key).
     pub const KEY_TAKEN: &str = "host.start.key-taken";
     /// A hybrid module's native handler whose word the sheet does not declare (the sheet is the one list of what the module answers).

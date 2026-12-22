@@ -4,7 +4,7 @@
 //! has no hook for a table of the host (CHANGELOG, report), so its rows are not here.
 
 use fs_object_host::{
-    JsonSheet, SheetSource, TextEdit, TextKind, TextLimits, TextMap, TextRefusal,
+    JsonSheet, SheetSource, TextEdit, TextKind, TextLimits, TextMap, TextRefusal, text_codec,
 };
 use fs_types::Language;
 
@@ -231,4 +231,23 @@ fn tx10_the_sheet_words_are_read_with_their_ceilings() {
         JsonSheet::new("t", &unknown, "").kinds().is_err(),
         "an unknown word is still no start"
     );
+}
+
+/// TX-11 (K3): at the CODEC level an update that carries `de` keeps `en`: the merge is in the edge plan (`TextEdit::apply` over the stored
+/// map), the codec only replaces the keys of the field.
+#[test]
+fn tx11_codec_update_de_keeps_en() {
+    let mut index = fs_objects::IndexFields::new();
+    text_codec::write(
+        &mut index,
+        "title",
+        &made(&[(Some("en"), "A"), (Some("de"), "B")]),
+    );
+    let stored = text_codec::read(&index, None, "title");
+    let edit = TextEdit::parse(TextKind::Line, line(), &[(Some("de"), "B2")]).expect("parses");
+    text_codec::write(&mut index, "title", &edit.apply(&stored).expect("applies"));
+    let after = text_codec::read(&index, None, "title");
+    assert_eq!(after.get(Some(&lang("en"))), Some("A"));
+    assert_eq!(after.get(Some(&lang("de"))), Some("B2"));
+    assert_eq!(index.len(), 2, "the old keys were replaced, not added to");
 }

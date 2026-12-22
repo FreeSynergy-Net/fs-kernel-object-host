@@ -11,6 +11,7 @@
 pub(crate) mod args;
 pub mod codec;
 mod edit;
+pub(crate) mod floor;
 pub(crate) mod interim;
 mod kind;
 mod map;

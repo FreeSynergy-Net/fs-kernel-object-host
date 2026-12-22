@@ -255,6 +255,9 @@ fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> 
         .get("basic")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    if crate::text::floor::is_secret_text(field) {
+        return Err(bad(reason::TEXT_SECRET, key, name));
+    }
     if name.contains(crate::limits::TEXT_KEY_SEP) {
         return Err(bad(reason::FIELD_NAME_SEPARATOR, key, name));
     }

@@ -37,6 +37,9 @@ pub fn read(index: &IndexFields, content_value: Option<&str>, field: &str) -> Te
             map.set(None, text.clone());
         } else if let Ok(language) = Language::parse(tag) {
             map.set(Some(language), text.clone());
+        } else {
+            // never skipped silently: the key (a field name and a tag, never a value) is named
+            eprintln!("fs-object-host: text.unreadable-key: {key}");
         }
     }
     if map.is_empty()
@@ -49,11 +52,16 @@ pub fn read(index: &IndexFields, content_value: Option<&str>, field: &str) -> Te
 
 /// Puts `map` into `index` as the keys of `field`: the old keys of the field go, the new ones come (one replacement, never a merge).
 pub fn write(index: &mut IndexFields, field: &str, map: &TextMap) {
-    let head = prefix(field);
-    index.retain(|key, _| !key.starts_with(&head));
+    clear(index, field);
     for (language, text) in map.entries() {
         index.insert(key_of(field, language.as_ref()), vec![text.clone()]);
     }
+}
+
+/// Drops every key of `field` (a plain write of the field's content makes them stale).
+pub fn clear(index: &mut IndexFields, field: &str) {
+    let head = prefix(field);
+    index.retain(|key, _| !key.starts_with(&head));
 }
 
 /// The representative value of the map for the content and for `text` of an answer: the untagged text, else the English one (the

@@ -23,11 +23,22 @@
      "basic": "text",
      "label": "x.slug",
      "name": "slug"
+    },
+    {
+     "basic": "reference",
+     "label": "x.lines",
+     "max_parts": 3,
+     "multiple": true,
+     "name": "lines",
+     "target": "NoteLine"
     }
    ],
    "kind": "notes",
    "label": "x.notes",
    "object": "Note",
+   "owned": [
+    "lines"
+   ],
    "sets": [
     {
      "set": "records",
@@ -38,6 +49,20 @@
      "version": 1
     }
    ],
+   "standard": "as2:Note"
+  },
+  {
+   "fields": [
+    {
+     "basic": "line",
+     "label": "x.caption",
+     "name": "caption"
+    }
+   ],
+   "kind": "note-lines",
+   "label": "x.note-lines",
+   "object": "NoteLine",
+   "sets": [],
    "standard": "as2:Note"
   }
  ],

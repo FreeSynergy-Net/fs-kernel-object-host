@@ -230,6 +230,11 @@ impl HostUnit {
             writes.push(one);
         }
         writes.extend(parts);
+        for (at, write) in writes.iter_mut().enumerate() {
+            if let StoreWrite::Put { object, .. } = write {
+                self.settle_texts(object, at == 0);
+            }
+        }
         if self.sampling.is_some() {
             mark_sample(&mut writes);
         }

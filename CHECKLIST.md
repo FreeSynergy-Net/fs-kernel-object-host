@@ -68,3 +68,4 @@ What is left to complete this repo. Design: the object-layer cut (step 0 review 
 - [ ] Card: search and sort per language (an index per language) when a list sorts or filters by a translated field
 - [ ] Card: a `prose` map in answers (`Value.text_map` is a `Line`; a `Prose` slot in fs-kernel-interfaces) and the AS2 role key of a field (`summaryMap`): a field-level key naming the role, today line = nameMap, prose = contentMap
 - [ ] Card: the `Copy` word on the host (`unsupported` today) reads and writes text maps through `text::codec`; the list query that sorts or filters by `<field>#<tag>` (`with_index`)
+- [ ] Prose full map waits for the Prose slot of interfaces 0.8.5 (C6): `Value.text_map` is a `Line` today; a `prose` field answers its representative only

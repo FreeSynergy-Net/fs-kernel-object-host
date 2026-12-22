@@ -65,3 +65,30 @@ impl HostUnit {
         }
     }
 }
+
+impl HostUnit {
+    /// A plain write of a text field's content (a native word, `add_part`, `set_part`, `create_with_parts`, any path that does not carry a
+    /// plan for the field) makes the field's keys stale: `read` would show the old languages and hide the new value. The keys then go in
+    /// the SAME write, and the content value reads as the untagged text. `planned`: the object is the one the plan was applied to.
+    pub(super) fn settle_texts(&self, object: &mut StoredObject, planned: bool) {
+        for field in self.texts.of_type(&object.content_type) {
+            let set_here = planned
+                && self
+                    .text_plan
+                    .as_ref()
+                    .is_some_and(|plan| plan.map_of(&field.field).is_some());
+            if set_here {
+                continue;
+            }
+            let content = fields_of(&object.content);
+            let held = content
+                .get(&field.field)
+                .and_then(|v| v.first())
+                .map(String::as_str);
+            let map = codec::read(&object.index, held, &field.field);
+            if codec::representative(&map) != held {
+                codec::clear(&mut object.index, &field.field);
+            }
+        }
+    }
+}

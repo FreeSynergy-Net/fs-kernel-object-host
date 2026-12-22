@@ -42,6 +42,11 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | S-1 | a valid `samples.toml` serves its records through the host (three movies; the parent with two owned parts, in order) | sample_start.rs `s1_...` | covered (built) |
 | S-2 | no `samples.toml` is the sample start as before: it starts, empty | sample_start.rs `s2_...` | covered (built) |
 | S-3 | a record the checks of a write refuse (required, type, unknown field, a part without its required field, no `id`, a name twice, an unknown kind, a good set followed by a bad record) is no start, with `host.sample.*` and the record | sample_start.rs `s3_...` | covered (built) |
+| TS-13 | a plain content write of a text field drops the stale keys in the same write; the page shows the new value | text_stored_rules.rs `ts13_...` | covered |
+| TS-14 | a part's text field written through `set_part` shows on the parent's page | `ts14_...` | covered |
+| TS-15 | a text field marked secret is no start; the index holds only text keys | `ts15_...` | covered |
+| TS-16 | a 64 KiB prose value in an index value comes back whole (the store takes it) | `ts16_...` | covered |
+| TX-11 | codec level: update de keeps en, the keys are replaced not added | text_values.rs `tx11_...` | covered |
 | S-3b | a value of no shape (a table that is no part and no file, a list in a list), a `source` of another set, text that is no TOML, a table that is no list | sample_start.rs `s3b_...` | covered (built) |
 | S-4 | two starts give the same ids, for the records and for their parts, each its own | sample_start.rs `s4_...` | covered (built) |
 | S-5 | `open()` never contains samples and never reads the file (a broken `samples.toml` does not stop a real start) | sample_start.rs `s5_...` | covered (built) |
