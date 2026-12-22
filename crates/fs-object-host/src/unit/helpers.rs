@@ -1,0 +1,174 @@
+//! The helpers of a native word over a `read_only` owned field (`add_part`, `set_part`, `create_with_parts`).
+//!
+//! Pattern: Facade over the part plan - one undo unit with the parent. Deviation: none.
+
+#![allow(clippy::result_large_err)] // `Refusal` is the one refusal type of the contract
+
+use fs_kernel_interfaces::module::{ChangeRef, Refusal, kinds};
+use fs_record_words::{Fields, RecordUnit, Stored, Write, WriteKind};
+
+use super::{Added, HostUnit};
+use crate::part_plan::{Entry, PartPlan};
+
+/// The helpers of a native word over an owned field the shared words do not write (`read_only`): the part goes in the SAME unit as its
+/// parent, checked like a part of a shared write, under the parent's revision. Call them on the unit scoped to the parent's kind.
+impl HostUnit {
+    async fn parent_of(&self, parent: &str) -> Result<Stored, Refusal> {
+        let stored = RecordUnit::get(self, parent)
+            .await?
+            .filter(|s| !s.trashed)
+            .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
+        Ok(stored)
+    }
+
+    fn composed_named(&self, field: &str) -> Result<crate::parts::Composed, Refusal> {
+        let scope = self.scope()?;
+        self.parts
+            .of_parent(&scope.own)
+            .iter()
+            .find(|c| c.field == field)
+            .cloned()
+            .ok_or_else(|| Refusal::saying(&kinds::BAD_ARGUMENTS, "not-an-owned-part-field"))
+    }
+
+    /// The plan that keeps every part of `field` and sets `values` on the one entry of `at` (`None`: appends a new part with them).
+    async fn field_plan(
+        &self,
+        parent: &Stored,
+        composed: &crate::parts::Composed,
+        keep: Vec<Entry>,
+    ) -> Result<PartPlan, Refusal> {
+        let ids = parent
+            .fields
+            .get(&composed.field)
+            .cloned()
+            .unwrap_or_default();
+        let existing = self
+            .parts_stored(&ids, &composed.part.description().name, &parent.id)
+            .await?;
+        PartPlan::empty().with_field(&self.parts, composed, &existing, keep)
+    }
+
+    fn keeping(parent: &Stored, field: &str) -> Vec<Entry> {
+        parent
+            .fields
+            .get(field)
+            .into_iter()
+            .flatten()
+            .map(|id| Entry {
+                id: Some(id.clone()),
+                values: Fields::new(),
+            })
+            .collect()
+    }
+
+    /// A new part with `values` at the end of `field` of the record `parent`, in one undo unit with the parent.
+    ///
+    /// # Errors
+    /// `unknown-record`: no such parent; `bad-arguments`: `field` is no composed field, a value the part kind refuses, a field that is
+    /// missing, too many parts; `conflict`: the parent changed meanwhile.
+    pub async fn add_part(
+        &self,
+        parent: &str,
+        field: &str,
+        values: Fields,
+    ) -> Result<Added, Refusal> {
+        let composed = self.composed_named(field)?;
+        let stored = self.parent_of(parent).await?;
+        let mut entries = Self::keeping(&stored, field);
+        entries.push(Entry { id: None, values });
+        let plan = self.field_plan(&stored, &composed, entries).await?;
+        let id = plan.ids(field).pop().unwrap_or_default();
+        let write = Write::on(
+            &stored.id,
+            &stored.revision,
+            WriteKind::Update(Fields::new()),
+        );
+        let change = self.planned(plan).written(vec![write]).await?;
+        Ok(Added { id, change })
+    }
+
+    /// Set `values` on the part `part` of the record `parent`, in one undo unit with the parent. A read-only field of the part is
+    /// refused (it is set when the part is made).
+    ///
+    /// # Errors
+    /// As [`HostUnit::add_part`]; `unknown-record`: the part is not one of this parent's.
+    pub async fn set_part(
+        &self,
+        parent: &str,
+        part: &str,
+        values: Fields,
+    ) -> Result<ChangeRef, Refusal> {
+        let stored = self.parent_of(parent).await?;
+        let scope = self.scope()?;
+        let composed = self
+            .parts
+            .of_parent(&scope.own)
+            .iter()
+            .find(|c| {
+                stored
+                    .fields
+                    .get(&c.field)
+                    .is_some_and(|ids| ids.iter().any(|id| id == part))
+            })
+            .cloned()
+            .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
+        let mut entries = Self::keeping(&stored, &composed.field);
+        for entry in &mut entries {
+            if entry.id.as_deref() == Some(part) {
+                entry.values.clone_from(&values);
+            }
+        }
+        let plan = self.field_plan(&stored, &composed, entries).await?;
+        let write = Write::on(
+            &stored.id,
+            &stored.revision,
+            WriteKind::Update(Fields::new()),
+        );
+        self.planned(plan).written(vec![write]).await
+    }
+
+    /// A new record with `fields` and its parts (`parts`: the owned field and the values of each part, in order), in ONE undo unit.
+    ///
+    /// # Errors
+    /// As [`HostUnit::add_part`].
+    pub async fn create_with_parts(
+        &self,
+        fields: Fields,
+        parts: Vec<(String, Fields)>,
+    ) -> Result<Added, Refusal> {
+        let own = self.scope()?.own.clone();
+        let mut plan = PartPlan::empty();
+        for composed in self.parts.of_parent(&own) {
+            let entries: Vec<Entry> = parts
+                .iter()
+                .filter(|(field, _)| *field == composed.field)
+                .map(|(_, values)| Entry {
+                    id: None,
+                    values: values.clone(),
+                })
+                .collect();
+            if entries.is_empty() && !composed.required {
+                continue;
+            }
+            plan = plan.with_field(&self.parts, composed, &[], entries)?;
+        }
+        if parts
+            .iter()
+            .any(|(field, _)| !self.parts.of_parent(&own).iter().any(|c| c.field == *field))
+        {
+            return Err(Refusal::saying(
+                &kinds::BAD_ARGUMENTS,
+                "not-an-owned-part-field",
+            ));
+        }
+        let change = self
+            .planned(plan)
+            .written(vec![Write::create(fields)])
+            .await?;
+        Ok(Added {
+            id: change.object.clone(),
+            change,
+        })
+    }
+}

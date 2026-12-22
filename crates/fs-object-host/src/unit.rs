@@ -21,7 +21,7 @@ use crate::map::DROPPED;
 use crate::map::{
     PART_OF, content_of, fields_of, object_id, record_id, stored_of, trashing, types_of,
 };
-use crate::part_plan::{Entry, PartPlan};
+use crate::part_plan::PartPlan;
 use crate::parts::PartKinds;
 use crate::store_shelf::{refuse_layer_named, refuse_shipped_row};
 
@@ -129,57 +129,6 @@ impl HostUnit {
         Ok(found.filter(|o| !o.index.contains_key(PART_OF) || self.is_opened(o.envelope.id)))
     }
 
-    fn is_opened(&self, id: ObjectId) -> bool {
-        self.opened
-            .lock()
-            .is_ok_and(|opened| opened.contains(&record_id(id)))
-    }
-
-    /// The parts `object` lists (when it is a record of this scope's kind) may be read and written from now on.
-    fn open_parts_of(&self, object: &StoredObject) {
-        let Some(scope) = &self.scope else { return };
-        if object.content_type != scope.own {
-            return;
-        }
-        let fields = fields_of(&object.content);
-        let listed = self
-            .parts
-            .of_parent(&scope.own)
-            .iter()
-            .flat_map(|c| fields.get(&c.field).into_iter().flatten().cloned());
-        if let Ok(mut opened) = self.opened.lock() {
-            opened.extend(listed);
-        }
-    }
-
-    /// The parts stored under the ids `ids`, in that order (one that is gone is left out).
-    ///
-    /// Every object found must BE a part: of the part kind `part_type` and owned by `owner` (its `part_of`). Anything else in the list
-    /// is not a part, is never written or dropped, and refuses the write (`unknown-record`).
-    pub(crate) async fn parts_stored(
-        &self,
-        ids: &[String],
-        part_type: &str,
-        owner: &str,
-    ) -> Result<Vec<StoredObject>, Refusal> {
-        let mut out = Vec::new();
-        for id in ids {
-            let Some(oid) = object_id(id) else { continue };
-            if let Some(object) = self.store.get(oid).await.map_err(|e| of_error(&e))? {
-                let mine = object.content_type == part_type
-                    && object
-                        .index
-                        .get(PART_OF)
-                        .is_some_and(|o| o.iter().any(|v| v == owner));
-                if !mine {
-                    return Err(Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"));
-                }
-                out.push(object);
-            }
-        }
-        Ok(out)
-    }
-
     fn anchored(&self, id: ObjectId) -> bool {
         self.by.owner.id.canonical() == record_id(id)
     }
@@ -264,35 +213,6 @@ impl HostUnit {
         Ok(change)
     }
 
-    /// Whether the (removed) object `part` was a part of `parent`: of a part kind of this scope's kind and owned by `parent`, as its last
-    /// image in the log says. No image, or another kind or owner, is no part: it is never purged by the purge of `parent`.
-    #[allow(clippy::field_reassign_with_default)] // `ActivityFilter` is non-exhaustive: it cannot be built with a literal here
-    async fn was_part_of(&self, part: ObjectId, parent: ObjectId) -> Result<bool, Refusal> {
-        let scope = self.scope()?;
-        let types: BTreeSet<String> = self
-            .parts
-            .of_parent(&scope.own)
-            .iter()
-            .map(|c| c.part.description().name.clone())
-            .collect();
-        let mut filter = fs_objects::ActivityFilter::default();
-        filter.object = Some(part);
-        let log = self
-            .store
-            .activities(&filter)
-            .await
-            .map_err(|e| of_error(&e))?;
-        let owner = record_id(parent);
-        Ok(log.iter().any(|a| {
-            serde_json::from_value::<fs_objects::ChangeSet>(a.payload.clone()).is_ok_and(|set| {
-                [set.after, set.before].into_iter().flatten().any(|o| {
-                    types.contains(&o.content_type)
-                        && o.index.get(PART_OF).is_some_and(|v| v.contains(&owner))
-                })
-            })
-        }))
-    }
-
     fn note_removed(&self, batch: &[Write]) {
         let gone = batch
             .iter()
@@ -349,234 +269,12 @@ impl RecordUnit for HostUnit {
     }
 
     fn purge<'a>(&'a self, id: &'a str) -> Reply<'a, ()> {
-        Box::pin(async move {
-            self.scope()?;
-            // only what this very unit just removed: a purge is never a way to forget an image of another record
-            if !self.was_removed(id) {
-                return Err(Refusal::saying(&kinds::BAD_ARGUMENTS, "not-removed"));
-            }
-            let id = object_id(id)
-                .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
-            // Fail closed: a lock that cannot be read would silently leave earlier-dropped parts behind, so the purge is refused.
-            let earlier = self
-                .dropped
-                .lock()
-                .map_err(|_| Refusal::saying(&kinds::INTERNAL, "dropped-parts-unknown"))?
-                .remove(&record_id(id))
-                .unwrap_or_default();
-            self.store
-                .purge_object(id)
-                .await
-                .map_err(|e| of_error(&e))?;
-            // the parts earlier updates dropped: their old images go with the parent, but only what WAS a part of this parent
-            for part in earlier.iter().filter_map(|p| object_id(p)) {
-                if self.was_part_of(part, id).await? {
-                    self.store
-                        .purge_object(part)
-                        .await
-                        .map_err(|e| of_error(&e))?;
-                }
-            }
-            Ok(())
-        })
+        Box::pin(self.purged(id))
     }
 }
 
-/// The helpers of a native word over an owned field the shared words do not write (`read_only`): the part goes in the SAME unit as its
-/// parent, checked like a part of a shared write, under the parent's revision. Call them on the unit scoped to the parent's kind.
-impl HostUnit {
-    async fn parent_of(&self, parent: &str) -> Result<Stored, Refusal> {
-        let stored = RecordUnit::get(self, parent)
-            .await?
-            .filter(|s| !s.trashed)
-            .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
-        Ok(stored)
-    }
-
-    fn composed_named(&self, field: &str) -> Result<crate::parts::Composed, Refusal> {
-        let scope = self.scope()?;
-        self.parts
-            .of_parent(&scope.own)
-            .iter()
-            .find(|c| c.field == field)
-            .cloned()
-            .ok_or_else(|| Refusal::saying(&kinds::BAD_ARGUMENTS, "not-an-owned-part-field"))
-    }
-
-    /// The plan that keeps every part of `field` and sets `values` on the one entry of `at` (`None`: appends a new part with them).
-    async fn field_plan(
-        &self,
-        parent: &Stored,
-        composed: &crate::parts::Composed,
-        keep: Vec<Entry>,
-    ) -> Result<PartPlan, Refusal> {
-        let ids = parent
-            .fields
-            .get(&composed.field)
-            .cloned()
-            .unwrap_or_default();
-        let existing = self
-            .parts_stored(&ids, &composed.part.description().name, &parent.id)
-            .await?;
-        PartPlan::empty().with_field(&self.parts, composed, &existing, keep)
-    }
-
-    fn keeping(parent: &Stored, field: &str) -> Vec<Entry> {
-        parent
-            .fields
-            .get(field)
-            .into_iter()
-            .flatten()
-            .map(|id| Entry {
-                id: Some(id.clone()),
-                values: Fields::new(),
-            })
-            .collect()
-    }
-
-    /// A new part with `values` at the end of `field` of the record `parent`, in one undo unit with the parent.
-    ///
-    /// # Errors
-    /// `unknown-record`: no such parent; `bad-arguments`: `field` is no composed field, a value the part kind refuses, a field that is
-    /// missing, too many parts; `conflict`: the parent changed meanwhile.
-    pub async fn add_part(
-        &self,
-        parent: &str,
-        field: &str,
-        values: Fields,
-    ) -> Result<Added, Refusal> {
-        let composed = self.composed_named(field)?;
-        let stored = self.parent_of(parent).await?;
-        let mut entries = Self::keeping(&stored, field);
-        entries.push(Entry { id: None, values });
-        let plan = self.field_plan(&stored, &composed, entries).await?;
-        let id = plan.ids(field).pop().unwrap_or_default();
-        let write = Write::on(
-            &stored.id,
-            &stored.revision,
-            WriteKind::Update(Fields::new()),
-        );
-        let change = self.planned(plan).written(vec![write]).await?;
-        Ok(Added { id, change })
-    }
-
-    /// Set `values` on the part `part` of the record `parent`, in one undo unit with the parent. A read-only field of the part is
-    /// refused (it is set when the part is made).
-    ///
-    /// # Errors
-    /// As [`HostUnit::add_part`]; `unknown-record`: the part is not one of this parent's.
-    pub async fn set_part(
-        &self,
-        parent: &str,
-        part: &str,
-        values: Fields,
-    ) -> Result<ChangeRef, Refusal> {
-        let stored = self.parent_of(parent).await?;
-        let scope = self.scope()?;
-        let composed = self
-            .parts
-            .of_parent(&scope.own)
-            .iter()
-            .find(|c| {
-                stored
-                    .fields
-                    .get(&c.field)
-                    .is_some_and(|ids| ids.iter().any(|id| id == part))
-            })
-            .cloned()
-            .ok_or_else(|| Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record"))?;
-        let mut entries = Self::keeping(&stored, &composed.field);
-        for entry in &mut entries {
-            if entry.id.as_deref() == Some(part) {
-                entry.values.clone_from(&values);
-            }
-        }
-        let plan = self.field_plan(&stored, &composed, entries).await?;
-        let write = Write::on(
-            &stored.id,
-            &stored.revision,
-            WriteKind::Update(Fields::new()),
-        );
-        self.planned(plan).written(vec![write]).await
-    }
-
-    /// A new record with `fields` and its parts (`parts`: the owned field and the values of each part, in order), in ONE undo unit.
-    ///
-    /// # Errors
-    /// As [`HostUnit::add_part`].
-    pub async fn create_with_parts(
-        &self,
-        fields: Fields,
-        parts: Vec<(String, Fields)>,
-    ) -> Result<Added, Refusal> {
-        let own = self.scope()?.own.clone();
-        let mut plan = PartPlan::empty();
-        for composed in self.parts.of_parent(&own) {
-            let entries: Vec<Entry> = parts
-                .iter()
-                .filter(|(field, _)| *field == composed.field)
-                .map(|(_, values)| Entry {
-                    id: None,
-                    values: values.clone(),
-                })
-                .collect();
-            if entries.is_empty() && !composed.required {
-                continue;
-            }
-            plan = plan.with_field(&self.parts, composed, &[], entries)?;
-        }
-        if parts
-            .iter()
-            .any(|(field, _)| !self.parts.of_parent(&own).iter().any(|c| c.field == *field))
-        {
-            return Err(Refusal::saying(
-                &kinds::BAD_ARGUMENTS,
-                "not-an-owned-part-field",
-            ));
-        }
-        let change = self
-            .planned(plan)
-            .written(vec![Write::create(fields)])
-            .await?;
-        Ok(Added {
-            id: change.object.clone(),
-            change,
-        })
-    }
-}
-
+mod helpers;
+mod opened;
+mod purge;
 #[cfg(test)]
-mod tests {
-    //! The one row that needs the private state of the unit: a poisoned `dropped` lock refuses the purge (fail closed).
-    use super::*;
-
-    #[test]
-    fn a_poisoned_dropped_lock_refuses_the_purge() {
-        let store: Arc<dyn Store> = Arc::new(
-            futures_executor::block_on(fs_objects::TursoStore::open_in_memory()).expect("a store"),
-        );
-        let by = By::new(
-            "test",
-            fs_types::PersonRef {
-                id: fs_types::Reference::parse(&format!("urn:uuid:{}", ObjectId::new())).unwrap(),
-                art: fs_types::PersonArt::Person,
-                abzug: None,
-            },
-        );
-        let kind = ResolvedKind::new(fs_types::TypeDescription::new(
-            "Note", "notes", "as2:Note", "Note",
-        ));
-        let unit = HostUnit::new(store, by).scoped(&kind);
-        let id = record_id(ObjectId::new());
-        unit.removed.lock().unwrap().insert(id.clone());
-        let held = Arc::clone(&unit.dropped);
-        let _ = std::thread::spawn(move || {
-            let _guard = held.lock().unwrap();
-            panic!("poison the lock");
-        })
-        .join();
-        let refused = futures_executor::block_on(RecordUnit::purge(&unit, &id))
-            .expect_err("the purge is refused, nothing is purged");
-        assert_eq!(refused.status().code(), 500);
-    }
-}
+mod tests;

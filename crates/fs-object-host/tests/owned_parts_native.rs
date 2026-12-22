@@ -4,148 +4,15 @@
 
 mod support;
 
-use std::sync::Arc;
-
-use fs_kernel_interfaces::module::{Applied, Refusal};
-use fs_kernel_interfaces::object::{Handler, Keyed, Reply, Stamped};
-use fs_object_host::{HostUnit, HostedKind, Natives};
+use fs_object_host::Natives;
 use fs_objects::{ActivityId, By, Outcome, Store as _};
-use fs_record_words::{Fields, ResolvedKind};
 use support::parts::*;
+use support::publication::*;
 use support::runtime;
-
-const OPEN: &str = "publications.open";
-const ADD: &str = "publications.add-file";
-const SET: &str = "publications.set-file";
-
-#[derive(Clone, Copy)]
-enum Op {
-    Open,
-    Add,
-    Set,
-}
-
-/// A native word: reads its arguments plainly (`title`, `path`, `stamp`, `part`) and hands the parts to the helpers of the unit.
-struct Native {
-    key: &'static str,
-    op: Op,
-    kind: Arc<ResolvedKind>,
-}
-
-impl Keyed for Native {
-    fn key(&self) -> &str {
-        self.key
-    }
-}
-
-fn arg(sent: &Stamped, name: &str) -> Vec<String> {
-    sent.command()
-        .what
-        .args
-        .iter()
-        .filter(|a| a.path == name)
-        .map(|a| a.text.clone())
-        .collect()
-}
-
-fn file(path: &str, stamp: Option<&str>) -> Fields {
-    let mut f = Fields::new();
-    f.insert("path".into(), vec![path.into()]);
-    if let Some(stamp) = stamp {
-        f.insert("stamp".into(), vec![stamp.into()]);
-    }
-    f
-}
-
-impl Handler<HostUnit> for Native {
-    fn run<'a>(&'a self, state: &'a HostUnit, sent: &'a Stamped) -> Reply<'a, Applied> {
-        Box::pin(async move {
-            let unit = state.scoped(&self.kind);
-            let record = sent.command().what.record.clone().unwrap_or_default();
-            let stamp = arg(sent, "stamp").pop();
-            let mut done = Applied::default();
-            match self.op {
-                Op::Open => {
-                    let mut fields = Fields::new();
-                    fields.insert("title".into(), arg(sent, "title"));
-                    let parts = arg(sent, "path")
-                        .iter()
-                        .map(|p| ("files".to_owned(), file(p, stamp.as_deref())))
-                        .collect();
-                    let added = unit.create_with_parts(fields, parts).await?;
-                    done.record = added.id;
-                    done.change = Some(added.change);
-                }
-                Op::Add => {
-                    let path = arg(sent, "path").pop().unwrap_or_default();
-                    let added = unit
-                        .add_part(&record, "files", file(&path, stamp.as_deref()))
-                        .await?;
-                    done.record = added.id;
-                    done.change = Some(added.change);
-                }
-                Op::Set => {
-                    let part = arg(sent, "part").pop().unwrap_or_default();
-                    let mut values = Fields::new();
-                    if let Some(path) = arg(sent, "path").pop() {
-                        values.insert("path".into(), vec![path]);
-                    }
-                    if let Some(stamp) = stamp {
-                        values.insert("stamp".into(), vec![stamp]);
-                    }
-                    done.change = Some(unit.set_part(&record, &part, values).await?);
-                    done.record = record;
-                }
-            }
-            Ok(done)
-        })
-    }
-}
-
-fn natives(kinds: &[HostedKind]) -> (Natives, Vec<(&'static str, &'static str)>) {
-    let kind = kinds
-        .iter()
-        .find(|k| k.key == "publications")
-        .map(|k| Arc::clone(&k.kind))
-        .expect("the kind");
-    let words = [(OPEN, Op::Open), (ADD, Op::Add), (SET, Op::Set)];
-    let handlers = words
-        .iter()
-        .map(|(key, op)| {
-            Box::new(Native {
-                key,
-                op: *op,
-                kind: Arc::clone(&kind),
-            }) as Box<dyn Handler<HostUnit>>
-        })
-        .collect();
-    let keys = words.iter().map(|(k, _)| (*k, "Publication")).collect();
-    (Natives::of(handlers, Vec::new()), keys)
-}
-
-fn world() -> World {
-    world_of("publication", "Publication", natives)
-}
-
-fn a(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-    pairs
-        .iter()
-        .map(|(k, v)| ((*k).into(), (*v).into()))
-        .collect()
-}
-
-fn run(
-    w: &World,
-    key: &str,
-    record: Option<&str>,
-    args: &[(&str, &str)],
-) -> Result<Applied, Refusal> {
-    w.run(key, "Publication", record, None, &a(args))
-}
 
 #[test]
 fn a_plain_create_or_update_that_carries_the_read_only_field_is_refused_by_name() {
-    let w = world();
+    let w = publication_world();
     for path in ["files[0].path", "files[]", "files"] {
         let refused = run(
             &w,
@@ -174,7 +41,7 @@ fn a_plain_create_or_update_that_carries_the_read_only_field_is_refused_by_name(
 
 #[test]
 fn a_native_word_creates_a_record_with_its_parts_in_one_unit() {
-    let w = world();
+    let w = publication_world();
     let made = run(
         &w,
         OPEN,
@@ -210,7 +77,7 @@ fn a_native_word_creates_a_record_with_its_parts_in_one_unit() {
 
 #[test]
 fn add_part_and_set_part_write_under_the_parents_revision() {
-    let w = world();
+    let w = publication_world();
     let made = run(&w, OPEN, None, &[("title", "T"), ("path", "a.txt")]).unwrap();
     let before = w.record("publications", &made.record);
     let added = run(
@@ -267,7 +134,7 @@ fn add_part_and_set_part_write_under_the_parents_revision() {
 
 #[test]
 fn the_most_parts_hold_for_the_helpers_too() {
-    let w = world();
+    let w = publication_world();
     let made = run(
         &w,
         OPEN,
@@ -296,7 +163,7 @@ fn the_most_parts_hold_for_the_helpers_too() {
 
 #[test]
 fn trash_restore_purge_carry_parts_of_a_native_made_record() {
-    let w = world();
+    let w = publication_world();
     let made = run(
         &w,
         OPEN,
@@ -320,20 +187,6 @@ fn trash_restore_purge_carry_parts_of_a_native_made_record() {
         .expect("a purge");
     assert!(ids.iter().all(|i| w.object(i).is_none()));
 }
-
-const PUB: Spec = Spec {
-    name: "publication",
-    parent_key: "publications",
-    parent_type: "Publication",
-    field: "files",
-    part_key: "publication-files",
-    part_type: "PubFile",
-    base: &[("title", "T")],
-    good: |_| Vec::new(),
-    missing: &[],
-    bad_choice: &[],
-    edit: ("path", "x"),
-};
 
 #[test]
 fn undoing_an_update_brings_the_dropped_part_back_and_never_after_a_purge() {
