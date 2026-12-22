@@ -81,8 +81,9 @@ impl Natives {
             let name = kind.kind.description().name.clone();
             let barred = ceilings.is_none_or(|c| !c.opens_word(&name, &word));
             let facts = declared.get(native.key());
-            let as_strict = facts
-                .is_none_or(|f| !barred || f.ai == DoorAi::Barred || f.human_only || f.seat_only);
+            // a native with NO declared facts is as open as it can be: it is refused where the generic word is barred (fail closed)
+            let as_strict = !barred
+                || facts.is_some_and(|f| f.ai == DoorAi::Barred || f.human_only || f.seat_only);
             if !as_strict {
                 return Err(problem(reason::NATIVE_WEAKER, &kind.key, native.key()));
             }
