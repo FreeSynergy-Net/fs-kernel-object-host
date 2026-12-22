@@ -149,3 +149,16 @@ fn a_form_without_an_at_is_no_form() {
         .expect("reads");
     assert!(kinds[0].forms.iter().all(|f| f.contains('@')));
 }
+
+#[test]
+fn a_derived_form_speaks_the_forms_words_and_leaves_out_what_has_none() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
+    let fields = root["kinds"][0]["fields"].as_array_mut().expect("fields");
+    fields.push(serde_json::json!({"name": "due", "basic": "dateTime"}));
+    fields.push(serde_json::json!({"name": "odd", "basic": "unheardOf"}));
+    let entries = fs_object_host::derived_forms(&root.to_string());
+    assert_eq!(entries[0]["fields"]["due"], "date-time");
+    assert!(entries[0]["fields"].get("odd").is_none());
+    assert!(!entries[0]["map"]["columns"].to_string().contains("odd"));
+}

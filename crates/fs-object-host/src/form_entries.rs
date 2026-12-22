@@ -23,6 +23,26 @@ pub fn derived_forms(commands: &str) -> Vec<Value> {
         .collect()
 }
 
+/// The ONE mapping of a sheet basic word to the word of the forms (`fs-forms-bind`); a basic with no forms word has none, so the field
+/// is left out of the entry (fields and columns), never guessed.
+fn forms_word(basic: &str) -> Option<&'static str> {
+    Some(match basic {
+        "text" | "line" | "prose" | "multilineText" | "language" | "mediaType" | "key" => "text",
+        "email" => "email",
+        "phone" => "phone",
+        "number" | "integer" | "measure" | "duration" => "number",
+        "bool" => "bool",
+        "date" => "date",
+        "date-time" | "dateTime" => "date-time",
+        "choice" => "choice",
+        "reference" | "objectId" => "reference",
+        "keywords" => "keywords",
+        "link" => "link",
+        "image" => "image",
+        _ => return None,
+    })
+}
+
 fn entries_of(kind: &Value) -> Vec<Value> {
     let text = |key: &str| kind.get(key).and_then(Value::as_str);
     let Some(object) = text("object") else {
@@ -35,7 +55,12 @@ fn entries_of(kind: &Value) -> Vec<Value> {
         .flatten()
         // Floor: a secret field (either mark) is never listed in a form (it is shown only to a person at their own connection).
         .filter(|f| !is_secret_field(f))
-        .filter_map(|f| Some((f.get("name")?.as_str()?, f.get("basic")?.as_str()?)))
+        .filter_map(|f| {
+            Some((
+                f.get("name")?.as_str()?,
+                forms_word(f.get("basic")?.as_str()?)?,
+            ))
+        })
         .collect();
     // The label is a LISTED field: `names` only when it is one (a secret or unknown naming field falls back to the first listed one).
     let label = text("names")
