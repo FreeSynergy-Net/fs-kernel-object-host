@@ -21,6 +21,7 @@ mod map;
 mod page;
 mod revert;
 mod rights;
+mod secret_args;
 mod service;
 mod sheet;
 mod shelf;
@@ -34,6 +35,7 @@ pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
 pub use self::limits::{SHEET_FILE_MAX, reason};
 pub use self::rights::HostRights;
+pub use self::secret_args::SecretArgs;
 pub use self::service::{HostService, MODULES_DIR};
 pub use self::sheet::{JsonSheet, SheetSource};
 pub use self::shelf::{

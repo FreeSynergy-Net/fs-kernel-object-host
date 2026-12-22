@@ -58,3 +58,34 @@ fn an_update_that_carries_the_secret_is_refused_and_the_record_stays_as_it_was()
     );
     assert!(!after.fields.contains_key("token"));
 }
+
+#[test]
+fn a_nested_or_structured_path_of_the_secret_is_refused_too() {
+    let host = host(kind_with_secret());
+    for path in [
+        "token.value",
+        "token[0]",
+        "token[2].x",
+        "owned.token",
+        "owned[1].token",
+    ] {
+        let refused = host
+            .run(&ask("create").arg("title", "Key").arg(path, "s3cret"))
+            .expect_err(path);
+        assert_eq!(refused.status().code(), 400, "{path}");
+    }
+    // a field that only STARTS like the secret is not the secret
+    assert!(host.run(&ask("create").arg("title", "Key")).is_ok());
+}
+
+#[test]
+fn the_path_match_names_segments_not_prefixes() {
+    use fs_object_host::SecretArgs;
+    let secrets = SecretArgs::of_kind(&std::sync::Arc::new(kind_with_secret()));
+    for yes in ["token", "token.x", "token[0]", "a.token", "a[1].token.b"] {
+        assert!(secrets.names(yes), "{yes}");
+    }
+    for no in ["title", "tokens", "mytoken", "title.token_hint", ""] {
+        assert!(!secrets.names(no), "{no}");
+    }
+}
