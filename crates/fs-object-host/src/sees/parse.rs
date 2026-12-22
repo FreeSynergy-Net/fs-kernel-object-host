@@ -169,16 +169,22 @@ impl Ctx<'_> {
         };
         let text = |key: &str| map.get(key).and_then(Value::as_str);
         let flag = |key: &str| map.get(key) == Some(&Value::Bool(true));
-        let named = ["owner", "via", "through", "group", "by", "shipped", "published"]
-            .into_iter()
-            .filter(|k| map.contains_key(*k))
-            .collect::<Vec<_>>();
+        let named = [
+            "owner",
+            "via",
+            "through",
+            "group",
+            "by",
+            "shipped",
+            "published",
+        ]
+        .into_iter()
+        .filter(|k| map.contains_key(*k))
+        .collect::<Vec<_>>();
         let [word] = named.as_slice() else {
-            return Err(
-                self.fault(
-                    "a source names exactly one of owner, via, through, group, by, shipped, published",
-                )
-            );
+            return Err(self.fault(
+                "a source names exactly one of owner, via, through, group, by, shipped, published",
+            ));
         };
         match *word {
             "owner" if flag("owner") => only(&["owner"]).map(|()| (None, None)),

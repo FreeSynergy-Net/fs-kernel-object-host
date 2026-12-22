@@ -102,6 +102,7 @@ impl Sees {
     }
 
     /// Whether any rule of a hosted kind opens its records to the read link of a neighbour module (a `published` source).
+    #[must_use]
     pub fn publishes(&self) -> bool {
         self.rules
             .values()

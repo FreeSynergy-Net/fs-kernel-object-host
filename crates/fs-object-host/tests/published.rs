@@ -147,7 +147,10 @@ fn a_plain_field_of_a_published_kind_is_whole() {
     let w = publishing("pub-secret", &["conversations"]);
     let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
     let hidden = w.parts.rules().hidden(&neighbour(&w).0, &c, "title");
-    assert!(hidden.is_none(), "a plain field of a published kind is whole");
+    assert!(
+        hidden.is_none(),
+        "a plain field of a published kind is whole"
+    );
 }
 
 /// An unknown or malformed source word is no start, as for every `sees` source.
@@ -179,7 +182,11 @@ fn a_through_child_of_a_published_kind_is_absent_for_the_seat() {
     })
     .expect("the module starts");
     let t = w.put(&rec("Task", &w.alice, &[("title", &["t"])]));
-    let c = w.put(&rec("Comment", &w.alice, &[("body", &["b"]), ("task", &[&t])]));
+    let c = w.put(&rec(
+        "Comment",
+        &w.alice,
+        &[("body", &["b"]), ("task", &[&t])],
+    ));
     let (n, _live) = neighbour(&w);
     assert!(w.sees(&n, "tasks", &t), "the published parent");
     assert!(!w.sees(&n, "comments", &c), "the child, by list");
@@ -220,7 +227,11 @@ fn a_secret_field_of_a_published_kind_stays_hidden() {
     ));
     let (n, _live) = neighbour(&w);
     let page = w.page(&n, "messages").expect("a page");
-    let record = page.records.iter().find(|r| r.id == m).expect("the record is read");
+    let record = page
+        .records
+        .iter()
+        .find(|r| r.id == m)
+        .expect("the record is read");
     assert!(
         record.values.iter().any(|v| v.text == "hello"),
         "the published record is whole"
