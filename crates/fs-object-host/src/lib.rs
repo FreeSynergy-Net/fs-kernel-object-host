@@ -14,6 +14,7 @@ mod changes;
 mod declare;
 mod failure;
 mod feed;
+mod form_entries;
 mod format_chars;
 mod handler;
 mod history_kinds;
@@ -54,6 +55,7 @@ pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
 pub use self::declare::{
     audience_for, audience_of, declaration_of, declaration_under, facts_of, facts_under,
 };
+pub use self::form_entries::derived_forms;
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;
 pub use self::host_offers::{

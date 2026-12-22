@@ -89,3 +89,16 @@ fn a_form_named_twice_is_listed_once() {
         .expect("reads");
     assert_eq!(kinds[0].forms.iter().filter(|f| **f == listed).count(), 1);
 }
+
+#[test]
+fn a_kind_without_forms_key_derives_no_entry_and_a_listed_one_derives_its_entry() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    assert_eq!(fs_object_host::derived_forms(&root.to_string()).len(), 0);
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
+    let entries = fs_object_host::derived_forms(&root.to_string());
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["name"], "rows");
+    assert_eq!(entries[0]["version"], "1.0.0");
+    assert_eq!(entries[0]["type"], "Recipe");
+    assert!(entries[0]["fields"]["recipeYield"].is_string());
+}
