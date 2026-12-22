@@ -10,10 +10,10 @@ use fs_kernel_interfaces::module::{
     Allowed, Ask, Context, Denied, HiddenReason, READ_COMMAND, RightsRules,
 };
 use fs_kernel_rights::RightsCatalog;
-use fs_types::PersonRef;
+use fs_types::{BasicType, PersonRef};
 
-use crate::StartProblem;
 use crate::start::problem;
+use crate::{HostedKind, StartProblem};
 
 /// The rule a package's sheet named, made for the installation owner.
 pub struct HostRights {
@@ -42,12 +42,23 @@ impl HostRights {
 }
 
 impl HostRights {
+    /// The same rule as it stands under `policy`: with the read link of a neighbour let through where a policy runs and a rule publishes
+    /// (`published`), else unchanged.
+    #[must_use]
+    pub(crate) fn under(self, policy: &crate::sees::Policy) -> Self {
+        if !policy.is_open() && policy.sees().publishes() {
+            self.for_neighbours()
+        } else {
+            self
+        }
+    }
+
     /// The same rule, with the read link of a neighbour module let through the READ word: for that seat only (the door-made
     /// `fs_rpc::NeighbourMark` seat) `form.read` is yes and no field is hidden by the named rule; every other word and every other sender
     /// is the named rule. Which records the seat sees is `sees`' say (a `published` source), asked on every read path. Apply it only where
     /// a policy runs: with none, every record reads open.
     #[must_use]
-    pub fn for_neighbours(self) -> Self {
+    fn for_neighbours(self) -> Self {
         Self {
             rules: Box::new(NeighbourSeat { inner: self.rules }),
         }
@@ -118,4 +129,14 @@ impl RightsRules for NeighbourSeat {
         }
         self.inner.hidden(who, record, field)
     }
+}
+
+/// The names of the fields of the basic type `secret` of every hosted kind.
+pub(crate) fn secret_fields(kinds: &[HostedKind]) -> BTreeSet<String> {
+    kinds
+        .iter()
+        .flat_map(|k| k.kind.description().fields.iter())
+        .filter(|f| f.basic == BasicType::Secret)
+        .map(|f| f.name.clone())
+        .collect()
 }
