@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use fs_kernel_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use fs_objects::{By, Envelope, ObjectId, OpenOptions, Store, StoredObject, TursoStore, Write};
-use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 
 use super::{Reader, Sees, SeesLimits, SeesSource, Session, Through};
 

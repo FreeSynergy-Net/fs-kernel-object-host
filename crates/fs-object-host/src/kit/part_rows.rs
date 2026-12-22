@@ -10,7 +10,7 @@ use fs_kernel_interfaces::module::{Applied, Refusal, RevisionToken};
 use fs_rpc::handled::Parts as _;
 
 use fs_kernel_interfaces::object::{CheckedName as _, Command, CommandKey, KindName};
-use fs_types::Utc;
+use fs_kernel_types::Utc;
 
 use super::Line;
 use super::word_rows::required_args;

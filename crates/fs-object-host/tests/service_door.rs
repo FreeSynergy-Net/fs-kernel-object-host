@@ -13,8 +13,8 @@ use fs_kernel_interfaces::object::{
     Budget, CheckedName as _, CommandKey, DEPTH, Frame, Permit, Permits, ProfileRef, Reply,
     SECONDS, STEPS,
 };
+use fs_kernel_types::Utc;
 use fs_rpc::{AiReaderProfile, Caller, Ports, START_COMMAND, Shipped};
-use fs_types::Utc;
 use support::samples::service_of;
 use support::*;
 
@@ -29,7 +29,7 @@ impl Permits for Profiles {
     }
 }
 
-fn ports(person: &fs_types::PersonRef) -> Ports {
+fn ports(person: &fs_kernel_types::PersonRef) -> Ports {
     let budget = Budget::of([(STEPS, 100), (DEPTH, 5), (SECONDS, 3600)]);
     let keys = [format!("{KEY}.create"), START_COMMAND.to_owned()]
         .into_iter()

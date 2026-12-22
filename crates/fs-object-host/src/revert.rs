@@ -6,8 +6,8 @@
 
 use fs_kernel_interfaces::module::{Applied, ClearedRevert, Refusal, StepRef, kinds};
 use fs_kernel_service_kit::change::{Seen, change_ref};
+use fs_kernel_types::PersonRef;
 use fs_objects::{ActivityId, Outcome, Store};
-use fs_types::PersonRef;
 
 use crate::by::by_of;
 use crate::failure::of_error;

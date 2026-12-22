@@ -16,10 +16,10 @@ use fs_kernel_interfaces::module::{
 };
 use fs_kernel_interfaces::object::Handlers;
 use fs_kernel_service_kit::feed::Feeds;
+use fs_kernel_types::{BasicValue as _, PersonRef, Utc};
 use fs_objects::Store;
 use fs_record_words::RecordWord;
 use fs_rpc::handled::Parts;
-use fs_types::{BasicValue as _, PersonRef, Utc};
 
 use crate::by::by_of;
 use crate::changes::changes_of;

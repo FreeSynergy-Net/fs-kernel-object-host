@@ -11,10 +11,10 @@ use fs_kernel_interfaces::module::{Actor, Applied, CommandFacts, Declaration, Re
 use fs_kernel_interfaces::object::{
     CheckedName as _, Command, CommandKey, Handler, Keyed, KindName, Reply, Stamped,
 };
+use fs_kernel_types::{BasicType, FieldDescription, PartName, TypeDescription, Utc};
 use fs_object_host::{HostUnit, Natives, ObjectHost, facts_of, shipped_words};
 use fs_objects::{By, Envelope, ObjectId, Store as _, StoredObject, TursoStore};
 use fs_record_words::{Fields, RecordUnit as _, Write, WriteKind};
-use fs_types::{BasicType, FieldDescription, PartName, TypeDescription, Utc};
 use serde_json::json;
 use support::*;
 

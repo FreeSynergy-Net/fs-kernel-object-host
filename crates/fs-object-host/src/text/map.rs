@@ -2,7 +2,7 @@
 //!
 //! Pattern: Value object (the form the host holds and compares; `Translated<V>` is its AS2 shape). Deviation: none.
 
-use fs_types::{
+use fs_kernel_types::{
     BasicValue as _, Language, LanguageChain, Line, MultilineText, Prose, Text, Translated,
 };
 use serde_json::{Map, Value};

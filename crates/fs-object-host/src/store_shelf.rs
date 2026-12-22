@@ -13,9 +13,9 @@ use std::sync::Arc;
 
 use fs_kernel_interfaces::module::{Refusal, kinds};
 use fs_kernel_interfaces::object::KindName;
+use fs_kernel_types::CheckedName as _;
 use fs_objects::{By, Envelope, Query, Store, StoredObject, Write as StoreWrite};
 use fs_record_words::Fields;
-use fs_types::CheckedName as _;
 
 use crate::failure::of_error;
 use crate::map::{content_of, fields_of};

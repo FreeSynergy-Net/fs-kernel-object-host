@@ -6,8 +6,8 @@
 use std::io;
 use std::sync::Arc;
 
+use fs_kernel_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use fs_objects::{ObjectId, OpenOptions, Store, TursoStore};
-use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 
 use crate::sees::GroupRights;
 use crate::{HostService, JsonSheet, ObjectHost, StartProblem};

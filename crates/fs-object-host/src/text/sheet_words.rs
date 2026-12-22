@@ -4,7 +4,7 @@
 //! plain `Text` / `MultilineText`. Everything that maps a sheet word to a text kind stands here; nothing else in the host names them.
 //! Deviation: none.
 
-use fs_types::BasicType;
+use fs_kernel_types::BasicType;
 use serde_json::Value;
 
 use super::{TextField, TextKind, TextLimits};

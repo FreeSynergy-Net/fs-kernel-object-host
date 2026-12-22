@@ -4,8 +4,8 @@
 //! owner is the installation owner (a new record belongs to it). A step of a run makes the unit repeat-safe.
 
 use fs_kernel_interfaces::module::{Caller, Context, Initiator, StepRef};
+use fs_kernel_types::PersonRef;
 use fs_objects::{By, Origin};
-use fs_types::PersonRef;
 
 /// The actor text of a connection; a context that is no connection has none.
 pub(crate) fn actor_of(cx: &Context) -> String {

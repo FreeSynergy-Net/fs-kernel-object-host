@@ -22,7 +22,7 @@ fn ts7_the_tag_is_canonical_before_the_key() {
     assert_eq!(
         text_codec::key_of(
             "title",
-            Some(&fs_types::BasicValue::parse("de-de").unwrap())
+            Some(&fs_kernel_types::BasicValue::parse("de-de").unwrap())
         ),
         "title#de-DE"
     );

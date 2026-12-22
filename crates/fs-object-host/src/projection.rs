@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use fs_types::{BasicType, CheckedName as _};
+use fs_kernel_types::{BasicType, CheckedName as _};
 use serde_json::Value;
 
 use crate::limits::reason;

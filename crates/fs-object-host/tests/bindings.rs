@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use fs_kernel_interfaces::object::{CheckedName as _, KindName};
+use fs_kernel_types::{CommandWord, WorkflowName};
 use fs_object_host::{Binding, BindingConflict, Bindings};
-use fs_types::{CommandWord, WorkflowName};
 
 fn kind(n: &str) -> KindName {
     KindName::parse(n).expect("a kind")

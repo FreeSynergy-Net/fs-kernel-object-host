@@ -11,8 +11,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_types::BasicType;
 use fs_record_words::{Fields, ReadOnly, ResolvedKind, checked_fields, require_complete};
-use fs_types::BasicType;
 
 use super::read::{SampleRecord, SampleSet};
 use super::{Sampling, confined_sample_file};

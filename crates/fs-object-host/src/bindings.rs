@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fs_kernel_interfaces::object::KindName;
-use fs_types::{CommandWord, WorkflowName};
+use fs_kernel_types::{CommandWord, WorkflowName};
 
 /// Pattern: Value Object - the workflow `workflow` is bound to the word `word` of the kind `kind` (and every kind below it).
 #[derive(Clone, Debug, PartialEq, Eq)]

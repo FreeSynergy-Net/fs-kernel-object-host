@@ -7,8 +7,8 @@
 //! revision, `expect`, unit, undo, trash, restore and purge. Every generic path (the words' checks, `sees`, the answer, the sample start)
 //! goes through here; a raw `field#tag` is never a field name on the wire or in a door argument. Deviation: none.
 
+use fs_kernel_types::{BasicValue as _, Language};
 use fs_objects::IndexFields;
-use fs_types::{BasicValue as _, Language};
 
 use super::TextMap;
 use crate::limits::TEXT_KEY_SEP;

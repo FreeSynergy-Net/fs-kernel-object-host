@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use fs_kernel_interfaces::module::{Refusal, kinds};
+use fs_kernel_types::Utc;
 use fs_objects::{Query, StoredObject};
-use fs_types::Utc;
 
 use super::{HostUnit, LIST_PAGE_MAX, Running};
 use crate::failure::of_error;

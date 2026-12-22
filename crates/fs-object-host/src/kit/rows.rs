@@ -4,9 +4,9 @@
 //! it proves in its name; the hand-written rows of the sources (windows, cycles, ceilings per seat) live in `tests/`.
 
 use fs_kernel_interfaces::module::{ChangesQuery, ModuleRead as _, kinds};
+use fs_kernel_types::{BasicType, BasicValue as _};
 use fs_record_words::RecordUnit as _;
 use fs_rpc::handled::Parts as _;
-use fs_types::{BasicType, BasicValue as _};
 
 use super::Line;
 use super::part_rows;

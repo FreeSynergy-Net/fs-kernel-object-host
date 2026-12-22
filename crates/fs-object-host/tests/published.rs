@@ -9,7 +9,7 @@ use fs_kernel_interfaces::module::{
     Actor, Ask, Caller, Connection, Context, ModuleRead as _, READ_COMMAND,
 };
 use fs_kernel_interfaces::object::ProfileRef;
-use fs_types::Utc;
+use fs_kernel_types::Utc;
 use support::sees::*;
 
 /// The seat the door makes: a bot in the reserved run on a LIVING connection (keep the connection while the seat is used).

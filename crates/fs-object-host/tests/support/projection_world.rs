@@ -10,11 +10,11 @@ use fs_kernel_interfaces::module::{
 use fs_kernel_interfaces::object::{
     CheckedName as _, Command, CommandKey, Handler, Keyed, KindName, Reply, Stamped,
 };
+use fs_kernel_types::Utc;
 use fs_object_host::{
     HostUnit, JsonSheet, Match, Natives, ObjectHost, PageSource, facts_of, shipped_words,
 };
 use fs_objects::{By, Envelope, ObjectId, Store as _, StoredObject, TursoStore, Write};
-use fs_types::Utc;
 use serde_json::{Value, json};
 
 /// What the probe native asks the unit (set by the test after it put its records), and what it says back (as the refusal detail).
@@ -91,7 +91,7 @@ impl PageSource for Computed {
 
 pub fn kind_named() -> fs_record_words::ResolvedKind {
     let mut kind = fs_record_words::ResolvedKind::new(description())
-        .naming(fs_types::PartName::parse("title").unwrap())
+        .naming(fs_kernel_types::PartName::parse("title").unwrap())
         .expect("the field exists");
     for word in ["create", "update", "delete", "restore", "purge"] {
         kind = kind.joining(word);

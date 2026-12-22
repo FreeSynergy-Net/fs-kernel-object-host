@@ -5,9 +5,9 @@
 use std::sync::Arc;
 
 use fs_kernel_interfaces::module::Declaration;
+use fs_kernel_types::{BasicValue as _, PersonRef};
 use fs_objects::Store;
 use fs_record_words::RecordWord;
-use fs_types::{BasicValue as _, PersonRef};
 
 use crate::sees::Policy;
 use crate::{HostRights, HostUnit, HostedKind, Natives, ObjectHost, PartLimits, StartProblem};

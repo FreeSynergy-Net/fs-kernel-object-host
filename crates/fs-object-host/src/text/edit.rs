@@ -7,7 +7,7 @@
 //! M2 the ceilings of [`TextLimits`]. M3 an empty map is refused. M7 an edit writes only the languages it carries; a language goes
 //! away only by an explicit EMPTY value (`de = ""`, the argument `field.de` with no text), never by being left out.
 
-use fs_types::{BasicValue as _, Language, TypeProblem};
+use fs_kernel_types::{BasicValue as _, Language, TypeProblem};
 
 use super::{TextKind, TextLimits, TextMap};
 
