@@ -8,10 +8,13 @@ Version = tag.
 - Added (route B, an owned field with `read_only = true`): a plain `create`/`update` that carries the field is refused (`read-only-field`); the native words of a hybrid module write its parts through `HostUnit::create_with_parts`, `add_part` and `set_part` (each ONE undo unit with the parent, same checks and cap; `Added` is the answer).
 - Owned parts, fixes: a purge of the parent also purges the parts earlier updates dropped (the parent's index `dropped_parts`); every id a parent lists is checked to be a part of this kind owned by this parent (`part_of`), anything else refuses the write (`unknown-record`) and is never deleted.
 - Fixed: `JsonSheet` reads the `choices` of a field (it ignored them, so a `choice` field of a sheet was checked against an empty list).
+## 0.3.0
+
 - Added: `ObjectHost::start_with` (a hybrid module hands in the handlers of its own words) and `with_natives`; reason words `NATIVE_UNDECLARED`, `DECLARED_WITHOUT_HANDLER`, `KEY_TAKEN` in `limits::reason`; rows in `tests/hybrid.rs`. Every native handler runs under the secret floor (`SecretArgs`, decorator `Floored`: a secret VALUE as an argument is refused before the native runs); a native word whose declared parameters name a secret field does not start (`host.start.native-secret-param`); `Natives`/`DeclaredParam` (what a hybrid module hands in), `JsonSheet::declared_params`.
 - Changed (behaviour): a word the sheet declares that no handler answers refuses the start (`host.start.declared-without-handler`), also for a host of sheets only. The next release is 0.3.0, not a patch.
 
 - Additive: `HostOffers` (an `OffersSource` over the hosted kinds: each joined word offered with the workflow its binding names, locked with the reason of the seat's `SeatLocks`, absent when the kind does not join it), the ports `WorkflowBindings` (bindings + extends graph, given to the host at start; `StaticBindings` is the fixed one) and `SeatLocks` (built by the door per seat; `NoLocks`). The sheet names no workflow; a conflict between two nearest bindings is shown locked (`host.offers.binding-conflict`). Not yet wired into the door or the binary. Pins: the rpc family 0.13.0. The fake unit of `fs-record-words` is a dev-dependency.
+- Changed (behaviour): the release is 0.3.0 because a word that the sheet declares and no handler answers refuses the start, and a command that carries an argument for a `secret` field is refused at the host door (see the lines above and `tests/secret_through_host.rs`). Pins of this release: the rpc family, `fs-objects`, `fs-types` and interfaces as in `crates/fs-object-host/Cargo.toml` (to be set to the 0.14.0 family and `fs-objects` 0.5.1 before the tag).
 
 ## 0.2.0
 
