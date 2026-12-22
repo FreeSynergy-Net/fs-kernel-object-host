@@ -41,6 +41,8 @@ pub use self::sheet::{JsonSheet, SheetSource};
 pub use self::shelf::{
     Layer, LayeredRecord, RecordName, RecordShelf, ShelfFuture, ShippedShelf, Source, Sourced,
 };
-pub use self::start::{HostedKind, StartProblem, handlers_of, shipped_words, with_natives};
+pub use self::start::{
+    DeclaredParam, HostedKind, Natives, StartProblem, handlers_of, shipped_words, with_natives,
+};
 pub use self::store_shelf::StoreShelf;
 pub use self::unit::HostUnit;

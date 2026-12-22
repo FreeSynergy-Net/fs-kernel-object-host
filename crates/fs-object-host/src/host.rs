@@ -15,7 +15,7 @@ use fs_kernel_interfaces::module::{
     Applied, Blob, ChangeFeed, ChangePage, ChangesQuery, ClearedRevert, Context, Declaration,
     FeedBreak, ModuleRead, Page, PageQuery, Refusal, RightsRules, StepRef, kinds,
 };
-use fs_kernel_interfaces::object::{Handler, Handlers};
+use fs_kernel_interfaces::object::Handlers;
 use fs_kernel_service_kit::feed::Feeds;
 use fs_objects::Store;
 use fs_record_words::RecordWord;
@@ -27,7 +27,9 @@ use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
-use crate::{HostRights, HostUnit, HostedKind, StartProblem, handlers_of, with_natives};
+use crate::{
+    HostRights, HostUnit, HostedKind, Natives, SecretArgs, StartProblem, handlers_of, with_natives,
+};
 
 /// Pattern: Strategy (`Parts`) - the parts of the object host.
 pub struct ObjectHost {
@@ -63,7 +65,7 @@ impl ObjectHost {
             declared,
             kinds,
             words,
-            Vec::new(),
+            Natives::none(),
         )
     }
 
@@ -81,9 +83,15 @@ impl ObjectHost {
         declared: Declaration,
         kinds: Vec<HostedKind>,
         words: &[Arc<dyn RecordWord<HostUnit>>],
-        natives: Vec<Box<dyn Handler<HostUnit>>>,
+        natives: Natives,
     ) -> Result<Self, StartProblem> {
-        let handlers = with_natives(handlers_of(&kinds, words, &rights)?, natives, &declared)?;
+        let secrets = SecretArgs::from_kinds(&kinds);
+        let handlers = with_natives(
+            handlers_of(&kinds, words, &rights)?,
+            natives,
+            &declared,
+            &secrets,
+        )?;
         let rights = rights.guarding(secret_fields(&kinds));
         Ok(Self {
             provider: provider.into(),

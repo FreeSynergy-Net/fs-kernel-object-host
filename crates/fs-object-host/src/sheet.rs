@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use crate::limits::reason;
 use crate::start::problem;
-use crate::{HostedKind, StartProblem};
+use crate::{DeclaredParam, HostedKind, StartProblem};
 
 /// Pattern: Port - where the kinds a host serves come from.
 pub trait SheetSource {
@@ -56,6 +56,29 @@ fn bad(says: &'static str, kind: &str, detail: &str) -> StartProblem {
 }
 
 impl JsonSheet {
+    /// Every parameter the sheet declares for a command, by command key and path (a hybrid module hands the ones of its native words to
+    /// the start check, [`crate::Natives::of`]). Text that is not the emitted JSON gives none: the kinds of the sheet refuse it first.
+    #[must_use]
+    pub fn declared_params(&self) -> Vec<DeclaredParam> {
+        let Ok(sheet) = serde_json::from_str::<Value>(&self.commands) else {
+            return Vec::new();
+        };
+        let commands = sheet.get("commands").and_then(Value::as_array);
+        commands
+            .into_iter()
+            .flatten()
+            .filter_map(|c| Some((c.get("capability")?.as_str()?, c.get("params")?.as_array()?)))
+            .flat_map(|(key, params)| {
+                params.iter().filter_map(move |p| {
+                    Some(DeclaredParam {
+                        key: key.into(),
+                        path: p.get("path")?.as_str()?.into(),
+                    })
+                })
+            })
+            .collect()
+    }
+
     /// The forms of the sheet. Empty text is a module with no `forms.json` (allowed: no forms); text that does not parse is NO START,
     /// with the reason word (the shell prints it), never a silent "no forms".
     fn forms_value(&self) -> Result<Value, StartProblem> {

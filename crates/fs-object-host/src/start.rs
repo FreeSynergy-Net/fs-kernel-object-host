@@ -7,12 +7,12 @@
 use std::fmt;
 use std::sync::Arc;
 
-use fs_kernel_interfaces::module::Declaration;
-use fs_kernel_interfaces::object::{Handler, Handlers, Keyed};
+use fs_kernel_interfaces::module::{Applied, Declaration, Refusal, kinds};
+use fs_kernel_interfaces::object::{Handler, Handlers, Keyed, Reply, Stamped};
 use fs_record_words::{RecordWord, ResolvedKind, record_words};
 
 use crate::limits::reason;
-use crate::{HostRights, HostUnit, WordHandler};
+use crate::{HostRights, HostUnit, SecretArgs, WordHandler};
 
 /// One kind the host serves: the key its commands start with, its resolved description and the field that names a record.
 #[derive(Clone)]
@@ -94,25 +94,96 @@ pub fn shipped_words() -> Vec<Arc<dyn RecordWord<HostUnit>>> {
         .collect()
 }
 
-/// Adds the native handlers of a hybrid module (a module that serves hosted kinds AND words of its own) to `handlers`, then checks that
-/// the handlers and `declared` say the same (fail closed): a native key that a shared word already holds does not start
-/// (`host.start.key-taken`), a native handler the sheet does not declare does not start, and a declared word with no handler does not
-/// start. With no natives this is the check of a host of sheets only.
+/// One parameter a sheet declares for a command: the command key and the argument path as the sheet spells it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeclaredParam {
+    /// The command key (`group.nesting.request`).
+    pub key: String,
+    /// The path of the argument.
+    pub path: String,
+}
+
+/// The native part of a hybrid module: the handlers of the words it answers itself and the parameters the sheet declares for them.
+/// Pattern: Parameter Object (what a hybrid module hands in at start).
+#[derive(Default)]
+pub struct Natives {
+    handlers: Vec<Box<dyn Handler<HostUnit>>>,
+    params: Vec<DeclaredParam>,
+}
+
+impl Natives {
+    /// No native word: a host of sheets only.
+    #[must_use]
+    pub fn none() -> Self {
+        Self::default()
+    }
+
+    /// These handlers, whose declared parameters are `params`.
+    #[must_use]
+    pub fn of(handlers: Vec<Box<dyn Handler<HostUnit>>>, params: Vec<DeclaredParam>) -> Self {
+        Self { handlers, params }
+    }
+}
+
+/// Pattern: Decorator - a native handler under the secret floor: a command that carries the VALUE of a `secret` field as an argument is
+/// refused before the native word runs (the same refusal as the shared words), so no word of a hybrid module can take a secret value
+/// through the host. Natives get ids; typed secret input goes through its own sink.
+struct Floored {
+    inner: Box<dyn Handler<HostUnit>>,
+    secrets: SecretArgs,
+}
+
+impl Keyed for Floored {
+    fn key(&self) -> &str {
+        self.inner.key()
+    }
+}
+
+impl Handler<HostUnit> for Floored {
+    fn run<'a>(&'a self, state: &'a HostUnit, sent: &'a Stamped) -> Reply<'a, Applied> {
+        if self.secrets.carries_command(sent) {
+            return Box::pin(async {
+                Err(Refusal::saying(
+                    &kinds::BAD_ARGUMENTS,
+                    "secret-through-host",
+                ))
+            });
+        }
+        self.inner.run(state, sent)
+    }
+}
+
+/// Adds the native handlers of a hybrid module to `handlers`, each one under the secret floor, then checks that the handlers and
+/// `declared` say the same (fail closed): a native key that a shared word already holds does not start (`host.start.key-taken`), a native
+/// handler the sheet does not declare does not start, a native word whose declared parameters name a `secret` field does not start, and
+/// a declared word with no handler does not start. With no natives this is the check of a host of sheets only.
 ///
 /// # Errors
-/// [`StartProblem`]: one of the three cases above.
+/// [`StartProblem`]: one of the cases above.
 pub fn with_natives(
     mut handlers: Handlers<HostUnit>,
-    natives: Vec<Box<dyn Handler<HostUnit>>>,
+    natives: Natives,
     declared: &Declaration,
+    secrets: &SecretArgs,
 ) -> Result<Handlers<HostUnit>, StartProblem> {
-    for native in natives {
+    for native in natives.handlers {
         let key = native.key().to_owned();
-        if declared.get(&key).is_none() {
+        let Some(facts) = declared.get(&key) else {
             return Err(problem(reason::NATIVE_UNDECLARED, NATIVE, &key));
+        };
+        if let Some(param) = natives
+            .params
+            .iter()
+            .find(|p| p.key == key && secrets.names_secret(&facts.kind, &p.path))
+        {
+            return Err(problem(reason::NATIVE_SECRET_PARAM, NATIVE, &param.path));
         }
+        let floored = Floored {
+            inner: native,
+            secrets: secrets.clone(),
+        };
         handlers
-            .register(native)
+            .register(Box::new(floored))
             .map_err(|_| problem(reason::KEY_TAKEN, NATIVE, &key))?;
     }
     if let Some(key) = declared.keys().find(|key| handlers.get(key).is_none()) {

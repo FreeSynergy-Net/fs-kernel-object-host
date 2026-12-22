@@ -4,7 +4,7 @@ Version = tag.
 
 ## Unreleased
 
-- Added: `ObjectHost::start_with` (a hybrid module hands in the handlers of its own words) and `with_natives`; reason words `NATIVE_UNDECLARED`, `DECLARED_WITHOUT_HANDLER`, `KEY_TAKEN` in `limits::reason`; rows in `tests/hybrid.rs`.
+- Added: `ObjectHost::start_with` (a hybrid module hands in the handlers of its own words) and `with_natives`; reason words `NATIVE_UNDECLARED`, `DECLARED_WITHOUT_HANDLER`, `KEY_TAKEN` in `limits::reason`; rows in `tests/hybrid.rs`. Every native handler runs under the secret floor (`SecretArgs`, decorator `Floored`: a secret VALUE as an argument is refused before the native runs); a native word whose declared parameters name a secret field does not start (`host.start.native-secret-param`); `Natives`/`DeclaredParam` (what a hybrid module hands in), `JsonSheet::declared_params`.
 - Changed (behaviour): a word the sheet declares that no handler answers refuses the start (`host.start.declared-without-handler`), also for a host of sheets only. The next release is 0.3.0, not a patch.
 
 ## 0.2.0
