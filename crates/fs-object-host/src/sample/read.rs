@@ -1,7 +1,7 @@
 //! `samples.toml` as a list of sample records.
 //!
 //! Pattern: Parse, don't validate - the TOML text becomes records whose values are texts by field name, or nothing. The shape (the
-//! import format, TOML): optional `source = "<module>.sample"`, then one table array per kind, named by the KIND KEY of the sheet
+//! import format, TOML): optional `source = "<module>.sample"`, optional `people = ["ann"]` (the sample people; a kind cannot be called `people`), then one table array per kind, named by the KIND KEY of the sheet
 //! (`[[recipe]]`); each record has an `id` (its stable name in the set, never a field) and fields. A value is a text, a number, a
 //! boolean or a date (one text each), a list of them (several values), a list of tables (the parts of an owned field, each part
 //! its fields) or `{ file = "<name>" }` (a file of `samples/`, the bytes of a blob field). Anything else is refused.
@@ -26,6 +26,8 @@ pub(crate) struct SampleRecord {
 /// The records of one `samples.toml`, in file order per kind.
 pub(crate) struct SampleSet {
     pub(crate) source: Option<String>,
+    /// The sample people of the set (`people = ["ann"]`): the only persons a sample record may name.
+    pub(crate) people: Vec<String>,
     pub(crate) records: Vec<SampleRecord>,
 }
 
@@ -68,6 +70,7 @@ impl SampleSet {
             .map_err(|e: toml::de::Error| shape("", e.message()))?;
         let mut set = Self {
             source: None,
+            people: Vec::new(),
             records: Vec::new(),
         };
         for (key, value) in root {
@@ -76,6 +79,13 @@ impl SampleSet {
                     return Err(shape("", "source"));
                 };
                 set.source = Some(source);
+                continue;
+            }
+            if key == "people" {
+                let Some(names) = texts_of(&value) else {
+                    return Err(shape("", "people"));
+                };
+                set.people = names;
                 continue;
             }
             let Value::Array(entries) = value else {

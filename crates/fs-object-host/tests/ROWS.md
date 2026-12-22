@@ -56,5 +56,9 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | P-6 | the path checks come before the blob word, also through the start | sample_paths.rs `p6_...` | covered (built) |
 | S-9 | a sample value for a `secret` field is refused `host.sample.secret`; without it the record starts | sample_secret.rs `s9_...`, fixture `modules/keys` | covered (built) |
 | H-1 | the package root (`<modules>/<module>/`, the same for data-only and hybrid: a hybrid's `sheet/` is that root once installed) is where `samples.toml` is read; a broken `samples.toml` beside the package folder is never read | sample_paths.rs `h1_...` | covered (built) |
+| S-a0 | read-only AND required link fields (`author`, `context`, `sent`) of a sample row are set once by the sample start and shown | sample_links.rs `s_a0_...`, fixture `modules/chat` | covered (built) |
+| S-a | a reference to a Person in a sample row may only name a sample person (`people = [..]`) of the SAME set: a real id, an unknown name, no `people` are refused `host.sample.person` | sample_links.rs `s_a_...` | covered (built) |
+| S-b | a door create naming the read-only fields is refused; also on the SAME host object after a sample start, each read-only field alone (the once-stored lock never leaks out of the start) | sample_links.rs `s_b_...` | covered (built) |
+| S-c | the rows stay sample rows (update refused `shipped-layer`), an own record lives on the own layer, no `samples.toml` = no rows | sample_links.rs `s_c_...` | covered (built) |
 
 Not testable without a change in src/: a Run-origin sender (`in_run`) on the shared words (the `Audience::not_ai()` card needs it).

@@ -1,0 +1,87 @@
+{
+  "commands": [],
+  "contract": "chat",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of the sample rows: do not edit",
+  "kinds": [
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        }
+      ],
+      "kind": "conversations",
+      "label": "x.conversations",
+      "names": "title",
+      "object": "Conversation",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
+    },
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.body",
+          "name": "body",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.context",
+          "name": "context",
+          "read_only": true,
+          "required": true,
+          "target": "Conversation"
+        },
+        {
+          "basic": "reference",
+          "label": "x.author",
+          "name": "author",
+          "read_only": true,
+          "required": true,
+          "target": "Person"
+        },
+        {
+          "basic": "dateTime",
+          "label": "x.sent",
+          "name": "sent",
+          "read_only": true,
+          "required": true
+        }
+      ],
+      "kind": "messages",
+      "label": "x.messages",
+      "names": "body",
+      "object": "Message",
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
+    }
+  ],
+  "module": "chat",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

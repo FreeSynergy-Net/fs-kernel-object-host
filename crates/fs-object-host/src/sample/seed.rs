@@ -31,6 +31,46 @@ fn refused(record: &SampleRecord, why: &Refusal) -> StartProblem {
     )
 }
 
+/// The target type of a reference field that names a person (a fact of the standard; the sheet says the target of each field).
+const PERSON_TARGET: &str = "Person";
+
+/// `fields` with every reference to a person turned into the id of the sample person it names.
+/// A person that is not a sample person of the set (a real account, an id, a typo) is refused: a sample never speaks for a real person.
+fn with_sample_people(
+    kind: &ResolvedKind,
+    fields: &Fields,
+    set: &SampleSet,
+    sampling: &Sampling,
+    record: &SampleRecord,
+) -> Result<Fields, StartProblem> {
+    let mut out = fields.clone();
+    for (name, texts) in &mut out {
+        let names_person = kind
+            .description()
+            .find_field(name)
+            .is_some_and(|f| f.basic == BasicType::Reference && f.target == PERSON_TARGET);
+        if !names_person {
+            continue;
+        }
+        for text in texts.iter_mut() {
+            let id = set
+                .people
+                .contains(text)
+                .then(|| sampling.person_id(text))
+                .flatten()
+                .ok_or_else(|| {
+                    problem(
+                        reason::SAMPLE_PERSON,
+                        &record.kind,
+                        &format!("{}.{name}", record.name),
+                    )
+                })?;
+            *text = format!("urn:uuid:{id}");
+        }
+    }
+    Ok(out)
+}
+
 /// The first field of `fields` that is a `secret` of `kind`.
 fn secret_in(kind: &ResolvedKind, fields: &Fields) -> bool {
     fields.keys().any(|name| {
@@ -67,7 +107,7 @@ impl ObjectHost {
         let sampling = Arc::new(Sampling::new(module));
         for record in &set.records {
             let hosted = Self::hosted_of(self.hosted(), record)?;
-            self.create_sample(&sampling, hosted, record)?;
+            self.create_sample(&sampling, set, hosted, record)?;
         }
         Ok(())
     }
@@ -99,6 +139,7 @@ impl ObjectHost {
     fn create_sample(
         &self,
         sampling: &Arc<Sampling>,
+        set: &SampleSet,
         hosted: &HostedKind,
         record: &SampleRecord,
     ) -> Result<(), StartProblem> {
@@ -109,6 +150,18 @@ impl ObjectHost {
         if secret_in(kind, &record.fields) {
             return Err(secret(&record.name));
         }
+        let parts: Vec<(String, Fields)> = record
+            .parts
+            .iter()
+            .map(|(field, values)| {
+                let part = composed.iter().find(|c| c.field == *field);
+                match part {
+                    Some(c) => with_sample_people(&c.part, values, set, sampling, record)
+                        .map(|v| (field.clone(), v)),
+                    None => Ok((field.clone(), values.clone())),
+                }
+            })
+            .collect::<Result<_, _>>()?;
         for (field, values) in &record.parts {
             let part = composed.iter().find(|c| c.field == *field).ok_or_else(|| {
                 problem(
@@ -127,7 +180,11 @@ impl ObjectHost {
         {
             return Err(problem(reason::SAMPLE_VALUE, &record.kind, &record.name));
         }
-        let checked = checked_fields(kind, &record.fields, ReadOnly::Refused)
+        // ONLY here (a private step of the sample start, reachable from no word of the door) a read-only field may be set once: the
+        // sample rows of a hybrid module have read-only link fields (author, context, sent) that only its natives write. Types,
+        // `require_complete` and the secret floor stay; a person is only a sample person of this set.
+        let named = with_sample_people(kind, &record.fields, set, sampling, record)?;
+        let checked = checked_fields(kind, &named, ReadOnly::OnceStored)
             .map_err(|why| refused(record, &why))?;
         // A composed field is filled by its parts when the parent is written (the plan puts their ids in); the whole state is asked
         // with a stand-in for it, and the plan itself refuses a required field with no part.
@@ -139,7 +196,7 @@ impl ObjectHost {
         }
         require_complete(kind, &whole).map_err(|why| refused(record, &why))?;
         sampling.begin(&hosted.key, &record.name);
-        futures_executor::block_on(unit.create_with_parts(checked, record.parts.clone()))
+        futures_executor::block_on(unit.create_with_parts(checked, parts))
             .map(|_| ())
             .map_err(|why| refused(record, &why))
     }

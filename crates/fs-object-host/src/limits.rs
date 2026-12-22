@@ -71,6 +71,8 @@ pub mod reason {
     pub const SAMPLE_REFUSED: &str = "host.sample.refused";
     /// A sample record names a value of a `secret` field (a secret never travels through the host).
     pub const SAMPLE_SECRET: &str = "host.sample.secret";
+    /// A sample record names a person that is no sample person of its set (a real account is never named by a sample).
+    pub const SAMPLE_PERSON: &str = "host.sample.person";
     /// A sample record names a file that is not INSIDE `samples/` of the package (absolute, `..`, a link that leads out).
     pub const SAMPLE_PATH: &str = "host.sample.path-escapes";
     /// A sample record names a file that is not there.

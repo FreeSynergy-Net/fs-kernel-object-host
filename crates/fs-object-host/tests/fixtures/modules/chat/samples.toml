@@ -1,0 +1,14 @@
+# Test fixture: sample set of a hybrid-like module whose kinds have read-only, required link fields.
+source = "chat.sample"
+people = ["ann"]
+
+[[conversations]]
+id = "lunch"
+title = "Lunch"
+
+[[messages]]
+id = "hello"
+body = "Hello"
+context = "urn:uuid:01900000-0000-7000-8000-0000000000c1"
+author = "ann"
+sent = "2026-12-01T10:00:00Z"

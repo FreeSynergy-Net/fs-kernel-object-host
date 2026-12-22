@@ -62,6 +62,11 @@ impl Sampling {
         derive(&[&self.module, &now.kind, &now.name])
     }
 
+    /// The id of the sample person `name` of this set: derived, so it names no real account (those are random ids).
+    pub(crate) fn person_id(&self, name: &str) -> Option<ObjectId> {
+        derive(&[&self.module, "person", name])
+    }
+
     /// The id of the part at `index` of `field` of the record being made.
     pub(crate) fn part_id(&self, field: &str, index: usize) -> Option<ObjectId> {
         let pending = self.pending.lock().ok()?;

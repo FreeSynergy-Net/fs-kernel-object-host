@@ -1,0 +1,6 @@
+[
+  { "name": "messages", "version": "1.0.0", "type": "Message",
+    "map": { "items": "Message", "label": "body", "columns": ["sent"] }, "fields": { "body": "text" } },
+  { "name": "conversations", "version": "1.0.0", "type": "Conversation",
+    "map": { "items": "Conversation", "label": "title", "columns": [] }, "fields": { "title": "text" } }
+]
