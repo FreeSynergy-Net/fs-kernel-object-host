@@ -26,6 +26,7 @@ mod part_plan;
 mod parts;
 mod revert;
 mod rights;
+mod sample;
 mod secret_args;
 mod service;
 mod sheet;
@@ -42,9 +43,12 @@ pub use self::host::ObjectHost;
 pub use self::host_offers::{
     BINDING_CONFLICT, HostOffers, NoLocks, SeatLocks, StaticBindings, WorkflowBindings,
 };
-pub use self::limits::{PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SHEET_FILE_MAX, reason};
+pub use self::limits::{
+    PARTS_DEFAULT_MAX, PARTS_HARD_MAX, SAMPLE_BLOB_MAX, SAMPLES_FILE_MAX, SHEET_FILE_MAX, reason,
+};
 pub use self::parts::{Composed, PartKinds, PartLimits};
 pub use self::rights::HostRights;
+pub use self::sample::confined_sample_file;
 pub use self::secret_args::SecretArgs;
 pub use self::service::{HostService, MODULES_DIR};
 pub use self::sheet::{JsonSheet, SheetSource};

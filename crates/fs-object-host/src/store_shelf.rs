@@ -19,6 +19,7 @@ use fs_types::CheckedName as _;
 
 use crate::failure::of_error;
 use crate::map::{content_of, fields_of};
+use crate::sample::SAMPLE_LAYER;
 use crate::shelf::{Layer, LayeredRecord, RecordName, RecordShelf, ShelfFuture, ShippedShelf};
 
 /// The index field that says which layer a flat record is. Its name is no `PartName`, so no field of a kind can be called so.
@@ -194,12 +195,14 @@ pub(crate) fn refuse_layer_named(fields: &Fields) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The door never writes the shipped layer: only the install path does, through [`ShippedShelf`].
+/// The door never writes the shipped layer: only the install path does, through [`ShippedShelf`]. A SAMPLE row (the fixed sample set
+/// of the sample start) is read-only the same way: nobody writes it, the door refuses with the same word.
 pub(crate) fn refuse_shipped_row(object: &StoredObject) -> Result<(), Refusal> {
-    let shipped = object
-        .index
-        .get(LAYER_FIELD)
-        .is_some_and(|values| values.iter().any(|v| v == Layer::Shipped.index_value()));
+    let shipped = object.index.get(LAYER_FIELD).is_some_and(|values| {
+        values
+            .iter()
+            .any(|v| v == Layer::Shipped.index_value() || v == SAMPLE_LAYER)
+    });
     if shipped {
         return Err(Refusal::saying(&kinds::FORBIDDEN, "shipped-layer"));
     }

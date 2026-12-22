@@ -1,0 +1,9 @@
+[
+  {
+    "name": "rows",
+    "version": "1.0.0",
+    "type": "Movie",
+    "map": { "items": "Movie", "label": "title", "columns": ["year"] },
+    "fields": { "title": "text", "year": "text" }
+  }
+]

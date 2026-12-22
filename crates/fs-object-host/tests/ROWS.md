@@ -39,5 +39,21 @@ Which behaviour is locked by which test. `rows.rs`, `hosted.rs`, `declare.rs`, `
 | R-O19 | a poisoned `dropped` lock refuses the purge (fail closed) | src/unit/tests.rs unit test `a_poisoned_dropped_lock_refuses_the_purge` (needs the private state) | covered (built) |
 | R-O20 | a generic create that names a read-only field of the PARENT kind is refused under the strict lock (`ReadOnly::Refused`), never the once-stored lock of a new part | owned_parts_ids.rs `r_o20_...` | covered (built) |
 | R-O21 | the id the store makes is refused by name under every lock (new part and stored part): the host answers it as an unknown field | owned_parts_ids.rs `r_o21_...` | covered (built) |
+| S-1 | a valid `samples.toml` serves its records through the host (three movies; the parent with two owned parts, in order) | sample_start.rs `s1_...` | covered (built) |
+| S-2 | no `samples.toml` is the sample start as before: it starts, empty | sample_start.rs `s2_...` | covered (built) |
+| S-3 | a record the checks of a write refuse (required, type, unknown field, a part without its required field, no `id`, a name twice, an unknown kind, a good set followed by a bad record) is no start, with `host.sample.*` and the record | sample_start.rs `s3_...` | covered (built) |
+| S-3b | a value of no shape (a table that is no part and no file, a list in a list), a `source` of another set, text that is no TOML, a table that is no list | sample_start.rs `s3b_...` | covered (built) |
+| S-4 | two starts give the same ids, for the records and for their parts, each its own | sample_start.rs `s4_...` | covered (built) |
+| S-5 | `open()` never contains samples and never reads the file (a broken `samples.toml` does not stop a real start) | sample_start.rs `s5_...` | covered (built) |
+| S-6 | a sample file over the ceiling is no start; exactly the ceiling is read; a cap only lowers; a file over `SAMPLES_FILE_MAX` is refused whatever cap is asked | sample_start.rs `s6_...` | covered (built) |
+| S-7 | update and delete of a sample row are refused `shipped-layer`; restore and purge are refused; a sample part by its own id is as good as not there; the record is unchanged after | sample_readonly.rs `s7_...` | covered (built) |
+| S-8 | the own layer is free beside the samples: an own record is made, edited and deleted, the samples stay | sample_readonly.rs `s8_...` | covered (built) |
+| P-1 | a name inside `samples/` (also in a sub folder) passes, as its canonical path | sample_paths.rs `p1_...` | covered (built) |
+| P-2 | an absolute name, `..`, `.`, an empty name and a back slash are `path-escapes` | sample_paths.rs `p2_...` | covered (built) |
+| P-3 | a link inside the folder that leads out (to a file, to the folder above) is `path-escapes`; a link that stays inside passes | sample_paths.rs `p3_...` | covered (built, unix) |
+| P-4 | a missing file, a folder, a missing `samples/` folder are `file-missing`; over the byte ceiling is `file-too-large`; exactly the ceiling passes | sample_paths.rs `p4_...` | covered (built) |
+| P-5 | a blob sample with a good file is `host.sample.blob-not-yet` (the byte store is not there) | sample_paths.rs `p5_...` | covered (built) |
+| P-6 | the path checks come before the blob word, also through the start | sample_paths.rs `p6_...` | covered (built) |
+| S-9 | a sample value for a `secret` field is refused `host.sample.secret` | none yet (the fixtures have no secret field) | OPEN (card) |
 
 Not testable without a change in src/: a Run-origin sender (`in_run`) on the shared words (the `Audience::not_ai()` card needs it).

@@ -5,6 +5,7 @@ pub mod door;
 pub mod fixture;
 pub mod parts;
 pub mod publication;
+pub mod samples;
 
 #[cfg(unix)]
 pub use fixture::set_mode;

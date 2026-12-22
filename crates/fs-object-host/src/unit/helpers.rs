@@ -138,7 +138,7 @@ impl HostUnit {
         parts: Vec<(String, Fields)>,
     ) -> Result<Added, Refusal> {
         let own = self.scope()?.own.clone();
-        let mut plan = PartPlan::empty();
+        let mut plan = PartPlan::empty().deriving(self.sample_ids());
         for composed in self.parts.of_parent(&own) {
             let entries: Vec<Entry> = parts
                 .iter()
@@ -171,4 +171,16 @@ impl HostUnit {
             change,
         })
     }
+}
+
+/// The revision the writer saw, as the store counts it.
+pub(super) fn expected(write: &Write) -> Result<Option<u64>, Refusal> {
+    write
+        .expect
+        .as_deref()
+        .map(|text| {
+            text.parse()
+                .map_err(|_| Refusal::saying(&kinds::BAD_ARGUMENTS, "revision"))
+        })
+        .transpose()
 }

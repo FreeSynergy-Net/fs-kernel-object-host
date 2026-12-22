@@ -7,6 +7,15 @@
 /// modules are a few KiB; a file far over that is a mistake or an attack on the memory of the host, so it is NO START (fail closed).
 pub const SHEET_FILE_MAX: u64 = 1 << 20;
 
+/// The most bytes of the sample file (`samples.toml` at the package root) the host reads: 1 MiB. A sample set is a few dozen records
+/// of text (tens of KiB); a file far over that is a mistake or an attack on the memory of the host, so it is NO START (fail closed).
+pub const SAMPLES_FILE_MAX: u64 = 1 << 20;
+
+/// The most bytes of ONE file a sample record names in `samples/` of the package (a picture, a sound): 8 MiB. A sample is a small
+/// example, never a real work; the create-with-blob ceiling of the byte store applies on top and a sample cannot lift it (the sample
+/// start passes the bytes through the same limit once the byte store is there).
+pub const SAMPLE_BLOB_MAX: u64 = 8 << 20;
+
 /// The reason words (names of text objects) of a sheet file that is not read. The text files of the host are a card; the names are
 /// fixed here until then.
 pub mod reason {
@@ -41,6 +50,35 @@ pub mod reason {
     pub const DUPLICATE_CLAIM: &str = "host.sheet.duplicate-claim";
     /// The sheet's file does not belong to the package that was granted the name.
     pub const NOT_THE_OWNER: &str = "host.sheet.not-the-owner";
+
+    /// `samples.toml` or the way to it is not the system's (a link, not owned by the system, writable by others).
+    pub const SAMPLE_NOT_TRUSTED: &str = "host.sample.not-trusted";
+    /// `samples.toml` is bigger than [`super::SAMPLES_FILE_MAX`].
+    pub const SAMPLE_TOO_LARGE: &str = "host.sample.too-large";
+    /// `samples.toml` cannot be read, or is no text.
+    pub const SAMPLE_UNREADABLE: &str = "host.sample.unreadable";
+    /// `samples.toml` is not TOML, or has a shape the sample set does not have.
+    pub const SAMPLE_SHAPE: &str = "host.sample.shape";
+    /// The `source` line of `samples.toml` names another set than `<module>.sample`.
+    pub const SAMPLE_SOURCE: &str = "host.sample.source-mismatch";
+    /// A table of `samples.toml` is no kind of the module.
+    pub const SAMPLE_UNKNOWN_KIND: &str = "host.sample.unknown-kind";
+    /// A sample record has no `id` (its stable name), or two records of one kind have the same.
+    pub const SAMPLE_NAME: &str = "host.sample.name";
+    /// A value of a sample record has a shape no field takes (a table that is no part and no file, a list inside a part).
+    pub const SAMPLE_VALUE: &str = "host.sample.value-shape";
+    /// A sample record is refused by the checks every write passes (the detail says which); no start.
+    pub const SAMPLE_REFUSED: &str = "host.sample.refused";
+    /// A sample record names a value of a `secret` field (a secret never travels through the host).
+    pub const SAMPLE_SECRET: &str = "host.sample.secret";
+    /// A sample record names a file that is not INSIDE `samples/` of the package (absolute, `..`, a link that leads out).
+    pub const SAMPLE_PATH: &str = "host.sample.path-escapes";
+    /// A sample record names a file that is not there.
+    pub const SAMPLE_FILE_MISSING: &str = "host.sample.file-missing";
+    /// A file a sample record names is bigger than [`super::SAMPLE_BLOB_MAX`].
+    pub const SAMPLE_FILE_TOO_LARGE: &str = "host.sample.file-too-large";
+    /// A sample record carries bytes, and the byte store (create-with-blob) is not there yet: no start, never a record without its bytes.
+    pub const SAMPLE_BLOB_NOT_YET: &str = "host.sample.blob-not-yet";
 }
 
 /// The most parts one owned field of a record holds when its sheet names no `max_parts` of its own. A default as data; a sheet may

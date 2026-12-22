@@ -23,6 +23,7 @@ use crate::map::{
 };
 use crate::part_plan::PartPlan;
 use crate::parts::PartKinds;
+use crate::sample::{Sampling, mark_sample};
 use crate::store_shelf::{refuse_layer_named, refuse_shipped_row};
 
 /// What a unit may touch while a word of ONE kind runs: the types of the kind and of its owned parts, and the field that names a record.
@@ -49,6 +50,8 @@ pub struct HostUnit {
     opened: Arc<Mutex<BTreeSet<String>>>,
     /// The parts earlier updates dropped, by the parent this unit removed: a purge of the parent purges them too.
     dropped: Arc<Mutex<BTreeMap<String, Vec<String>>>>,
+    /// Set only by the sample start: the records this unit makes get stable ids and are marked as sample rows (read-only).
+    sampling: Option<Arc<Sampling>>,
 }
 
 /// What a helper that wrote a part (or a record with its parts) answers: the id and the change to undo.
@@ -74,7 +77,18 @@ impl HostUnit {
             plan: None,
             opened: Arc::default(),
             dropped: Arc::default(),
+            sampling: None,
         }
+    }
+
+    /// The same unit for the sample start (host composition only, never a request): see [`Sampling`].
+    pub(crate) fn sampling(mut self, sampling: Arc<Sampling>) -> Self {
+        self.sampling = Some(sampling);
+        self
+    }
+
+    pub(crate) fn sample_ids(&self) -> Option<Arc<Sampling>> {
+        self.sampling.clone()
     }
 
     /// The same unit over the hosted kinds' composed fields: a part is then reached only through its parent, and the helpers
@@ -136,7 +150,10 @@ impl HostUnit {
     fn created(&self, fields: &Fields) -> Result<StoreWrite, Refusal> {
         refuse_layer_named(fields)?;
         let scope = self.scope()?;
-        let envelope = Envelope::new(&scope.own, name_of(scope, fields, &scope.own));
+        let mut envelope = Envelope::new(&scope.own, name_of(scope, fields, &scope.own));
+        if let Some(id) = self.sampling.as_ref().and_then(|s| s.record_id()) {
+            envelope.id = id;
+        }
         let object = StoredObject::new(envelope, &scope.own, content_of(fields));
         Ok(StoreWrite::Put {
             object,
@@ -203,6 +220,9 @@ impl HostUnit {
             writes.push(one);
         }
         writes.extend(parts);
+        if self.sampling.is_some() {
+            mark_sample(&mut writes);
+        }
         let outcome = self
             .store
             .write_by(&self.by, writes)
@@ -228,18 +248,6 @@ impl HostUnit {
             .lock()
             .is_ok_and(|removed| removed.contains(record))
     }
-}
-
-/// The revision the writer saw, as the store counts it.
-fn expected(write: &Write) -> Result<Option<u64>, Refusal> {
-    write
-        .expect
-        .as_deref()
-        .map(|text| {
-            text.parse()
-                .map_err(|_| Refusal::saying(&kinds::BAD_ARGUMENTS, "revision"))
-        })
-        .transpose()
 }
 
 /// The name of a record: the first value of the field that names the kind, else `fallback` (never empty).
@@ -274,6 +282,7 @@ impl RecordUnit for HostUnit {
 }
 
 mod helpers;
+use self::helpers::expected;
 mod opened;
 mod purge;
 #[cfg(test)]

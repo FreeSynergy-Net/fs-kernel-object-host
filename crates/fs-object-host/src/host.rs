@@ -17,7 +17,7 @@ use fs_kernel_interfaces::module::{
 };
 use fs_kernel_interfaces::object::Handlers;
 use fs_kernel_service_kit::feed::Feeds;
-use fs_objects::Store;
+use fs_objects::{By, Store};
 use fs_record_words::RecordWord;
 use fs_rpc::handled::Parts;
 use fs_types::{BasicType, PersonRef, Utc};
@@ -27,6 +27,7 @@ use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
 use crate::revert::reverted;
+use crate::sample::Sampling;
 use crate::{
     HostRights, HostUnit, HostedKind, Natives, PartKinds, PartLimits, SecretArgs, StartProblem,
     handlers_with_parts, with_natives,
@@ -137,6 +138,27 @@ impl ObjectHost {
             parts,
             feeds: Feeds::default(),
         })
+    }
+}
+
+impl ObjectHost {
+    /// The unit of the sample start: the sample person's, over the parts of the kinds, with the stable ids of `sampling` and every row
+    /// it writes marked as a sample row.
+    pub(crate) fn sample_unit(&self, sampling: Arc<Sampling>) -> HostUnit {
+        let by = By::new("urn:freesynergy:object-host:sample", self.owner.clone());
+        HostUnit::new(Arc::clone(&self.store), by)
+            .with_parts(Arc::clone(&self.parts))
+            .sampling(sampling)
+    }
+
+    /// The kinds the host serves.
+    pub(crate) fn hosted(&self) -> &[HostedKind] {
+        &self.kinds
+    }
+
+    /// The composed fields of the kinds.
+    pub(crate) fn part_kinds(&self) -> &PartKinds {
+        &self.parts
     }
 }
 

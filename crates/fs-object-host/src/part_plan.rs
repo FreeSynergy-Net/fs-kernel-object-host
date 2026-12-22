@@ -14,7 +14,10 @@ use fs_record_words::{Fields, ReadOnly, checked_fields, require_complete};
 use serde_json::Value;
 
 use crate::map::{DROPPED, PART_OF, content_of, fields_of, object_id, record_id};
+use std::sync::Arc;
+
 use crate::parts::Composed;
+use crate::sample::Sampling;
 use crate::store_shelf::refuse_layer_named;
 
 /// The one field the store makes itself; never written by a part list (the host answers it as an unknown field).
@@ -54,11 +57,22 @@ struct PlannedField {
 /// Pattern: Plan - the part lists of one write, by composed field.
 pub(crate) struct PartPlan {
     fields: Vec<PlannedField>,
+    /// The sample start gives its parts stable ids; a request never does.
+    sampling: Option<Arc<Sampling>>,
 }
 
 impl PartPlan {
     pub(crate) fn empty() -> Self {
-        Self { fields: Vec::new() }
+        Self {
+            fields: Vec::new(),
+            sampling: None,
+        }
+    }
+
+    /// The same plan with the part ids of `sampling` (a new part of the sample start gets its stable id).
+    pub(crate) fn deriving(mut self, sampling: Option<Arc<Sampling>>) -> Self {
+        self.sampling = sampling;
+        self
     }
 
     /// The field `composed` as the caller sent it: `entries` replace the whole list, in order. `existing` are the parts stored now.
@@ -79,7 +93,8 @@ impl PartPlan {
         }
         let mut parts: Vec<Planned> = Vec::new();
         for entry in entries {
-            parts.push(planned(composed, existing, &entry, &parts)?);
+            let derived = self.sampling.as_deref();
+            parts.push(planned(composed, existing, &entry, &parts, derived)?);
         }
         let dropped = existing
             .iter()
@@ -139,21 +154,22 @@ fn planned(
     existing: &[StoredObject],
     entry: &Entry,
     before: &[Planned],
+    sampling: Option<&Sampling>,
 ) -> Result<Planned, Refusal> {
     let unknown = || Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record");
-    let (id, was) = match &entry.id {
-        Some(text) => {
-            let id = object_id(text).ok_or_else(unknown)?;
-            let was = existing
-                .iter()
-                .find(|o| o.envelope.id == id)
-                .ok_or_else(unknown)?;
-            if before.iter().any(|p| p.id == id) {
-                return Err(bad("one part twice"));
-            }
-            (id, Some(was.clone()))
+    let (id, was) = if let Some(text) = &entry.id {
+        let id = object_id(text).ok_or_else(unknown)?;
+        let was = existing
+            .iter()
+            .find(|o| o.envelope.id == id)
+            .ok_or_else(unknown)?;
+        if before.iter().any(|p| p.id == id) {
+            return Err(bad("one part twice"));
         }
-        None => (ObjectId::new(), None),
+        (id, Some(was.clone()))
+    } else {
+        let derived = sampling.and_then(|s| s.part_id(&composed.field, before.len()));
+        (derived.unwrap_or_default(), None)
     };
     refuse_layer_named(&entry.values)?;
     // The host's part has no `id` field a caller may name (the id is the entry's, `field[N].id`): an unknown field under every lock.

@@ -2,6 +2,12 @@
 
 Version = tag.
 
+## Unreleased
+
+- Added (AI help, Claude Sonnet 5.5, a module's own sample set): the sample start (`HostService::sample`) reads `<module>/samples.toml` at the package root (TOML import data, through `fs-trusted-path`, ceiling `SAMPLES_FILE_MAX` 1 MiB, lowered only by `with_samples_cap`) and makes its records in the in-memory store as the sample person's, through the ordinary unit of work: `checked_fields` under the strict lock, `require_complete`, the owned parts through their parent (`create_with_parts`). A kind has a table per KIND KEY (`[[recipe]]`), each record an `id` (its stable name, no field) and its fields; a list of tables is the parts of an owned field. No file = the sample start as before (empty). A bad file or record is no start with a named reason `host.sample.*` (`reason::SAMPLE_*`), never a half-filled store. Rows: `tests/sample_start.rs`, `sample_readonly.rs`, `sample_paths.rs`, fixture `tests/fixtures/modules/film`.
+- Added: a sample row is marked `shelf.layer = sample` (the existing index field; `Layer` is unchanged) and is read-only like a shipped row: update and delete are refused `shipped-layer`; `open()` never reads the file and never holds a sample. Ids are stable across starts: a `UUIDv5` over module, kind, sample name (and field and place for a part) with the version set to 7, because an `ObjectId` is a UUIDv7 only (`uuid` feature `v5`; `toml` added).
+- Added: `confined_sample_file` (a file a sample names stays inside `samples/`: no absolute name, no `..`, no link out; a byte ceiling `SAMPLE_BLOB_MAX`, 8 MiB). A record that names a file is refused `host.sample.blob-not-yet` until the byte store (create-with-blob) is there, so a set without bytes works today.
+
 ## 0.3.0
 
 - Changed: pins on the rpc family 0.14.1 (`fs-record-words`, `fs-kernel-rights`, `fs-rpc`, `fs-kernel-service-kit`, `fs-kernel-service-shell`, `fs-trusted-path`), `fs-kernel-interfaces` 0.8.4, `fs-kernel-module` 0.8.0, `fs-objects` 0.5.1, `fs-types` 0.2.1 and `fs-person-service` 0.8.0.

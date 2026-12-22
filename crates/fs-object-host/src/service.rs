@@ -17,7 +17,8 @@ use fs_rpc::ServerIdentity;
 use fs_trusted_path::{FileRefusal, SystemPlaces, SystemRefusal};
 use fs_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 
-use crate::limits::{SHEET_FILE_MAX, reason};
+use crate::limits::{SAMPLES_FILE_MAX, SHEET_FILE_MAX, reason};
+use crate::sample::SampleSet;
 use crate::start::problem;
 use crate::{
     HostRights, JsonSheet, Natives, ObjectHost, SheetSource, StartProblem, declaration_of,
@@ -41,6 +42,7 @@ pub struct HostService {
     modules_dir: PathBuf,
     places: SystemPlaces,
     cap: u64,
+    samples_cap: u64,
 }
 
 impl HostService {
@@ -74,6 +76,7 @@ impl HostService {
             modules_dir,
             places,
             cap: SHEET_FILE_MAX,
+            samples_cap: SAMPLES_FILE_MAX,
         })
     }
 
@@ -82,6 +85,34 @@ impl HostService {
     pub fn with_cap(mut self, cap: u64) -> Self {
         self.cap = cap.min(SHEET_FILE_MAX);
         self
+    }
+
+    /// The same service with a LOWER ceiling for `samples.toml`: a bigger cap is clamped to [`SAMPLES_FILE_MAX`], so no caller can raise it.
+    #[must_use]
+    pub fn with_samples_cap(mut self, cap: u64) -> Self {
+        self.samples_cap = cap.min(SAMPLES_FILE_MAX);
+        self
+    }
+
+    /// The sample set the package ships (`<module>/samples.toml`): `Ok(None)` when there is none (the sample start is empty, as before).
+    /// Read like a sheet file: through `fs-trusted-path`, bounded, from the same folder.
+    fn sample_set(&self) -> Result<Option<SampleSet>, StartProblem> {
+        const FILE: &str = "samples.toml";
+        let folder = self.modules_dir.join(self.module);
+        let bytes = self
+            .places
+            .read(&folder, &folder.join(FILE), self.samples_cap)
+            .map_err(|refusal| match refusal {
+                FileRefusal::TooLarge => {
+                    problem(reason::SAMPLE_TOO_LARGE, FILE, "over the ceiling")
+                }
+                FileRefusal::ReadFailed => problem(reason::SAMPLE_UNREADABLE, FILE, "read-failed"),
+                other => problem(reason::SAMPLE_NOT_TRUSTED, FILE, &other.to_string()),
+            })?;
+        let Some(bytes) = bytes else { return Ok(None) };
+        let text = String::from_utf8(bytes)
+            .map_err(|_| problem(reason::SAMPLE_UNREADABLE, FILE, "not-utf8"))?;
+        SampleSet::parse(&text).map(Some)
     }
 
     /// The text of one sheet file: `Ok(None)` when there is no such file. Read from the very file that passed the place check, up to
@@ -182,7 +213,14 @@ impl ServiceStart for HostService {
             .with_owner(me.clone());
         let store = futures_executor::block_on(TursoStore::open_with(":memory:", options))
             .map_err(io::Error::other)?;
-        Ok((self.parts(Arc::new(store), &me)?, me))
+        let parts = self.parts(Arc::new(store), &me)?;
+        // The sample step: the records the package ships, read-only, in THIS in-memory store only. `open` never comes here.
+        if let Some(set) = self.sample_set().map_err(unusable)? {
+            parts
+                .seed(self.module, &self.modules_dir.join(self.module), &set)
+                .map_err(unusable)?;
+        }
+        Ok((parts, me))
     }
 
     async fn open(&self, data: &DataDir, me: &PersonRef) -> io::Result<ObjectHost> {

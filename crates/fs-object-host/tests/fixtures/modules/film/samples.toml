@@ -1,0 +1,20 @@
+# Test fixture: the sample set of the film module (import data, TOML). Three records; one is a parent with two owned parts.
+source = "film.sample"
+
+[[movies]]
+id = "movie-arrival"
+title = "Arrival"
+year = 2016
+credits = [
+  { person = "urn:uuid:01900000-0000-7000-8000-0000000000aa", role = "director" },
+  { person = "urn:uuid:01900000-0000-7000-8000-0000000000ab", role = "actor", character = "Louise" },
+]
+
+[[movies]]
+id = "movie-solaris"
+title = "Solaris"
+year = 1972
+
+[[movies]]
+id = "movie-stalker"
+title = "Stalker"
