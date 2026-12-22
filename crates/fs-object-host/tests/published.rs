@@ -6,19 +6,23 @@ mod support;
 
 use fs_kernel_interfaces::decision::Ruling;
 use fs_kernel_interfaces::module::{
-    Actor, Ask, Caller, Context, ModuleRead as _, READ_COMMAND,
+    Actor, Ask, Caller, Connection, Context, ModuleRead as _, READ_COMMAND,
 };
 use fs_kernel_interfaces::object::ProfileRef;
 use fs_types::Utc;
 use support::sees::*;
 
-fn neighbour(w: &W) -> Context {
+/// The seat the door makes: a bot in the reserved run on a LIVING connection (keep the connection while the seat is used).
+fn neighbour(w: &W) -> (Context, Connection) {
     let caller = Caller::Connection {
         system_id: "1000".into(),
         system_name: None,
     };
-    Context::from_connection(caller, Actor::Bot, w.me.clone())
-        .in_run(ProfileRef::named("neighbour-read").unwrap())
+    let live = Connection::new();
+    let seat = Context::from_connection(caller, Actor::Bot, w.me.clone())
+        .over(&live)
+        .in_run(ProfileRef::named("neighbour-read").unwrap());
+    (seat, live)
 }
 
 fn publishing(test: &str, kinds: &[&str]) -> W {
@@ -58,7 +62,7 @@ fn the_neighbour_seat_reads_a_published_record_and_nothing_else() {
             ("joinedAt", &["2026-01-01T00:00:00Z"]),
         ],
     ));
-    let n = neighbour(&w);
+    let (n, _live) = neighbour(&w);
     assert!(w.sees(&n, "conversations", &c), "the published record");
     assert!(
         !w.sees(&n, "memberships", &m),
@@ -98,7 +102,7 @@ fn nobody_else_reads_someone_elses_published_record() {
 fn a_module_that_publishes_nothing_shows_the_neighbour_nothing() {
     let w = world("messaging", "pub-none");
     let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
-    assert!(!w.sees(&neighbour(&w), "conversations", &c));
+    assert!(!w.sees(&neighbour(&w).0, "conversations", &c));
 }
 
 /// The rule says yes to the read word for that seat only, and to no other word.
@@ -106,7 +110,7 @@ fn a_module_that_publishes_nothing_shows_the_neighbour_nothing() {
 fn the_seat_may_read_and_may_not_send_a_write_word() {
     let w = publishing("pub-words", &["conversations"]);
     let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
-    let n = neighbour(&w);
+    let (n, _live) = neighbour(&w);
     assert!(yes(&w, &n, READ_COMMAND, &c), "form.read");
     assert!(!yes(&w, &n, "conversations.update", &c), "an update word");
     assert!(!yes(&w, &n, "conversations.delete", &c), "a delete word");
@@ -125,7 +129,7 @@ fn the_seat_may_read_and_may_not_send_a_write_word() {
 #[test]
 fn a_record_born_later_is_read_and_a_trashed_one_is_gone() {
     let w = publishing("pub-life", &["conversations"]);
-    let n = neighbour(&w);
+    let (n, _live) = neighbour(&w);
     assert!(w.ids(&n, "conversations").is_empty());
     let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
     assert!(w.sees(&n, "conversations", &c), "born later, read at once");
@@ -142,7 +146,7 @@ fn a_record_born_later_is_read_and_a_trashed_one_is_gone() {
 fn a_plain_field_of_a_published_kind_is_whole() {
     let w = publishing("pub-secret", &["conversations"]);
     let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
-    let hidden = w.parts.rules().hidden(&neighbour(&w), &c, "title");
+    let hidden = w.parts.rules().hidden(&neighbour(&w).0, &c, "title");
     assert!(hidden.is_none(), "a plain field of a published kind is whole");
 }
 
@@ -158,4 +162,74 @@ fn published_must_be_true() {
     .err()
     .expect("no start");
     assert!(said.contains("host.sheet.sees"), "{said}");
+}
+
+/// A kind that follows a published parent by `through` is NOT published by that: the seat sees no child, by get or by list.
+#[test]
+fn a_through_child_of_a_published_kind_is_absent_for_the_seat() {
+    let w = world_edited("tasks", "pub-through", |sheet| {
+        for entry in sheet["kinds"].as_array_mut().unwrap() {
+            if entry["kind"] == "tasks" {
+                entry["sees"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(serde_json::json!({ "published": true }));
+            }
+        }
+    })
+    .expect("the module starts");
+    let t = w.put(&rec("Task", &w.alice, &[("title", &["t"])]));
+    let c = w.put(&rec("Comment", &w.alice, &[("body", &["b"]), ("task", &[&t])]));
+    let (n, _live) = neighbour(&w);
+    assert!(w.sees(&n, "tasks", &t), "the published parent");
+    assert!(!w.sees(&n, "comments", &c), "the child, by list");
+    assert!(!w.got(&n, "comments", &c), "the child, by get");
+    assert!(
+        w.sees(&cx(&w.alice), "comments", &c),
+        "the owner still sees it"
+    );
+}
+
+/// A neighbour context on a link that has ended reads nothing, and the rule says no to it.
+#[test]
+fn a_neighbour_seat_on_a_dead_link_reads_nothing() {
+    let w = publishing("pub-dead", &["conversations"]);
+    let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
+    let (n, live) = neighbour(&w);
+    assert!(w.sees(&n, "conversations", &c), "alive: read");
+    assert!(yes(&w, &n, READ_COMMAND, &c));
+    drop(live);
+    assert!(!w.sees(&n, "conversations", &c), "dead: nothing");
+    assert!(!yes(&w, &n, READ_COMMAND, &c), "dead: no yes from the rule");
+}
+
+/// A `secret` field of a published kind stays hidden from the seat: the floor is outside the published rule.
+#[test]
+fn a_secret_field_of_a_published_kind_stays_hidden() {
+    let w = publishing("pub-secret-field", &["messages"]);
+    let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
+    let m = w.put(&rec(
+        "Message",
+        &w.alice,
+        &[
+            ("body", &["hello"]),
+            ("context", &[&c]),
+            ("sent", &["2026-01-02T00:00:00Z"]),
+            ("secretNote", &["s3cret"]),
+        ],
+    ));
+    let (n, _live) = neighbour(&w);
+    let page = w.page(&n, "messages").expect("a page");
+    let record = page.records.iter().find(|r| r.id == m).expect("the record is read");
+    assert!(
+        record.values.iter().any(|v| v.text == "hello"),
+        "the published record is whole"
+    );
+    assert!(
+        record
+            .values
+            .iter()
+            .all(|v| v.path != "secretNote" && v.text != "s3cret"),
+        "the secret field is hidden"
+    );
 }

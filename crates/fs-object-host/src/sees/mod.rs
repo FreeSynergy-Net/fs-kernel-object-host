@@ -36,6 +36,7 @@ pub(crate) use self::parse::rules_of;
 pub use self::people::People;
 pub use self::policy::Policy;
 pub use self::reader::{Reader, Seat};
+pub(crate) use self::reader::neighbour_seat;
 pub(crate) use self::reading::Reading;
 pub use self::source::{Grant, GrantKind, Look, SeesSource, Session};
 pub use self::sources::{Published, SelfOnly, Shipped};

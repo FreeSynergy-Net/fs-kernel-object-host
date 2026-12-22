@@ -104,7 +104,7 @@ impl Decide<Ask<'_>> for NeighbourSeat {
     type No = Denied;
 
     fn decide(&self, given: &Ask<'_>) -> Ruling<Allowed, Denied> {
-        if given.command == READ_COMMAND && fs_rpc::NeighbourMark::of(given.who) {
+        if given.command == READ_COMMAND && crate::sees::neighbour_seat(given.who) {
             return Ruling::Yes(Allowed::new());
         }
         self.inner.decide(given)
@@ -113,7 +113,7 @@ impl Decide<Ask<'_>> for NeighbourSeat {
 
 impl RightsRules for NeighbourSeat {
     fn hidden(&self, who: &Context, record: &str, field: &str) -> Option<HiddenReason> {
-        if fs_rpc::NeighbourMark::of(who) {
+        if crate::sees::neighbour_seat(who) {
             return None;
         }
         self.inner.hidden(who, record, field)

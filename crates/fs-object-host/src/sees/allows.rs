@@ -111,9 +111,10 @@ impl Sees {
 
     pub(crate) async fn allows_at(&self, look: Look<'_>, record: &StoredObject) -> bool {
         if look.reader.seat() == Seat::Neighbour {
-            // no person, no owner: only a source that names the neighbour seat itself (`published`) admits it
+            // no person, no owner: only a `published` source of the record's OWN kind admits it. No other source is asked, so `through`
+            // never carries the seat: a kind that follows a published parent is not published by that.
             for source in self.sources_of(&record.content_type) {
-                if source.admits(look, record).await {
+                if source.for_neighbours() && source.admits(look, record).await {
                     return true;
                 }
             }

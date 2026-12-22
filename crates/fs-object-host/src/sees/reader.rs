@@ -10,6 +10,7 @@ use fs_types::BasicValue as _;
 
 /// The seat a reader sits in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Seat {
     /// A person, themselves or through a run a person started.
     Person,
@@ -35,7 +36,7 @@ impl Reader {
     /// The reader of a connection: the person from the connection (never from an argument) and the seat the initiator says.
     #[must_use]
     pub fn of(cx: &Context) -> Self {
-        let seat = if fs_rpc::NeighbourMark::of(cx) {
+        let seat = if neighbour_seat(cx) {
             Seat::Neighbour
         } else {
             match cx.initiator() {
@@ -115,4 +116,10 @@ impl Reader {
             Seat::Unplaced | Seat::Neighbour => Initiator::Unknown,
         }
     }
+}
+
+/// Whether `cx` is the seat of a read link between modules on a LIVING connection: the mark the door makes (`fs_rpc::NeighbourMark`) and a
+/// link that has not ended. The ONE place both the reader and the rights rule ask; a dead link is nobody.
+pub(crate) fn neighbour_seat(cx: &Context) -> bool {
+    fs_rpc::NeighbourMark::of(cx) && cx.link().living()
 }
