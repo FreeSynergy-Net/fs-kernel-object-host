@@ -162,3 +162,33 @@ fn a_derived_form_speaks_the_forms_words_and_leaves_out_what_has_none() {
     assert!(entries[0]["fields"].get("odd").is_none());
     assert!(!entries[0]["map"]["columns"].to_string().contains("odd"));
 }
+
+#[test]
+fn the_listed_forms_are_typed_entries_of_the_carrier() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
+    let entries = JsonSheet::new("recipe", &root.to_string(), "")
+        .form_entries()
+        .expect("the carrier takes the derived entries");
+    assert_eq!(entries.len(), 1);
+}
+
+#[test]
+fn a_form_version_the_carrier_refuses_is_no_start() {
+    let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0"]);
+    let said = JsonSheet::new("recipe", &root.to_string(), "")
+        .form_entries()
+        .err()
+        .expect("a two-part version does not start");
+    assert!(
+        format!("{said:?}").contains("host.sheet.form-entry"),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_sheet_without_a_forms_key_hands_no_entries() {
+    let entries = sheet().form_entries().expect("reads");
+    assert_eq!(entries.len(), 0);
+}

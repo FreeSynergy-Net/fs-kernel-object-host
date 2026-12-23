@@ -208,7 +208,8 @@ impl HostService {
             .map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
         let projections = sheet.projections(&kinds).map_err(unusable)?;
         let history = sheet.history_kinds(&kinds).map_err(unusable)?;
-        ObjectHost::start_policed(
+        let forms = sheet.form_entries().map_err(unusable)?;
+        let host = ObjectHost::start_policed(
             self.module,
             store,
             owner.clone(),
@@ -222,7 +223,8 @@ impl HostService {
             &limits,
             policy,
         )
-        .map_err(unusable)
+        .map_err(unusable)?;
+        Ok(host.with_forms(forms))
     }
 }
 

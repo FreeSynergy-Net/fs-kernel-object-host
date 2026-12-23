@@ -50,9 +50,19 @@ pub struct ObjectHost {
     pub(crate) policy: Policy,
     pages: PageSources,
     facts: Arc<crate::projection::SheetFacts>,
+    forms: Vec<fs_kernel_interfaces::module::FormEntry>,
 }
 
 impl ObjectHost {
+    /// The same host, handing `forms` to whoever asks ([`ModuleRead::forms`]): the entries of the forms a sheet module lists in its
+    /// kinds (it ships no `forms.json`; [`JsonSheet::form_entries`] derives them). The default is none: a module that ships its file is
+    /// unchanged.
+    #[must_use]
+    pub fn with_forms(mut self, forms: Vec<fs_kernel_interfaces::module::FormEntry>) -> Self {
+        self.forms = forms;
+        self
+    }
+
     /// The host of `kinds` over `store` of `owner`, declaring `declared` (the commands of the sheets) under the rule `rights`.
     ///
     /// # Errors
@@ -186,6 +196,7 @@ impl ObjectHost {
             policy,
             pages,
             facts,
+            forms: Vec::new(),
         })
     }
 }
@@ -209,6 +220,10 @@ impl ModuleRead for ObjectHost {
 
     fn declared(&self) -> &Declaration {
         &self.declared
+    }
+
+    fn forms(&self) -> Vec<fs_kernel_interfaces::module::FormEntry> {
+        self.forms.clone()
     }
 
     async fn page(&self, cx: &Context, query: PageQuery) -> Result<Page, Refusal> {

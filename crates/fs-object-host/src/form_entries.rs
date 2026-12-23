@@ -4,6 +4,7 @@
 //! the starter needs no second table. Deviation: none. A kind lists a form by `name@version`; the entry is a list of its records
 //! (`items` = the type word, `label` = the field that names a record, `columns` = the other fields in sheet order).
 
+use fs_kernel_interfaces::module::{FormEntry, RawFormEntry, RawFormMap};
 use serde_json::{Map, Value, json};
 
 use crate::text::floor::is_secret_field;
@@ -129,4 +130,65 @@ pub(crate) fn forms_of(forms: &Value, entry: &Value) -> Vec<String> {
         }
     }
     listed
+}
+
+impl crate::JsonSheet {
+    /// The typed entries of the forms the kinds list (what [`derived_forms`] gives, checked once at this edge).
+    ///
+    /// # Errors
+    /// [`StartProblem`] `host.sheet.form-entry`: an entry the carrier refuses (a version that is not `x.y.z`, a bad name); the host does
+    /// not start on it, so no window is drawn from a half-true entry.
+    pub fn form_entries(&self) -> Result<Vec<FormEntry>, crate::StartProblem> {
+        derived_forms(&self.commands)
+            .iter()
+            .map(|entry| {
+                FormEntry::parse(&raw_of(entry)).map_err(|why| {
+                    crate::start::problem("host.sheet.form-entry", why.code, &why.about)
+                })
+            })
+            .collect()
+    }
+}
+
+fn raw_of(entry: &Value) -> RawFormEntry {
+    let text = |key: &str| {
+        entry
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let fields = entry
+        .get("fields")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, word)| Some((name.clone(), word.as_str()?.to_owned())))
+        .collect();
+    let map = entry.get("map").map(|map| RawFormMap {
+        items: map
+            .get("items")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        label: map
+            .get("label")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        columns: map
+            .get("columns")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c.as_str().map(str::to_owned))
+            .collect(),
+    });
+    RawFormEntry {
+        name: text("name"),
+        version: text("version"),
+        type_word: text("type"),
+        fields,
+        map,
+    }
 }
