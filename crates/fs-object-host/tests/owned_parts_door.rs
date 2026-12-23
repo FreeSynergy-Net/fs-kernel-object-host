@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use fs_kernel_interfaces::formsource_capnp::form_source;
 use fs_kernel_interfaces::module::Actor;
+use fs_kernel_way::Caller;
 use fs_object_host::{ObjectHost, shipped_words};
 use fs_rpc::handled::Handled;
-use fs_rpc::{Caller, Guarded, Ports};
+use fs_rpc::{Guarded, Ports};
 use support::door::{bob, changes, connect, introduce};
 use support::parts::*;
 use support::{rights, runtime};

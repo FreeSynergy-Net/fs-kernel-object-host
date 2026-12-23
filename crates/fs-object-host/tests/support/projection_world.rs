@@ -145,7 +145,8 @@ pub fn world(sheet: &Value, words: &[&'static str]) -> Result<World, String> {
             "Names",
         ));
     }
-    let projections = JsonSheet::new("note", &sheet.to_string(), "{}")
+    let projections = JsonSheet::parse("note", &sheet.to_string(), "{}")
+        .unwrap()
         .projections(std::slice::from_ref(&kind))
         .map_err(|p| format!("{} {}", p.says, p.part))?;
     let host = ObjectHost::start_with(

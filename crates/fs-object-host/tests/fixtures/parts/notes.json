@@ -1,74 +1,75 @@
 {
- "commands": [],
- "contract": "notes",
- "contract_version": "0.1.0",
- "form_source_level": 2,
- "generated": "test fixture of the text value rows: do not edit",
- "kinds": [
-  {
-   "fields": [
+  "catalog_version": "1.0.0",
+  "commands": [],
+  "contract": "notes",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of the text value rows: do not edit",
+  "kinds": [
     {
-     "basic": "line",
-     "label": "x.title",
-     "max_languages": 3,
-     "name": "title",
-     "required": true
+      "fields": [
+        {
+          "basic": "line",
+          "label": "x.title",
+          "max_languages": 3,
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "prose",
+          "label": "x.body",
+          "name": "body"
+        },
+        {
+          "basic": "text",
+          "label": "x.slug",
+          "name": "slug"
+        },
+        {
+          "basic": "reference",
+          "label": "x.lines",
+          "max_parts": 3,
+          "multiple": true,
+          "name": "lines",
+          "target": "NoteLine"
+        }
+      ],
+      "kind": "notes",
+      "label": "x.notes",
+      "object": "Note",
+      "owned": [
+        "lines"
+      ],
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
     },
     {
-     "basic": "prose",
-     "label": "x.body",
-     "name": "body"
-    },
-    {
-     "basic": "text",
-     "label": "x.slug",
-     "name": "slug"
-    },
-    {
-     "basic": "reference",
-     "label": "x.lines",
-     "max_parts": 3,
-     "multiple": true,
-     "name": "lines",
-     "target": "NoteLine"
+      "fields": [
+        {
+          "basic": "line",
+          "label": "x.caption",
+          "name": "caption"
+        }
+      ],
+      "kind": "note-lines",
+      "label": "x.note-lines",
+      "object": "NoteLine",
+      "sets": [],
+      "standard": "as2:Note"
     }
-   ],
-   "kind": "notes",
-   "label": "x.notes",
-   "object": "Note",
-   "owned": [
-    "lines"
-   ],
-   "sets": [
-    {
-     "set": "records",
-     "version": 1
-    },
-    {
-     "set": "records.trash",
-     "version": 1
-    }
-   ],
-   "standard": "as2:Note"
-  },
-  {
-   "fields": [
-    {
-     "basic": "line",
-     "label": "x.caption",
-     "name": "caption"
-    }
-   ],
-   "kind": "note-lines",
-   "label": "x.note-lines",
-   "object": "NoteLine",
-   "sets": [],
-   "standard": "as2:Note"
-  }
- ],
- "module": "notes",
- "requires": [],
- "rights": "owner-only",
- "scope": "own-contract",
- "version": "0.0.1"
+  ],
+  "module": "notes",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
 }

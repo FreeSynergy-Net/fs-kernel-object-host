@@ -11,7 +11,7 @@ const COMMANDS: &str = include_str!("fixtures/modules/recipe/catalog/commands.js
 const FORMS: &str = include_str!("fixtures/modules/recipe/catalog/forms.json");
 
 fn sheet() -> JsonSheet {
-    JsonSheet::new("recipe", COMMANDS, FORMS)
+    JsonSheet::parse("recipe", COMMANDS, FORMS).unwrap()
 }
 
 #[test]
@@ -49,12 +49,18 @@ fn what_the_sheet_gives_starts_the_host() {
 
 #[test]
 fn a_sheet_that_is_no_json_does_not_start() {
-    assert!(JsonSheet::new("recipe", "not json", "[]").kinds().is_err());
+    assert!(
+        JsonSheet::parse("recipe", "not json", "[]")
+            .unwrap()
+            .kinds()
+            .is_err()
+    );
 }
 
 #[test]
 fn a_forms_text_that_does_not_parse_says_why() {
-    let why = JsonSheet::new("recipe", COMMANDS, "{ not json")
+    let why = JsonSheet::parse("recipe", COMMANDS, "{ not json")
+        .unwrap()
         .kinds()
         .err()
         .expect("no start");
@@ -63,7 +69,8 @@ fn a_forms_text_that_does_not_parse_says_why() {
 
 #[test]
 fn no_forms_text_is_a_sheet_without_forms() {
-    let kinds = JsonSheet::new("recipe", COMMANDS, "")
+    let kinds = JsonSheet::parse("recipe", COMMANDS, "")
+        .unwrap()
         .kinds()
         .expect("reads");
     assert_eq!(kinds[0].forms.len(), 0);
@@ -73,7 +80,8 @@ fn no_forms_text_is_a_sheet_without_forms() {
 fn a_kind_lists_its_own_forms_when_the_module_ships_no_forms_file() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["rows@1", "cards@2"]);
-    let kinds = JsonSheet::new("recipe", &root.to_string(), "")
+    let kinds = JsonSheet::parse("recipe", &root.to_string(), "")
+        .unwrap()
         .kinds()
         .expect("the sheet reads");
     assert_eq!(kinds[0].forms, ["rows@1", "cards@2"]);
@@ -84,7 +92,8 @@ fn a_form_named_twice_is_listed_once() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     let listed = sheet().kinds().expect("reads")[0].forms[0].clone();
     root["kinds"][0]["forms"] = serde_json::json!([listed]);
-    let kinds = JsonSheet::new("recipe", &root.to_string(), FORMS)
+    let kinds = JsonSheet::parse("recipe", &root.to_string(), FORMS)
+        .unwrap()
         .kinds()
         .expect("reads");
     assert_eq!(kinds[0].forms.iter().filter(|f| **f == listed).count(), 1);
@@ -144,7 +153,8 @@ fn a_secret_naming_field_never_becomes_the_label() {
 fn a_form_without_an_at_is_no_form() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["plain"]);
-    let kinds = JsonSheet::new("recipe", &root.to_string(), "")
+    let kinds = JsonSheet::parse("recipe", &root.to_string(), "")
+        .unwrap()
         .kinds()
         .expect("reads");
     assert!(kinds[0].forms.iter().all(|f| f.contains('@')));
@@ -167,7 +177,8 @@ fn a_derived_form_speaks_the_forms_words_and_leaves_out_what_has_none() {
 fn the_listed_forms_are_typed_entries_of_the_carrier() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
-    let entries = JsonSheet::new("recipe", &root.to_string(), "")
+    let entries = JsonSheet::parse("recipe", &root.to_string(), "")
+        .unwrap()
         .form_entries()
         .expect("the carrier takes the derived entries");
     assert_eq!(entries.len(), 1);
@@ -177,7 +188,8 @@ fn the_listed_forms_are_typed_entries_of_the_carrier() {
 fn a_form_version_the_carrier_refuses_is_no_start() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0"]);
-    let said = JsonSheet::new("recipe", &root.to_string(), "")
+    let said = JsonSheet::parse("recipe", &root.to_string(), "")
+        .unwrap()
         .form_entries()
         .expect_err("a two-part version does not start");
     assert!(

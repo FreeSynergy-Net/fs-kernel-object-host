@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 use support::sees::world_edited;
 
 fn words_of(sheet: &Value, key: &str) -> Vec<String> {
-    JsonSheet::new("messaging", &sheet.to_string(), "")
+    JsonSheet::parse("messaging", &sheet.to_string(), "")
+        .unwrap()
         .kinds()
         .expect("the sheet reads")
         .into_iter()

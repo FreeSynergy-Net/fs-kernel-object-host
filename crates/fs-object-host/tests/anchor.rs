@@ -8,11 +8,13 @@ use std::path::PathBuf;
 
 use fs_kernel_interfaces::formsource_capnp::form_source;
 use fs_kernel_interfaces::module::Actor;
-use fs_kernel_service_shell::{DataDir, ServiceStart as _};
+use fs_kernel_service_shell::ServiceStart as _;
 use fs_kernel_types::PersonRef;
+use fs_kernel_way::Caller;
 use fs_object_host::{HostService, ObjectHost};
+use fs_rpc::PrivateDataDir;
 use fs_rpc::handled::Handled;
-use fs_rpc::{Caller, Guarded, Ports};
+use fs_rpc::{Guarded, Ports};
 use support::{copy_of_module, person_of, runtime, trusting};
 
 /// A closed copy of the fixture (Windows: a closed-ACL folder), one per test.
@@ -44,7 +46,7 @@ fn door(parts: ObjectHost, owner: &PersonRef, other: &PersonRef) -> Guarded<Hand
 
 /// `recipes.create name=<name>` by the connection `who`: whether the door let it through, or the refusal text.
 async fn create(door: &Guarded<Handled<ObjectHost>>, who: &str, name: &str) -> Result<(), String> {
-    let c: form_source::Client = door.connect(&Caller::new(who, None));
+    let c: form_source::Client = door.connect(&Caller::made_up(who, None));
     let mut req = c.introduce_request();
     req.get().set_program("memo-app");
     req.get().set_instance("i-1");
@@ -82,7 +84,7 @@ fn the_sample_start_lets_its_owner_write() {
 fn a_start_on_an_empty_data_folder_lets_the_owner_write_and_a_second_start_changes_nothing() {
     let data = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("host-anchor-open");
     let _ = std::fs::remove_dir_all(&data);
-    let dir = DataDir::prepare(&data).expect("a private folder");
+    let dir = PrivateDataDir::prepare(&data).expect("a private folder");
     let me = person_of(fs_objects::ObjectId::new());
     let nobody = person_of(fs_objects::ObjectId::new());
     let service = service("open");

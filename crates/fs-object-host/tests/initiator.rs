@@ -13,8 +13,9 @@ use fs_kernel_interfaces::object::{
     SECONDS, STEPS,
 };
 use fs_kernel_types::{ProviderName, Utc};
+use fs_kernel_way::Caller;
 use fs_object_host::declaration_of;
-use fs_rpc::{AiName, AiReaderProfile, Attested, Caller, Ports, START_COMMAND, Seat, Shipped};
+use fs_rpc::{AiName, AiReaderProfile, Attested, Ports, START_COMMAND, Seat, Shipped};
 use support::*;
 
 struct Profiles(HashMap<String, Permit>);
@@ -67,7 +68,7 @@ async fn detail(ports: &Ports, seat: &Seat) -> Option<String> {
 async fn a_person_in_person_passes() {
     let ports = ports(&person_of(fs_objects::ObjectId::new()));
     let seat = ports
-        .seat(&Caller::new("alice", None), None)
+        .seat(&Caller::made_up("alice", None), None)
         .expect("a seat");
     assert_eq!(detail(&ports, &seat).await, None);
 }
@@ -76,7 +77,7 @@ async fn a_person_in_person_passes() {
 async fn a_run_a_person_started_passes() {
     let ports = ports(&person_of(fs_objects::ObjectId::new()));
     let by = ports
-        .seat(&Caller::new("alice", None), None)
+        .seat(&Caller::made_up("alice", None), None)
         .expect("a person");
     let run = ports
         .start_run(
@@ -88,7 +89,7 @@ async fn a_run_a_person_started_passes() {
         .await
         .expect("a run");
     let seat = ports
-        .seat(&Caller::new("botrun", None), Some(run))
+        .seat(&Caller::made_up("botrun", None), Some(run))
         .expect("a run seat");
     assert_eq!(detail(&ports, &seat).await, None);
 }
@@ -96,7 +97,7 @@ async fn a_run_a_person_started_passes() {
 #[tokio::test(flavor = "current_thread")]
 async fn an_ai_seat_a_module_seat_and_a_system_bot_are_refused() {
     let ports = ports(&person_of(fs_objects::ObjectId::new()));
-    let alice = Caller::new("alice", None);
+    let alice = Caller::made_up("alice", None);
     let from = ports.seat(&alice, None).expect("a seat");
     let name = AiName::parse("claude-strategy").expect("a name");
     let ai = ports
@@ -108,7 +109,7 @@ async fn an_ai_seat_a_module_seat_and_a_system_bot_are_refused() {
         .seat_attested(&alice, None, Some(module))
         .expect("a seat");
     let bot = ports
-        .seat(&Caller::new("botsys", None), None)
+        .seat(&Caller::made_up("botsys", None), None)
         .expect("a seat");
     for (who, seat) in [("ai", &ai), ("module", &module), ("bot", &bot)] {
         assert_eq!(

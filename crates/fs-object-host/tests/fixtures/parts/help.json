@@ -1,74 +1,75 @@
 {
- "commands": [],
- "contract": "help",
- "contract_version": "0.1.0",
- "form_source_level": 2,
- "generated": "test fixture of the owned parts rows: do not edit",
- "kinds": [
-  {
-   "fields": [
+  "catalog_version": "1.0.0",
+  "commands": [],
+  "contract": "help",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of the owned parts rows: do not edit",
+  "kinds": [
     {
-     "basic": "text",
-     "label": "x.subject",
-     "name": "subject",
-     "required": true
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.subject",
+          "name": "subject",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.context",
+          "name": "context",
+          "target": "HelpContext"
+        }
+      ],
+      "kind": "tickets",
+      "label": "x.tickets",
+      "names": "subject",
+      "object": "Ticket",
+      "owned": [
+        "context"
+      ],
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
     },
     {
-     "basic": "reference",
-     "label": "x.context",
-     "name": "context",
-     "target": "HelpContext"
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.page",
+          "name": "page",
+          "required": true
+        },
+        {
+          "basic": "multilineText",
+          "label": "x.note",
+          "name": "note"
+        },
+        {
+          "basic": "secret",
+          "label": "x.pin",
+          "name": "pin"
+        }
+      ],
+      "kind": "help-contexts",
+      "label": "x.help-contexts",
+      "names": "page",
+      "object": "HelpContext",
+      "sets": [],
+      "standard": "as2:Note"
     }
-   ],
-   "kind": "tickets",
-   "label": "x.tickets",
-   "names": "subject",
-   "object": "Ticket",
-   "owned": [
-    "context"
-   ],
-   "sets": [
-    {
-     "set": "records",
-     "version": 1
-    },
-    {
-     "set": "records.trash",
-     "version": 1
-    }
-   ],
-   "standard": "as2:Note"
-  },
-  {
-   "fields": [
-    {
-     "basic": "text",
-     "label": "x.page",
-     "name": "page",
-     "required": true
-    },
-    {
-     "basic": "multilineText",
-     "label": "x.note",
-     "name": "note"
-    },
-    {
-     "basic": "secret",
-     "label": "x.pin",
-     "name": "pin"
-    }
-   ],
-   "kind": "help-contexts",
-   "label": "x.help-contexts",
-   "names": "page",
-   "object": "HelpContext",
-   "sets": [],
-   "standard": "as2:Note"
-  }
- ],
- "module": "help",
- "requires": [],
- "rights": "owner-only",
- "scope": "own-contract",
- "version": "0.0.1"
+  ],
+  "module": "help",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
 }

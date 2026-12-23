@@ -16,8 +16,9 @@ use fs_kernel_interfaces::object::{
 use std::collections::BTreeMap;
 
 use fs_kernel_types::{ProviderName, Utc};
+use fs_kernel_way::Caller;
 use fs_object_host::{AiAccess, AiCeilings, declaration_under};
-use fs_rpc::{AiName, AiReaderProfile, Attested, Caller, Ports, START_COMMAND, Seat, Shipped};
+use fs_rpc::{AiName, AiReaderProfile, Attested, Ports, START_COMMAND, Seat, Shipped};
 use support::*;
 
 struct Profiles(HashMap<String, Permit>);
@@ -81,7 +82,7 @@ fn ai_may(under: AiAccess, word: &str) -> bool {
 async fn the_audience_follows_the_ceiling_for_every_sender() {
     for under in [AiAccess::No, AiAccess::Read, AiAccess::Write] {
         let ports = ports(&person_of(fs_objects::ObjectId::new()));
-        let alice = Caller::new("alice", None);
+        let alice = Caller::made_up("alice", None);
         let person = ports.seat(&alice, None).expect("a seat");
         let run = ports
             .start_run(
@@ -93,7 +94,7 @@ async fn the_audience_follows_the_ceiling_for_every_sender() {
             .await
             .expect("a run");
         let run_seat = ports
-            .seat(&Caller::new("botrun", None), Some(run))
+            .seat(&Caller::made_up("botrun", None), Some(run))
             .expect("a run seat");
         let ai = ports
             .narrow_to_ai(
@@ -108,7 +109,7 @@ async fn the_audience_follows_the_ceiling_for_every_sender() {
             .seat_attested(&alice, None, Some(module))
             .expect("a seat");
         let bot = ports
-            .seat(&Caller::new("botsys", None), None)
+            .seat(&Caller::made_up("botsys", None), None)
             .expect("a seat");
         for word in WORDS {
             assert_eq!(

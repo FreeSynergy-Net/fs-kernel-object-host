@@ -4,8 +4,9 @@
 
 mod support;
 
-use fs_kernel_service_shell::{DataDir, ServiceStart as _};
+use fs_kernel_service_shell::ServiceStart as _;
 use fs_object_host::{SAMPLES_FILE_MAX, reason};
+use fs_rpc::PrivateDataDir;
 use support::samples::*;
 use support::{person_of, runtime};
 
@@ -115,7 +116,7 @@ fn s5_open_never_contains_samples() {
     let root = film_root("s5", Some(&shipped_set()));
     let data = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("host-sample-open");
     let _ = std::fs::remove_dir_all(&data);
-    let dir = DataDir::prepare(&data).expect("a private folder");
+    let dir = PrivateDataDir::prepare(&data).expect("a private folder");
     let me = person_of(fs_objects::ObjectId::new());
     let parts = runtime()
         .block_on(service(&root).open(&dir, &me))
@@ -125,7 +126,7 @@ fn s5_open_never_contains_samples() {
     let broken = film_root("s5-broken", Some("this is = not [ toml\n"));
     let data = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("host-sample-open-2");
     let _ = std::fs::remove_dir_all(&data);
-    let dir = DataDir::prepare(&data).expect("a private folder");
+    let dir = PrivateDataDir::prepare(&data).expect("a private folder");
     runtime()
         .block_on(service(&broken).open(&dir, &me))
         .expect("a real start never reads the sample file");

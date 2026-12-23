@@ -198,12 +198,16 @@ fn a_native_word_without_a_secret_argument_runs() {
 #[test]
 fn the_sheet_hands_the_declared_parameters_of_every_command() {
     let json = r#"{"commands":[{"capability":"note.lookup","params":[{"path":"title"},{"path":"token"}]},{"capability":"note.other"}]}"#;
-    let params = fs_object_host::JsonSheet::new("notes", json, "").declared_params();
+    let params = fs_object_host::JsonSheet::parse("notes", json, "")
+        .unwrap()
+        .declared_params();
     assert_eq!(
         params,
         vec![param("note.lookup", "title"), param("note.lookup", "token")]
     );
-    let none = fs_object_host::JsonSheet::new("notes", "not json", "").declared_params();
+    let none = fs_object_host::JsonSheet::parse("notes", "not json", "")
+        .unwrap()
+        .declared_params();
     assert_eq!(none, Vec::<DeclaredParam>::new());
 }
 

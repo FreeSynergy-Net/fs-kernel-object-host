@@ -14,7 +14,8 @@ use fs_kernel_interfaces::object::{
     SECONDS, STEPS,
 };
 use fs_kernel_types::Utc;
-use fs_rpc::{AiReaderProfile, Caller, Ports, START_COMMAND, Shipped};
+use fs_kernel_way::Caller;
+use fs_rpc::{AiReaderProfile, Ports, START_COMMAND, Shipped};
 use support::samples::service_of;
 use support::*;
 
@@ -59,7 +60,7 @@ fn d1_the_door_links_a_live_run_and_an_ended_one() {
     local.block_on(&rt, async {
         let door = service.door(store, &me, ports(&me)).expect("the door");
         let ports = door.ports().clone();
-        let alice = Caller::new("alice", None);
+        let alice = Caller::made_up("alice", None);
         let person = ports.seat(&alice, None).expect("a seat");
         let run = ports
             .start_run(

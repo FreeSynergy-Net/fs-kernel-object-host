@@ -204,7 +204,7 @@ fn tx9_the_full_map_whatever_the_viewer() {
     );
 }
 
-const SHEET: &str = r#"{"commands":[],"contract":"t","contract_version":"0.1.0","form_source_level":2,"generated":"t","kinds":[
+const SHEET: &str = r#"{"catalog_version":"1.0.0","commands":[],"contract":"t","contract_version":"0.1.0","form_source_level":2,"generated":"t","kinds":[
  {"kind":"notes","object":"Note","standard":"s","label":"x.note","sets":[],"fields":[
   {"basic":"line","name":"title","label":"x.title","required":true,"max_languages":3},
   {"basic":"prose","name":"body","label":"x.body"},
@@ -213,7 +213,7 @@ const SHEET: &str = r#"{"commands":[],"contract":"t","contract_version":"0.1.0",
 /// TX-10: the sheet words `line` / `prose` are read (INTERIM, inside the host) and the ceilings on the field are data.
 #[test]
 fn tx10_the_sheet_words_are_read_with_their_ceilings() {
-    let sheet = JsonSheet::new("t", SHEET, "");
+    let sheet = JsonSheet::parse("t", SHEET, "").unwrap();
     let fields = sheet.text_fields();
     assert_eq!(fields.len(), 2, "slug is a plain text field");
     assert_eq!(
@@ -228,7 +228,10 @@ fn tx10_the_sheet_words_are_read_with_their_ceilings() {
     assert_eq!(fields[1].limits, TextLimits::of(TextKind::Prose));
     let unknown = SHEET.replace("\"line\"", "\"lines\"");
     assert!(
-        JsonSheet::new("t", &unknown, "").kinds().is_err(),
+        JsonSheet::parse("t", &unknown, "")
+            .unwrap()
+            .kinds()
+            .is_err(),
         "an unknown word is still no start"
     );
 }

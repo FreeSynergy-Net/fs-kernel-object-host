@@ -88,7 +88,8 @@ fn ts10_a_field_name_with_the_separator_is_no_start() {
     ))
     .unwrap();
     let bad = text.replace("\"name\": \"slug\"", "\"name\": \"title#de\"");
-    let refused = JsonSheet::new("notes", &bad, "")
+    let refused = JsonSheet::parse("notes", &bad, "")
+        .unwrap()
         .kinds()
         .err()
         .expect("no start");
@@ -204,7 +205,8 @@ fn ts15_the_index_never_holds_a_secret() {
         "\"max_languages\": 3,\n \"secret\": true,",
         1,
     );
-    let refused = JsonSheet::new("notes", &secret, "")
+    let refused = JsonSheet::parse("notes", &secret, "")
+        .unwrap()
         .kinds()
         .err()
         .expect("no start");

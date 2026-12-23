@@ -39,7 +39,7 @@ pub fn load(name: &str) -> (Vec<HostedKind>, fs_object_host::PartLimits) {
         env!("CARGO_MANIFEST_DIR")
     );
     let text = std::fs::read_to_string(path).expect("the fixture");
-    let sheet = JsonSheet::new(name, &text, "");
+    let sheet = JsonSheet::parse(name, &text, "").unwrap();
     let mut kinds = sheet.kinds().expect("the kinds");
     for kind in &mut kinds {
         kind.forms = vec![kind.key.clone()];

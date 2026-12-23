@@ -1,78 +1,79 @@
 {
- "commands": [],
- "contract": "publication",
- "contract_version": "0.1.0",
- "form_source_level": 2,
- "generated": "test fixture of the owned parts rows: do not edit",
- "kinds": [
-  {
-   "fields": [
+  "catalog_version": "1.0.0",
+  "commands": [],
+  "contract": "publication",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of the owned parts rows: do not edit",
+  "kinds": [
     {
-     "basic": "text",
-     "label": "x.title",
-     "name": "title",
-     "required": true
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.files",
+          "max_parts": 3,
+          "multiple": true,
+          "name": "files",
+          "read_only": true,
+          "target": "PubFile"
+        }
+      ],
+      "kind": "publications",
+      "label": "x.publications",
+      "names": "title",
+      "object": "Publication",
+      "owned": [
+        "files"
+      ],
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
     },
     {
-     "basic": "reference",
-     "label": "x.files",
-     "max_parts": 3,
-     "multiple": true,
-     "name": "files",
-     "read_only": true,
-     "target": "PubFile"
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.path",
+          "name": "path",
+          "required": true
+        },
+        {
+          "basic": "text",
+          "label": "x.base_digest",
+          "name": "base_digest"
+        },
+        {
+          "basic": "text",
+          "label": "x.stamp",
+          "name": "stamp",
+          "read_only": true
+        }
+      ],
+      "kind": "publication-files",
+      "label": "x.publication-files",
+      "names": "path",
+      "object": "PubFile",
+      "sets": [],
+      "standard": "as2:Note"
     }
-   ],
-   "kind": "publications",
-   "label": "x.publications",
-   "names": "title",
-   "object": "Publication",
-   "owned": [
-    "files"
-   ],
-   "sets": [
-    {
-     "set": "records",
-     "version": 1
-    },
-    {
-     "set": "records.trash",
-     "version": 1
-    }
-   ],
-   "standard": "as2:Note"
-  },
-  {
-   "fields": [
-    {
-     "basic": "text",
-     "label": "x.path",
-     "name": "path",
-     "required": true
-    },
-    {
-     "basic": "text",
-     "label": "x.base_digest",
-     "name": "base_digest"
-    },
-    {
-     "basic": "text",
-     "label": "x.stamp",
-     "name": "stamp",
-     "read_only": true
-    }
-   ],
-   "kind": "publication-files",
-   "label": "x.publication-files",
-   "names": "path",
-   "object": "PubFile",
-   "sets": [],
-   "standard": "as2:Note"
-  }
- ],
- "module": "publication",
- "requires": [],
- "rights": "owner-only",
- "scope": "own-contract",
- "version": "0.0.1"
+  ],
+  "module": "publication",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
 }
