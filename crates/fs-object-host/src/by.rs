@@ -11,12 +11,12 @@ use fs_objects::{By, Origin};
 pub(crate) fn actor_of(cx: &Context) -> String {
     match cx.caller() {
         // A.2: an AI never acts in a person's name: what it writes is stamped with the AI actor (so versions and activity say it).
-        // The in-process caller (a run link, the kit) is no operating-system user: no os-user actor is made of it, a run's actor comes from the run mark only.
-        Caller::Connection(caller) if caller.is_in_process() => {
-            String::from("urn:freesynergy:no-connection")
-        }
         Caller::Connection(caller) if cx.initiator() == Initiator::Ai => {
             format!("urn:freesynergy:ai:{}", caller.id())
+        }
+        // The in-process caller (a run link, the kit) is no operating-system user: no os-user actor is made of it (an AI actor still is); a run's actor comes from the run mark only.
+        Caller::Connection(caller) if caller.is_in_process() => {
+            String::from("urn:freesynergy:no-connection")
         }
         Caller::Connection(caller) => format!("urn:freesynergy:os-user:{}", caller.id()),
         _ => String::from("urn:freesynergy:no-connection"),

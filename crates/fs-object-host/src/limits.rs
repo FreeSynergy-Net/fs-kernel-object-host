@@ -33,11 +33,6 @@ pub mod reason {
     /// A `sees` rule of the sheet is not valid: an unknown source or key, a field that is missing or of the wrong type, a window time that
     /// is not a host-stamped timestamp, a `through` cycle.
     pub const SHEET_SEES: &str = "host.sheet.sees";
-    /// An `ai_access` of the sheet is not `no`, `read` or `write`, or a kind of a sheet that uses the key does not say it.
-    pub const SHEET_AI_ACCESS: &str = "host.sheet.ai-access";
-
-    /// A field name of the sheet contains [`super::TEXT_KEY_SEP`]: it could pose as the index key of a language of another field.
-    pub const FIELD_NAME_SEPARATOR: &str = "host.sheet.field-name-separator";
 
     /// A text field (`line` / `prose`) is marked `secret`: its values sit in the index of the record, which never holds a secret.
     pub const TEXT_SECRET: &str = "host.sheet.text-secret";
@@ -131,5 +126,5 @@ pub const TEXT_TOTAL_HARD_MAX: usize = 4 << 20;
 
 /// The character that joins a text field's name and a language tag into ONE index key of the record (`title#de`; the untagged value is
 /// `title#`). Fixed by the field-name rule: a field name is `[a-z][A-Za-z0-9]*` (`PartName`), so `#` can never be part of one, and the
-/// sheet reader refuses ([`reason::FIELD_NAME_SEPARATOR`]) any field name that contains it, so a field name can never pose as `field#tag`.
+/// typed catalog reader refuses (`catalog-bad-value` at the field name) any field name that contains it, so a field name can never pose as `field#tag`.
 pub const TEXT_KEY_SEP: char = '#';

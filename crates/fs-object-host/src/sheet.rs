@@ -190,9 +190,6 @@ fn field_of(field: &CatalogField, key: &str) -> Result<FieldDescription, StartPr
     if crate::text::floor::is_secret_text(field) {
         return Err(bad(reason::TEXT_SECRET, key, &name));
     }
-    if name.contains(crate::limits::TEXT_KEY_SEP) {
-        return Err(bad(reason::FIELD_NAME_SEPARATOR, key, &name));
-    }
     let basic = basic_of_word(word).ok_or_else(|| {
         bad(
             "host.sheet.basic",

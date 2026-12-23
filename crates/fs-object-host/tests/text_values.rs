@@ -4,9 +4,7 @@
 //! has no hook for a table of the host (CHANGELOG, report), so its rows are not here.
 
 use fs_kernel_types::Language;
-use fs_object_host::{
-    JsonSheet, SheetSource, TextEdit, TextKind, TextLimits, TextMap, TextRefusal, text_codec,
-};
+use fs_object_host::{JsonSheet, TextEdit, TextKind, TextLimits, TextMap, TextRefusal, text_codec};
 
 fn line() -> TextLimits {
     TextLimits::of(TextKind::Line)
@@ -204,7 +202,7 @@ fn tx9_the_full_map_whatever_the_viewer() {
     );
 }
 
-const SHEET: &str = r#"{"catalog_version":"1.0.0","commands":[],"contract":"t","contract_version":"0.1.0","form_source_level":2,"generated":"t","kinds":[
+const SHEET: &str = r#"{"catalog_version":"1.0.0","module":"text-sheet","commands":[],"contract":"text-sheet","contract_version":"0.1.0","form_source_level":2,"generated":"t","kinds":[
  {"kind":"notes","object":"Note","standard":"s","label":"x.note","sets":[],"fields":[
   {"basic":"line","name":"title","label":"x.title","required":true,"max_languages":3},
   {"basic":"prose","name":"body","label":"x.body"},
@@ -228,10 +226,7 @@ fn tx10_the_sheet_words_are_read_with_their_ceilings() {
     assert_eq!(fields[1].limits, TextLimits::of(TextKind::Prose));
     let unknown = SHEET.replace("\"line\"", "\"lines\"");
     assert!(
-        JsonSheet::parse("t", &unknown, "")
-            .unwrap()
-            .kinds()
-            .is_err(),
+        JsonSheet::parse("t", &unknown, "").is_err(),
         "an unknown word is still no start"
     );
 }

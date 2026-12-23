@@ -4,6 +4,7 @@ Version = tag.
 
 ## Unreleased
 
+- Changed (breaking; AI-written, Claude Sonnet 5.5, c8; DRAFT of the typed-catalog wave, C5's decision): the host's own reasons for what the typed reader refuses first are RETIRED (one reader, one place): `host.sheet.field-name-separator` (a field name with `#` is refused by the catalog at the field name), `host.sheet.ai-access` (an unknown word is refused by the catalog; a kind without the key is `no`, the default of the type). A bad forms reference and an ill-formed `sees` source are refused by the catalog too (`host.sheet.json` with the code and the field path); the host still refuses a `sees` rule that does not fit the kinds (`host.sheet.sees`). `by::actor_of` makes no os-user actor of the in-process caller. A measure field of a derived form carries its dimension.
 - Changed (behaviour; AI-written, Claude Sonnet 5.5, c8; DRAFT of the typed-catalog wave, lands only with it): the host reads `catalog/commands.json` ONCE through the typed `ModuleCatalog` of fs-kernel-module 0.9.0 (strict: an unknown key or a wrong-typed field refuses the sheet, `catalog_version` is required). `JsonSheet::new` is `JsonSheet::parse` (fallible, `host.sheet.json` with the code and path of the field); kinds, rights, `declared_params`, `part_limits`, text limits, projections, `sees` rules (`SeesDecl`), `ai_access` (a kind that says nothing is `no`, the default of the type) and `history_kinds` read the typed fields. `JsonSheet::commands` is gone. The kit's witnesses read the JSON form of the same typed catalog.
 
 ## 0.4.6

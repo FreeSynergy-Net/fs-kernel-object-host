@@ -134,7 +134,7 @@ impl JsonSheet {
                     if described.basic == BasicType::Secret {
                         return Err(bad(&name, &format!("{key}.{word}: a secret never leaves")));
                     }
-                    if fields.iter().any(|f| *f == word) {
+                    if fields.contains(&word) {
                         return Err(bad(&name, &format!("{key}.{word}: listed twice")));
                     }
                     fields.push(word);

@@ -53,7 +53,11 @@ fn a_rule_that_names_what_is_not_there_is_no_start() {
     ];
     for (name, rule) in cases {
         let why = refused("tasks", name, |s| kind(s, "tasks")["sees"] = rule.clone());
-        assert!(why.contains("host.sheet.sees"), "{name}: {why}");
+        // some faults the typed catalog refuses at the edge (`host.sheet.json`, its code and path), the rest the host refuses against the kinds
+        assert!(
+            why.contains("host.sheet.sees") || why.contains("host.sheet.json"),
+            "{name}: {why}"
+        );
     }
 }
 
@@ -68,21 +72,16 @@ fn an_ai_access_that_is_no_word_is_no_start() {
         let why = refused("tasks", name, |s| {
             kind(s, "tasks")["ai_access"] = value.clone()
         });
-        assert!(why.contains("host.sheet.ai-access"), "{name}: {why}");
+        // an unknown word is refused by the typed catalog at the edge: the catalog's code, at the field `ai_access`
+        assert!(
+            why.contains("host.sheet.json") && why.contains("ai_access"),
+            "{name}: {why}"
+        );
     }
-    let why = refused("tasks", "missing", |s| {
-        kind(s, "tasks")
-            .as_object_mut()
-            .unwrap()
-            .remove("ai_access");
-    });
-    assert!(
-        why.contains("host.sheet.ai-access"),
-        "a kind without the key in a sheet that uses it: {why}"
-    );
+    // a kind that says nothing is `no` (the default of the type): it starts, and an AI sees none of it (see the next row)
 }
 
-/// A sheet of the OLD format (no `ai_access` anywhere) reads as `no` and still starts (fail closed).
+/// A sheet without `ai_access` anywhere reads as `no` and still starts (fail closed; the default of the type, one place).
 #[test]
 fn an_old_format_sheet_reads_as_no_and_starts() {
     let w = world_edited("tasks", "old", |s| {

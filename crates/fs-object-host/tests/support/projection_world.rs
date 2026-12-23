@@ -106,10 +106,17 @@ pub struct World {
 }
 
 pub fn projection(fields: &[&str], words: &[&str]) -> Value {
-    json!({ "projections": { "names": {
-        "words": words,
-        "kinds": [{ "kind": KEY, "fields": fields }],
-    } } })
+    json!({
+        "catalog_version": "1.0.0",
+        "module": "note",
+        "contract": "note",
+        "contract_version": "0.1.0",
+        "commands": [],
+        "projections": { "names": {
+            "words": words,
+            "kinds": [{ "kind": KEY, "fields": fields }],
+        } },
+    })
 }
 
 /// A host with the probe natives `words` (all declared) and the projection `sheet`.

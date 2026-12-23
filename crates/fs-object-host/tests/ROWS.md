@@ -91,7 +91,7 @@ Not testable without a change in src/: a Run-origin sender (`in_run`) on the sha
 | TS-7 | the tag is canonical before the key (`de-de` = `de-DE`, one key; together a duplicate) | `ts7_...` | covered |
 | TS-8 | `max_languages` bounds the keys; bad tag, empty map refused; nothing written | `ts8_...` | covered |
 | TS-9 | the unit (rules, `ask`, `sees`) reads the WHOLE map | `ts9_...` | covered |
-| TS-10 | a field name with the separator is no start (`host.sheet.field-name-separator`) | `ts10_...` | covered |
+| TS-10 | a field name with the separator is no start (refused by the typed catalog at the field name) | `ts10_...` | covered |
 | TS-11 | the full map whatever the viewer (M8) | `ts11_...` | covered |
 | TS-12 | the shipped sample shape `title = { en, de }` loads on a `line` field; a plain string is untagged; a bad tag is no start | sample_start.rs `ts12_...` | covered |
 | S-3b | a table on a field that is not a text object is still refused `host.sample.value-shape` | sample_start.rs `s3b_...` | covered (text field today) |

@@ -88,12 +88,9 @@ fn ts10_a_field_name_with_the_separator_is_no_start() {
     ))
     .unwrap();
     let bad = text.replace("\"name\": \"slug\"", "\"name\": \"title#de\"");
-    let refused = JsonSheet::parse("notes", &bad, "")
-        .unwrap()
-        .kinds()
-        .err()
-        .expect("no start");
-    assert_eq!(refused.says, reason::FIELD_NAME_SEPARATOR);
+    // the typed catalog refuses the name at the edge (a part name is `[a-z][A-Za-z0-9]*`): the floor holds, whoever refuses it
+    let refused = JsonSheet::parse("notes", &bad, "").err().expect("no start");
+    assert!(refused.part.contains("fields[2].name"), "{refused:?}");
 }
 
 /// TS-11 (M8): the answer is the same whoever asks: the full map comes with every caller (no language parameter exists).

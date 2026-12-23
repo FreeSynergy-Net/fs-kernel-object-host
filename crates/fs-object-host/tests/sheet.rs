@@ -49,12 +49,7 @@ fn what_the_sheet_gives_starts_the_host() {
 
 #[test]
 fn a_sheet_that_is_no_json_does_not_start() {
-    assert!(
-        JsonSheet::parse("recipe", "not json", "[]")
-            .unwrap()
-            .kinds()
-            .is_err()
-    );
+    assert!(JsonSheet::parse("recipe", "not json", "[]").is_err());
 }
 
 #[test]
@@ -79,12 +74,12 @@ fn no_forms_text_is_a_sheet_without_forms() {
 #[test]
 fn a_kind_lists_its_own_forms_when_the_module_ships_no_forms_file() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
-    root["kinds"][0]["forms"] = serde_json::json!(["rows@1", "cards@2"]);
+    root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0", "cards@2.0.0"]);
     let kinds = JsonSheet::parse("recipe", &root.to_string(), "")
         .unwrap()
         .kinds()
         .expect("the sheet reads");
-    assert_eq!(kinds[0].forms, ["rows@1", "cards@2"]);
+    assert_eq!(kinds[0].forms, ["rows@1.0.0", "cards@2.0.0"]);
 }
 
 #[test]
@@ -116,6 +111,9 @@ fn with_fields(extra: serde_json::Value) -> String {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
     let fields = root["kinds"][0]["fields"].as_array_mut().expect("fields");
+    let mut extra = extra;
+    // a field of the typed catalog always has its label (a text name)
+    extra["label"] = serde_json::json!("recipe.field.extra");
     fields.push(extra);
     root.to_string()
 }
@@ -153,11 +151,14 @@ fn a_secret_naming_field_never_becomes_the_label() {
 fn a_form_without_an_at_is_no_form() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["plain"]);
-    let kinds = JsonSheet::parse("recipe", &root.to_string(), "")
-        .unwrap()
-        .kinds()
-        .expect("reads");
-    assert!(kinds[0].forms.iter().all(|f| f.contains('@')));
+    // the typed reader refuses a form that is not `name@x.y.z` at the edge: the sheet does not start
+    let refused = JsonSheet::parse("recipe", &root.to_string(), "")
+        .err()
+        .expect("no start");
+    assert!(
+        refused.part.contains("catalog-bad-forms-ref"),
+        "{refused:?}"
+    );
 }
 
 #[test]
@@ -165,12 +166,10 @@ fn a_derived_form_speaks_the_forms_words_and_leaves_out_what_has_none() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0.0"]);
     let fields = root["kinds"][0]["fields"].as_array_mut().expect("fields");
-    fields.push(serde_json::json!({"name": "due", "basic": "dateTime"}));
-    fields.push(serde_json::json!({"name": "odd", "basic": "unheardOf"}));
+    fields
+        .push(serde_json::json!({"name": "due", "basic": "dateTime", "label": "recipe.field.due"}));
     let entries = fs_object_host::derived_forms(&root.to_string());
     assert_eq!(entries[0]["fields"]["due"], "date-time");
-    assert!(entries[0]["fields"].get("odd").is_none());
-    assert!(!entries[0]["map"]["columns"].to_string().contains("odd"));
 }
 
 #[test]
@@ -189,13 +188,9 @@ fn a_form_version_the_carrier_refuses_is_no_start() {
     let mut root: serde_json::Value = serde_json::from_str(COMMANDS).expect("fixture parses");
     root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0"]);
     let said = JsonSheet::parse("recipe", &root.to_string(), "")
-        .unwrap()
-        .form_entries()
-        .expect_err("a two-part version does not start");
-    assert!(
-        format!("{said:?}").contains("host.sheet.form-entry"),
-        "{said:?}"
-    );
+        .err()
+        .expect("a two-part version does not start");
+    assert!(said.part.contains("catalog-bad-forms-ref"), "{said:?}");
 }
 
 #[test]

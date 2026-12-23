@@ -53,8 +53,8 @@
         },
         {
           "basic": "text",
-          "label": "x.base_digest",
-          "name": "base_digest"
+          "label": "x.baseDigest",
+          "name": "baseDigest"
         },
         {
           "basic": "text",

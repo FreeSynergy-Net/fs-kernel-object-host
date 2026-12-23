@@ -158,7 +158,10 @@ fn published_must_be_true() {
     })
     .err()
     .expect("no start");
-    assert!(said.contains("host.sheet.sees"), "{said}");
+    assert!(
+        said.contains("host.sheet.sees") || said.contains("host.sheet.json"),
+        "{said}"
+    );
 }
 
 /// A kind that follows a published parent by `through` is NOT published by that: the seat sees no child, by get or by list.

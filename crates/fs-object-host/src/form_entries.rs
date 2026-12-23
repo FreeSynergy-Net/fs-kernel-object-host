@@ -32,7 +32,9 @@ fn forms_word(basic: &str) -> Option<&'static str> {
         "text" | "line" | "prose" | "multilineText" | "language" | "mediaType" | "key" => "text",
         "email" => "email",
         "phone" => "phone",
-        "number" | "integer" | "measure" | "duration" => "number",
+        "number" | "integer" | "duration" => "number",
+        // a measure keeps its own word: only a `measure` may declare its dimension (the unit's family)
+        "measure" => "measure",
         "bool" => "bool",
         "date" => "date",
         "date-time" | "dateTime" => "date-time",
@@ -73,6 +75,13 @@ fn entries_of(kind: &CatalogKind) -> Vec<Value> {
         .iter()
         .map(|(name, word)| (name.clone(), json!(word)))
         .collect();
+    // the dimension of a measure field (data of the sheet), by field name
+    let dimensions: Map<String, Value> = kind
+        .fields
+        .iter()
+        .filter(|f| !is_secret_field(f))
+        .filter_map(|f| Some((f.name.to_string(), json!(f.dimension.as_ref()?.to_string()))))
+        .collect();
     kind.forms
         .iter()
         .map(|form| {
@@ -82,6 +91,7 @@ fn entries_of(kind: &CatalogKind) -> Vec<Value> {
                 "type": object,
                 "map": { "items": object, "label": label, "columns": columns },
                 "fields": all,
+                "dimensions": dimensions,
             })
         })
         .collect()
@@ -151,7 +161,19 @@ fn raw_of(entry: &Value) -> RawFormEntry {
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
-        .filter_map(|(name, word)| Some(RawField::new(name, word.as_str()?)))
+        .filter_map(|(name, word)| {
+            let field = RawField::new(name, word.as_str()?);
+            Some(
+                match entry
+                    .get("dimensions")
+                    .and_then(|d| d.get(name))
+                    .and_then(Value::as_str)
+                {
+                    Some(dimension) => field.with_dimension(dimension),
+                    None => field,
+                },
+            )
+        })
         .collect();
     let map = entry.get("map").map(|map| RawFormMap {
         items: map

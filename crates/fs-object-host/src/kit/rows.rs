@@ -162,7 +162,7 @@ fn ai_shared(
         return;
     }
     let ai = World::person_cx(&world.me).as_ai();
-    let actor = format!("{}1000", witness::AI_PREFIX);
+    let actor = format!("{}{}", witness::AI_PREFIX, fs_kernel_way::IN_PROCESS);
     let sees = |id: &str| {
         world
             .ids(&ai, form)

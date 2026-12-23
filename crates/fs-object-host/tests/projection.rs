@@ -152,11 +152,9 @@ fn a_bad_shape_is_no_start() {
         projection(&["servings"], &["note.names"]),
         &["note.names"],
     );
-    bad(
-        "kind",
-        json!({ "projections": { "names": { "words": ["note.names"], "kinds": [{ "kind": "nothing", "fields": ["title"] }] } } }),
-        &["note.names"],
-    );
+    let mut nothing = projection(&["title"], &["note.names"]);
+    nothing["projections"]["names"]["kinds"][0]["kind"] = json!("nothing");
+    bad("kind", nothing, &["note.names"]);
 }
 
 /// A kind over the scan ceiling is refused even when a trashed row sits among the first rows (the raw count decides; never a short answer).

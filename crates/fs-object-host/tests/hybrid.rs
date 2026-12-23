@@ -197,7 +197,7 @@ fn a_native_word_without_a_secret_argument_runs() {
 
 #[test]
 fn the_sheet_hands_the_declared_parameters_of_every_command() {
-    let json = r#"{"commands":[{"capability":"note.lookup","params":[{"path":"title"},{"path":"token"}]},{"capability":"note.other"}]}"#;
+    let json = r#"{"catalog_version":"1.0.0","module":"notes","contract":"notes","contract_version":"0.1.0","commands":[{"capability":"note.lookup","object":"notes","activity":"Read","params":[{"path":"title"},{"path":"token"}]},{"capability":"note.other","object":"notes","activity":"Read"}]}"#;
     let params = fs_object_host::JsonSheet::parse("notes", json, "")
         .unwrap()
         .declared_params();
@@ -205,10 +205,8 @@ fn the_sheet_hands_the_declared_parameters_of_every_command() {
         params,
         vec![param("note.lookup", "title"), param("note.lookup", "token")]
     );
-    let none = fs_object_host::JsonSheet::parse("notes", "not json", "")
-        .unwrap()
-        .declared_params();
-    assert_eq!(none, Vec::<DeclaredParam>::new());
+    // text that is no catalog is no sheet at all (the typed reader refuses it at the edge)
+    assert!(fs_object_host::JsonSheet::parse("notes", "not json", "").is_err());
 }
 
 #[test]
