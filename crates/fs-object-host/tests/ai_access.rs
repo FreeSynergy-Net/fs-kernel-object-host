@@ -142,7 +142,10 @@ fn a4_purge_stays_person_only_under_write() {
         "delete (trash) is reversible, so it follows the ceiling"
     );
     let facts = w.parts_declared("tasks.purge");
-    assert!(facts.barred, "the declaration says it too");
+    assert!(
+        facts.human_only,
+        "the declaration says it: a person only, no bot and no run"
+    );
 }
 
 /// Bots, module seats and what the door could not place are refused under every value (write words and reads).

@@ -15,6 +15,16 @@ fn every_generated_word_is_open_to_everyone_but_an_ai_seat() {
     let facts = facts_of(&hosted(note())).expect("the facts");
     assert_eq!(facts.len(), 5);
     for f in &facts {
+        // A shared `purge` is for a person IN PERSON only (no bot, no run, no AI); every other word bars only an AI seat.
+        if f.key.as_str().ends_with(".purge") {
+            assert_eq!(
+                f.audience(),
+                Audience::people_in_person(),
+                "{} is for a person only",
+                f.key
+            );
+            continue;
+        }
         assert_eq!(
             f.audience(),
             Audience::not_ai(),

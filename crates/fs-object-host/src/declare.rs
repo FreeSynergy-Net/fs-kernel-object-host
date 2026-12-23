@@ -30,6 +30,11 @@ pub fn audience_for(
     kind: &str,
     word: &str,
 ) -> CommandFacts {
+    // A shared `purge` is for a PERSON only (no bot, no run, no AI): a floor no ceiling opens. `human_only` is stricter than the AI bar
+    // and the contract refuses both together, so the word carries only this one.
+    if word == "purge" {
+        return facts.for_people_only();
+    }
     if ceilings.opens_word(kind, word) {
         facts
     } else {

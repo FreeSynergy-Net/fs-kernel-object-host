@@ -81,6 +81,7 @@ pub fn build(service: HostService) -> W {
 /// What the declaration says of a command.
 pub struct Declared {
     pub barred: bool,
+    pub human_only: bool,
 }
 
 impl W {
@@ -88,6 +89,7 @@ impl W {
         let facts = self.parts.declared().get(key).expect("declared");
         Declared {
             barred: facts.ai == fs_kernel_interfaces::module::AiAccess::Barred,
+            human_only: facts.human_only,
         }
     }
 }

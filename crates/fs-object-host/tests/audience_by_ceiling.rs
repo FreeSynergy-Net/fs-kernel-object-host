@@ -111,17 +111,27 @@ async fn the_audience_follows_the_ceiling_for_every_sender() {
             .seat(&Caller::new("botsys", None), None)
             .expect("a seat");
         for word in WORDS {
-            for (who, seat) in [("person", &person), ("person-started run", &run_seat)] {
-                assert_eq!(
-                    detail(&ports, seat, under, word).await,
-                    None,
-                    "{under:?} {word} {who}"
-                );
-            }
+            assert_eq!(
+                detail(&ports, &person, under, word).await,
+                None,
+                "{under:?} {word} person"
+            );
+            // A purge is for a PERSON only: a run, even one a person started, is refused; every other word is open to it.
+            let run_said = detail(&ports, &run_seat, under, word).await;
+            assert_eq!(
+                run_said.is_some(),
+                word == "purge",
+                "{under:?} {word} person-started run: {run_said:?}"
+            );
             // The audience only OPENS the word to an AI (A-1: it grants nothing): the AI's own profile may still say `ai-read-only`.
             let got = detail(&ports, &ai, under, word).await;
-            let barred = got.as_deref() == Some("ai-not-allowed");
-            assert_eq!(barred, !ai_may(under, word), "{under:?} {word} ai: {got:?}");
+            if word == "purge" {
+                // a person-only word: the door says `human-only` under EVERY value, no ceiling opens it
+                assert_eq!(got.as_deref(), Some("human-only"), "{under:?} purge ai");
+            } else {
+                let barred = got.as_deref() == Some("ai-not-allowed");
+                assert_eq!(barred, !ai_may(under, word), "{under:?} {word} ai: {got:?}");
+            }
             // A module seat and a system bot are refused under every value (by the audience or by their profile).
             for (who, seat) in [("module", &module), ("bot", &bot)] {
                 assert!(

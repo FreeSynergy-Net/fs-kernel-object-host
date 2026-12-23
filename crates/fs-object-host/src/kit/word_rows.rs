@@ -84,16 +84,20 @@ pub(super) fn words(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
                 said.as_deref() == Some("ai-not-allowed"),
             ));
         }
-        let declared = world
-            .host
-            .declared()
-            .get(&key)
-            .map(|f| f.ai == DoorAi::Open);
+        // A shared `purge` is declared for a PERSON only (no bot, no run, no AI, whatever the ceiling); every other word follows the
+        // ceiling.
+        let declared = world.host.declared().get(&key).map(|f| {
+            if word == "purge" {
+                f.human_only
+            } else {
+                (f.ai == DoorAi::Open) == opens
+            }
+        });
         out.push(line(
             "audience.ai",
             &hosted.key,
             word,
-            declared == Some(opens),
+            declared == Some(true),
         ));
     }
     grant_rows(world, hosted, entry, out);
