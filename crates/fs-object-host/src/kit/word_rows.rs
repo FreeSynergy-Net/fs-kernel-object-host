@@ -111,6 +111,7 @@ pub(super) fn words(world: &World, hosted: &HostedKind, out: &mut Vec<Line>) {
                 )
             })
             .collect();
+        zone_rows(world, hosted, entry, &ty, out);
         for field in hosted
             .kind
             .description()
@@ -241,6 +242,46 @@ fn grant_rows(world: &World, hosted: &HostedKind, entry: &serde_json::Value, out
             &hosted.key,
             &field,
             said.as_deref() == Some("ai-grant"),
+        ));
+    }
+}
+
+/// A `timeZone` field refuses a zone nobody knows AT THE WRITE: the same create with a known zone is taken, with an unknown one it is
+/// refused (the control: the refusal is about the zone, not about another argument).
+fn zone_rows(
+    world: &World,
+    hosted: &HostedKind,
+    entry: &serde_json::Value,
+    ty: &str,
+    out: &mut Vec<Line>,
+) {
+    let create = format!("{}.create", hosted.key);
+    let fields = entry.get("fields").and_then(serde_json::Value::as_array);
+    for field in fields.into_iter().flatten() {
+        let name = field
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let is_zone = field.get("basic").and_then(serde_json::Value::as_str) == Some("timeZone");
+        if !is_zone || read_only(hosted, name) || secret(hosted, name) {
+            continue;
+        }
+        let with = |zone: &str| {
+            let mut args: Vec<(String, String)> = required_args(hosted, entry)
+                .into_iter()
+                .filter(|(n, _)| n != name)
+                .collect();
+            args.push((name.to_owned(), zone.to_owned()));
+            args
+        };
+        let cx = World::person_cx(&world.me);
+        let known = refused_with(world, &create, ty, &cx, &with("Europe/Berlin"));
+        let unknown = refused_with(world, &create, ty, &cx, &with("Nowhere/Atlantis"));
+        out.push(line(
+            "timezone.unknown-refused",
+            &hosted.key,
+            name,
+            known.is_none() && unknown.is_some(),
         ));
     }
 }

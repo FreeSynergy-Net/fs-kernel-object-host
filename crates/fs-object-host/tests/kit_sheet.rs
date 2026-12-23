@@ -103,3 +103,24 @@ fn the_kit_generates_the_owned_part_rows_for_a_composed_field() {
         );
     }
 }
+
+#[test]
+fn the_kit_proves_a_time_zone_field_refuses_an_unknown_zone_at_the_write() {
+    let root = module_root("recipe", "zone-row", None);
+    let file = root.join("recipe").join("catalog").join("commands.json");
+    let mut sheet: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).expect("the sheet")).expect("json");
+    sheet["kinds"][0]["fields"]
+        .as_array_mut()
+        .expect("fields")
+        .push(serde_json::json!({"name": "zone", "basic": "timeZone", "label": "recipe.zone"}));
+    std::fs::write(&file, sheet.to_string()).expect("the changed sheet");
+    let all = lines(&run_kit_with(&service_of("recipe", &root)));
+    let row: Vec<_> = all
+        .iter()
+        .filter(|l| l.contains("timezone.unknown-refused"))
+        .collect();
+    assert_eq!(row.len(), 1, "{all:#?}");
+    assert!(row[0].starts_with("ok"), "{row:?}");
+    assert!(!all.iter().any(|l| l.starts_with("FAIL")), "{all:#?}");
+}
