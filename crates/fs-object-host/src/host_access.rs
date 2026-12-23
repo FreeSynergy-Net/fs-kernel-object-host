@@ -7,12 +7,41 @@ use std::sync::Arc;
 
 use fs_objects::By;
 
+use crate::by::by_of;
 use crate::sample::Sampling;
-use crate::sees::Policy;
+use crate::sees::{Guard, Policy, Reader};
 use crate::text::TextFields;
 use crate::{HostUnit, HostedKind, ObjectHost, PartKinds};
 
 impl ObjectHost {
+    /// The unit of work of the caller `cx`: the parts, the texts, the facts and, under a policy, the guard of `sees` with the ceilings.
+    pub(crate) fn work_unit(&self, cx: &fs_kernel_interfaces::module::Context) -> HostUnit {
+        let unit = HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
+            .with_parts(Arc::clone(&self.parts))
+            .with_texts(Arc::clone(&self.texts))
+            .with_facts(Arc::clone(&self.facts));
+        match self.enforcing() {
+            Some(policy) => unit.with_guard(
+                Guard::new(
+                    Arc::clone(policy.sees()),
+                    Arc::clone(&self.store),
+                    Reader::of(cx),
+                )
+                .with_ceilings(policy.ceilings().clone()),
+            ),
+            None => unit,
+        }
+    }
+
+    /// The same host, handing `forms` to whoever asks ([`ModuleRead::forms`]): the entries of the forms a sheet module lists in its
+    /// kinds (it ships no `forms.json`; [`JsonSheet::form_entries`] derives them). The default is none: a module that ships its file is
+    /// unchanged.
+    #[must_use]
+    pub fn with_forms(mut self, forms: Vec<fs_kernel_interfaces::module::FormEntry>) -> Self {
+        self.forms = forms;
+        self
+    }
+
     /// The unit of the sample start: the sample person's, over the parts of the kinds, with the stable ids of `sampling` and every row
     /// it writes marked as a sample row.
     pub(crate) fn sample_unit(&self, sampling: Arc<Sampling>) -> HostUnit {

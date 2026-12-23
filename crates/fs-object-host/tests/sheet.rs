@@ -179,8 +179,7 @@ fn a_form_version_the_carrier_refuses_is_no_start() {
     root["kinds"][0]["forms"] = serde_json::json!(["rows@1.0"]);
     let said = JsonSheet::new("recipe", &root.to_string(), "")
         .form_entries()
-        .err()
-        .expect("a two-part version does not start");
+        .expect_err("a two-part version does not start");
     assert!(
         format!("{said:?}").contains("host.sheet.form-entry"),
         "{said:?}"

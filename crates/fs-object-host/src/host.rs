@@ -21,14 +21,13 @@ use fs_objects::Store;
 use fs_record_words::RecordWord;
 use fs_rpc::handled::Parts;
 
-use crate::by::by_of;
 use crate::changes::changes_of;
 use crate::feed::Described;
 use crate::page::page_of;
 use crate::page_source::PageSources;
 use crate::revert::reverted;
 use crate::rights::secret_fields;
-use crate::sees::{Guard, Policy, Reader, Reading};
+use crate::sees::{Policy, Reading};
 use crate::text::TextFields;
 use crate::{
     HostRights, HostUnit, HostedKind, Natives, PartKinds, PartLimits, SecretArgs, StartProblem,
@@ -49,20 +48,11 @@ pub struct ObjectHost {
     feeds: Feeds,
     pub(crate) policy: Policy,
     pages: PageSources,
-    facts: Arc<crate::projection::SheetFacts>,
-    forms: Vec<fs_kernel_interfaces::module::FormEntry>,
+    pub(crate) facts: Arc<crate::projection::SheetFacts>,
+    pub(crate) forms: Vec<fs_kernel_interfaces::module::FormEntry>,
 }
 
 impl ObjectHost {
-    /// The same host, handing `forms` to whoever asks ([`ModuleRead::forms`]): the entries of the forms a sheet module lists in its
-    /// kinds (it ships no `forms.json`; [`JsonSheet::form_entries`] derives them). The default is none: a module that ships its file is
-    /// unchanged.
-    #[must_use]
-    pub fn with_forms(mut self, forms: Vec<fs_kernel_interfaces::module::FormEntry>) -> Self {
-        self.forms = forms;
-        self
-    }
-
     /// The host of `kinds` over `store` of `owner`, declaring `declared` (the commands of the sheets) under the rule `rights`.
     ///
     /// # Errors
@@ -282,21 +272,7 @@ impl Parts for ObjectHost {
     }
 
     fn unit(&self, cx: &Context) -> HostUnit {
-        let unit = HostUnit::new(Arc::clone(&self.store), by_of(cx, &self.owner, None))
-            .with_parts(Arc::clone(&self.parts))
-            .with_texts(Arc::clone(&self.texts))
-            .with_facts(Arc::clone(&self.facts));
-        match self.enforcing() {
-            Some(policy) => unit.with_guard(
-                Guard::new(
-                    Arc::clone(policy.sees()),
-                    Arc::clone(&self.store),
-                    Reader::of(cx),
-                )
-                .with_ceilings(policy.ceilings().clone()),
-            ),
-            None => unit,
-        }
+        self.work_unit(cx)
     }
 
     async fn revert(
