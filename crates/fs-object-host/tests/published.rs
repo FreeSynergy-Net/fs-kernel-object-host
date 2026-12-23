@@ -14,10 +14,7 @@ use support::sees::*;
 
 /// The seat the door makes: a bot in the reserved run on a LIVING connection (keep the connection while the seat is used).
 fn neighbour(w: &W) -> (Context, Connection) {
-    let caller = Caller::Connection {
-        system_id: "1000".into(),
-        system_name: None,
-    };
+    let caller = Caller::Connection(fs_kernel_way::Caller::made_up("1000", None));
     let live = Connection::new();
     let seat = Context::from_connection(caller, Actor::Bot, w.me.clone())
         .over(&live)
@@ -82,10 +79,7 @@ fn nobody_else_reads_someone_elses_published_record() {
     let c = w.put(&rec("Conversation", &w.alice, &[("title", &["t"])]));
     assert!(!w.sees(&cx(&w.bob), "conversations", &c), "another person");
     assert!(!w.sees(&ai(&w.bob), "conversations", &c), "an AI seat");
-    let caller = Caller::Connection {
-        system_id: "1000".into(),
-        system_name: None,
-    };
+    let caller = Caller::Connection(fs_kernel_way::Caller::made_up("1000", None));
     let bare = Context::from_connection(caller.clone(), Actor::Bot, w.me.clone());
     assert!(!w.sees(&bare, "conversations", &c), "a bot with no run");
     let other = Context::from_connection(caller, Actor::Bot, w.me.clone())

@@ -67,10 +67,7 @@ fn m1_the_old_constructors_fail_closed() {
     let h = host(note());
     h.created("mine");
     let parts = closed_parts(&h);
-    let caller = Caller::Connection {
-        system_id: "1".into(),
-        system_name: None,
-    };
+    let caller = Caller::Connection(fs_kernel_way::Caller::made_up("1", None));
     let owner = Context::from_connection(caller.clone(), Actor::Person, h.owner.clone());
     let stranger = Context::from_connection(caller, Actor::Person, person());
     let rt = support::runtime();

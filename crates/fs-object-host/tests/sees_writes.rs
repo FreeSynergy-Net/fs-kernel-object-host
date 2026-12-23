@@ -245,9 +245,7 @@ fn w3_a_run_reads_as_one_actor_never_the_union() {
 }
 
 fn bot_of(w: &W) -> fs_kernel_interfaces::module::Context {
-    let caller = fs_kernel_interfaces::module::Caller::Connection {
-        system_id: "1".into(),
-        system_name: None,
-    };
+    let caller =
+        fs_kernel_interfaces::module::Caller::Connection(fs_kernel_way::Caller::made_up("1", None));
     fs_kernel_interfaces::module::Context::from_connection(caller, Actor::Bot, w.alice.clone())
 }

@@ -139,10 +139,7 @@ pub fn who(actor: Actor) -> Context {
 }
 
 pub fn who_as(actor: Actor, person: ObjectId) -> Context {
-    let caller = Caller::Connection {
-        system_id: "1000".into(),
-        system_name: None,
-    };
+    let caller = Caller::Connection(fs_kernel_way::Caller::made_up("1000", None));
     Context::from_connection(caller, actor, person_of(person))
 }
 

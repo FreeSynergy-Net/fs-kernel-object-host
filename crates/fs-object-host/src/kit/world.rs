@@ -67,10 +67,9 @@ impl World {
 
     /// The context of `who` in the seat `actor`; the claimed program is empty for everybody (so the changes of the world are one list).
     pub(crate) fn cx(who: &PersonRef, actor: Actor) -> Context {
-        let caller = Caller::Connection {
-            system_id: "1000".into(),
-            system_name: None,
-        };
+        // The kit is a shipped part of the crate: it never makes up an operating-system user (no `fake` feature in a release tree). Its people are
+        // told apart by their person and seat; the connection is the in-process one.
+        let caller = Caller::Connection(fs_kernel_way::Caller::in_process());
         Context::from_connection(caller, actor, who.clone())
     }
 

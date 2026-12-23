@@ -6,9 +6,10 @@ use std::sync::Arc;
 use fs_kernel_interfaces::formsource_capnp::form_source;
 use fs_kernel_interfaces::module::Actor;
 use fs_kernel_types::PersonRef;
+use fs_kernel_way::Caller;
 use fs_object_host::{ObjectHost, declaration_of, shipped_words};
 use fs_rpc::handled::Handled;
-use fs_rpc::{Caller, FixedPerson, Guarded, Ports};
+use fs_rpc::{FixedPerson, Guarded, Ports};
 
 use super::*;
 
@@ -44,7 +45,7 @@ pub fn door(host: &Host, other: &PersonRef) -> Guarded<Handled<ObjectHost>> {
 }
 
 pub fn connect(door: &Guarded<Handled<ObjectHost>>, who: &str) -> form_source::Client {
-    door.connect(&Caller::new(who, None))
+    door.connect(&Caller::made_up(who, None))
 }
 
 pub async fn introduce(c: &form_source::Client, program: &str) {

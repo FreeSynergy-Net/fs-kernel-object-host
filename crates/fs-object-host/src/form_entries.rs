@@ -4,7 +4,7 @@
 //! the starter needs no second table. Deviation: none. A kind lists a form by `name@version`; the entry is a list of its records
 //! (`items` = the type word, `label` = the field that names a record, `columns` = the other fields in sheet order).
 
-use fs_kernel_interfaces::module::{FormEntry, RawFormEntry, RawFormMap};
+use fs_kernel_interfaces::module::{FormEntry, RawField, RawFormEntry, RawFormMap};
 use fs_kernel_module::{CatalogKind, ModuleCatalog};
 use serde_json::{Map, Value, json};
 
@@ -151,7 +151,7 @@ fn raw_of(entry: &Value) -> RawFormEntry {
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
-        .filter_map(|(name, word)| Some((name.clone(), word.as_str()?.to_owned())))
+        .filter_map(|(name, word)| Some(RawField::new(name, word.as_str()?)))
         .collect();
     let map = entry.get("map").map(|map| RawFormMap {
         items: map
