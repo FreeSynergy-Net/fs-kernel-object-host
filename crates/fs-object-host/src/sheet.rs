@@ -1,17 +1,13 @@
 //! The kind sheet of a module, read from the files it ships (`catalog/commands.json`, `catalog/forms.json`).
 //!
-//! Pattern: Adapter behind a Port (`SheetSource` is the port; [`JsonSheet`] is the adapter over the emitted JSON). The typed reader
-//! of `fs-kernel-module` gives the kinds, their sets, names, owned parts and rules; what it does not expose yet (the resolved
-//! `fields` of a kind) is read from the same text as plain JSON (Tolerant Reader). A later `read_sheet` of `fs-kernel-module`
-//! replaces this adapter, not the port. Deviation: none.
+//! Pattern: Adapter behind a Port (`SheetSource` is the port; [`JsonSheet`] is the adapter over the ONE typed `ModuleCatalog` of
+//! `fs-kernel-module`, parsed once). Nothing here reads `commands.json` as plain JSON any more. Deviation: none.
 
 use fs_kernel_interfaces::function_sets::FunctionSets;
-use fs_kernel_module::{DeclaredKind, read_kinds, read_rights};
+use fs_kernel_module::{CatalogField, CatalogKind, DeclaredKind, ModuleCatalog};
 use std::collections::BTreeSet;
 
-use fs_kernel_types::{
-    CheckedName as _, DimensionName, FieldDescription, PartName, TypeDescription,
-};
+use fs_kernel_types::{CheckedName as _, FieldDescription, PartName, TypeDescription};
 use fs_record_words::ResolvedKind;
 use serde_json::Value;
 
@@ -39,19 +35,23 @@ pub trait SheetSource {
 /// The adapter over the emitted files of one module.
 pub struct JsonSheet {
     program: String,
-    pub(crate) commands: String,
+    pub(crate) catalog: ModuleCatalog,
     forms: String,
 }
 
 impl JsonSheet {
-    /// The sheet of module `program` from the text of its `commands.json` and `forms.json`.
-    #[must_use]
-    pub fn new(program: &str, commands: &str, forms: &str) -> Self {
-        Self {
+    /// The sheet of module `program` from the text of its `commands.json` (read once, strictly, by the typed catalog) and `forms.json`.
+    ///
+    /// # Errors
+    /// `host.sheet.json`: the text is no catalog of a shape this host knows (the code and the path of the field, never a value).
+    pub fn parse(program: &str, commands: &str, forms: &str) -> Result<Self, StartProblem> {
+        let catalog = ModuleCatalog::parse(commands)
+            .map_err(|e| bad("host.sheet.json", "", &e.to_string()))?;
+        Ok(Self {
             program: program.into(),
-            commands: commands.into(),
+            catalog,
             forms: forms.into(),
-        }
+        })
     }
 }
 
@@ -61,59 +61,34 @@ fn bad(says: &'static str, kind: &str, detail: &str) -> StartProblem {
 
 impl JsonSheet {
     /// Every parameter the sheet declares for a command, by command key and path (a hybrid module hands the ones of its native words to
-    /// the start check, [`crate::Natives::of`]). Text that is not the emitted JSON gives none: the kinds of the sheet refuse it first.
+    /// the start check, [`crate::Natives::of`]).
     #[must_use]
     pub fn declared_params(&self) -> Vec<DeclaredParam> {
-        let Ok(sheet) = serde_json::from_str::<Value>(&self.commands) else {
-            return Vec::new();
-        };
-        let commands = sheet.get("commands").and_then(Value::as_array);
-        commands
-            .into_iter()
-            .flatten()
-            .filter_map(|c| Some((c.get("capability")?.as_str()?, c.get("params")?.as_array()?)))
-            .flat_map(|(key, params)| {
-                params.iter().filter_map(move |p| {
-                    Some(DeclaredParam {
-                        key: key.into(),
-                        path: p.get("path")?.as_str()?.into(),
-                    })
+        self.catalog
+            .commands
+            .iter()
+            .flat_map(|c| {
+                c.params.iter().map(|p| DeclaredParam {
+                    key: c.capability.to_string(),
+                    path: p.path.to_string(),
                 })
             })
             .collect()
     }
 
     /// The ceilings the sheet sets for its owned parts: `max_parts` on a field of a kind (data; the host holds a floor no sheet lifts).
-    /// Text that is not the emitted JSON gives the defaults: the kinds of the sheet refuse it first.
     #[must_use]
     pub fn part_limits(&self) -> PartLimits {
         let mut limits = PartLimits::default().with_texts(TextFields::of(self.text_fields()));
-        let Ok(sheet) = serde_json::from_str::<Value>(&self.commands) else {
-            return limits;
-        };
-        for kind in sheet
-            .get("kinds")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
+        for kind in &self.catalog.kinds {
             let object = kind
-                .get("object")
-                .and_then(Value::as_str)
+                .object
+                .as_ref()
+                .map(ToString::to_string)
                 .unwrap_or_default();
-            for field in kind
-                .get("fields")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                let name = field
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let max = field.get("max_parts").and_then(Value::as_u64);
-                if let Some(max) = max.and_then(|m| usize::try_from(m).ok()) {
-                    limits = limits.limiting(object, name, max);
+            for field in &kind.fields {
+                if let Some(max) = field.max_parts.and_then(|m| usize::try_from(m.get()).ok()) {
+                    limits = limits.limiting(&object, &field.name.to_string(), max);
                 }
             }
         }
@@ -133,29 +108,22 @@ impl JsonSheet {
 
 impl SheetSource for JsonSheet {
     fn rights_name(&self) -> Result<Option<String>, StartProblem> {
-        read_rights(&self.commands).map_err(|e| bad("host.sheet.rights", "", &e.to_string()))
+        Ok(self.catalog.rights.as_ref().map(ToString::to_string))
     }
 
     fn kinds(&self) -> Result<Vec<HostedKind>, StartProblem> {
-        let declared =
-            read_kinds(&self.commands).map_err(|e| bad("host.sheet.kinds", "", &e.to_string()))?;
-        let root: Value = serde_json::from_str(&self.commands)
-            .map_err(|e| bad("host.sheet.json", "", &e.to_string()))?;
-        let raw = root
-            .get("kinds")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let declared = self.catalog.declared_kinds();
         let forms = self.forms_value()?;
         let sets = FunctionSets::shipped();
-        let own = crate::sheet_words::own_commands(&root);
+        let own: BTreeSet<String> = self
+            .catalog
+            .commands
+            .iter()
+            .map(|c| c.capability.to_string())
+            .collect();
         let mut hosted = Vec::new();
-        for kind in &declared {
+        for (kind, entry) in declared.iter().zip(&self.catalog.kinds) {
             let key = kind.kind.to_string();
-            let entry = raw
-                .iter()
-                .find(|e| e.get("kind").and_then(Value::as_str) == Some(key.as_str()))
-                .ok_or_else(|| bad("host.sheet.no-entry", &key, "the kind has no entry"))?;
             let resolved = resolved_of(&self.program, kind, entry, &sets, &key, &own)?;
             hosted.push(HostedKind {
                 key: key.clone(),
@@ -170,7 +138,7 @@ impl SheetSource for JsonSheet {
 fn resolved_of(
     program: &str,
     kind: &DeclaredKind,
-    entry: &Value,
+    entry: &CatalogKind,
     sets: &FunctionSets,
     key: &str,
     own: &BTreeSet<String>,
@@ -180,14 +148,18 @@ fn resolved_of(
         .as_ref()
         .map(ToString::to_string)
         .ok_or_else(|| bad("host.sheet.no-object", key, "the kind names no type"))?;
-    let text = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
-    let mut description = TypeDescription::new(&object, program, text("standard"), text("label"));
-    for field in entry
-        .get("fields")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
+    let standard = entry
+        .standard
+        .as_ref()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    let label = entry
+        .label
+        .as_ref()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    let mut description = TypeDescription::new(&object, program, &standard, &label);
+    for field in &entry.fields {
         description = description.field(field_of(field, key)?);
     }
     // Fail loud: a host whose standard dimension registry does not build must not start (measure fields need it).
@@ -212,20 +184,14 @@ fn resolved_of(
     Ok(resolved)
 }
 
-fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> {
-    let name = field
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let word = field
-        .get("basic")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
+fn field_of(field: &CatalogField, key: &str) -> Result<FieldDescription, StartProblem> {
+    let name = field.name.to_string();
+    let word = field.basic.word();
     if crate::text::floor::is_secret_text(field) {
-        return Err(bad(reason::TEXT_SECRET, key, name));
+        return Err(bad(reason::TEXT_SECRET, key, &name));
     }
     if name.contains(crate::limits::TEXT_KEY_SEP) {
-        return Err(bad(reason::FIELD_NAME_SEPARATOR, key, name));
+        return Err(bad(reason::FIELD_NAME_SEPARATOR, key, &name));
     }
     let basic = basic_of_word(word).ok_or_else(|| {
         bad(
@@ -234,32 +200,28 @@ fn field_of(field: &Value, key: &str) -> Result<FieldDescription, StartProblem> 
             &format!("field {name}: unknown basic type {word}"),
         )
     })?;
-    let flag = |f: &str| field.get(f).and_then(Value::as_bool).unwrap_or(false);
-    let mut out = FieldDescription::new(name, basic);
-    if flag("required") {
+    let mut out = FieldDescription::new(&name, basic);
+    if field.required {
         out = out.required();
     }
-    if flag("multiple") {
+    if field.multiple {
         out = out.multiple();
     }
-    if flag("read_only") {
+    if field.read_only {
         out = out.read_only();
     }
     // The allowed keys of a `choice` field are part of the sheet; a field read without them would not know its own list.
-    if let Some(keys) = field.get("choices").and_then(Value::as_array) {
-        let keys: Vec<&str> = keys.iter().filter_map(Value::as_str).collect();
+    if !field.choices.is_empty() {
+        let keys: Vec<String> = field.choices.iter().map(ToString::to_string).collect();
+        let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
         out = out.choices(&keys);
     }
-    if let Some(label) = field.get("label").and_then(Value::as_str) {
-        out = out.label(label);
+    out = out.label(&field.label.to_string());
+    if let Some(target) = &field.target {
+        out = out.target(&target.to_string());
     }
-    if let Some(target) = field.get("target").and_then(Value::as_str) {
-        out = out.target(target);
-    }
-    if let Some(dimension) = field.get("dimension").and_then(Value::as_str) {
-        let dimension = DimensionName::parse(dimension)
-            .map_err(|e| bad("host.sheet.dimension", key, &e.to_string()))?;
-        out = out.dimension(dimension);
+    if let Some(dimension) = &field.dimension {
+        out = out.dimension(dimension.clone());
     }
     Ok(out)
 }

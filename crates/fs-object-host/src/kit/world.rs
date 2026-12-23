@@ -52,7 +52,8 @@ impl World {
             .in_memory(Arc::new(groups))
             .map_err(|e| e.to_string())?;
         let sheet = service.kit_sheet().map_err(|e| e.to_string())?;
-        let sheet = serde_json::from_str(&sheet.commands).map_err(|e| e.to_string())?;
+        // the witnesses read the JSON form of the SAME typed catalog (one reader of the file; the kit still checks the host against data, not against host code)
+        let sheet = sheet.catalog.to_value();
         Ok(Self {
             host,
             store,

@@ -1,14 +1,14 @@
-//! The `sees` rules of a sheet, read from the kind entries of `commands.json` and checked at start.
+//! The `sees` rules of a sheet, taken from the typed kind entries of the catalog (`SeesDecl`) and checked at start.
 //!
-//! Pattern: Factory Method (a JSON source word -> its [`SeesSource`] object) + start check (fail closed). The words are the closed grammar of
+//! Pattern: Factory Method (a typed source of the catalog -> its [`SeesSource`] object) + start check (fail closed). The words are the closed grammar of
 //! the sheet (a standard, one place); every field a rule names must exist with a fitting type, a time of a window must be a HOST-STAMPED
 //! (`read_only`) timestamp (T-1), a `through` chain must have no cycle in the kinds (S3). Any fault is no start `host.sheet.sees`.
 //! Deviation: none.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use fs_kernel_module::{CatalogKind, ModuleCatalog, SeesKind, SeesSource as CatalogSource};
 use fs_kernel_types::{BasicType, FieldDescription};
-use serde_json::{Map, Value};
 
 use super::source::SeesSource;
 use super::sources::{Published, SelfOnly, Shipped};
@@ -104,13 +104,14 @@ impl Ctx<'_> {
         }))
     }
 
-    fn stay(
-        &self,
-        join: &str,
-        spec: &Map<String, Value>,
-    ) -> Result<Box<dyn SeesSource>, StartProblem> {
+    fn stay(&self, join: &str, spec: &CatalogSource) -> Result<Box<dyn SeesSource>, StartProblem> {
         let joined = self.kind_named(join)?;
-        let word = |key: &str| spec.get(key).and_then(Value::as_str).map(str::to_owned);
+        let word = |key: &str| {
+            spec.stay
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.to_string())
+        };
         let need = |key: &str| word(key).ok_or_else(|| self.fault(&format!("stay needs `{key}`")));
         let (of, who) = (need("of")?, need("who")?);
         self.typed(joined, &of, BasicType::Reference, false)?;
@@ -141,7 +142,7 @@ impl Ctx<'_> {
             }
             None if ["from", "until", "unless"]
                 .iter()
-                .any(|k| spec.contains_key(*k)) =>
+                .any(|k| word(k).is_some()) =>
             {
                 return Err(self.fault("a window needs `at`"));
             }
@@ -157,51 +158,23 @@ impl Ctx<'_> {
     }
 
     /// The source a spec names, with the kind type a `through` field leads to (for the cycle check).
-    fn source(&self, spec: &Value) -> Result<Made, StartProblem> {
-        let map = spec
-            .as_object()
-            .ok_or_else(|| self.fault("a source is an object"))?;
-        let only = |keys: &[&str]| -> Result<(), StartProblem> {
-            match map.keys().find(|k| !keys.contains(&k.as_str())) {
-                Some(extra) => Err(self.fault(&format!("unknown key {extra}"))),
-                None => Ok(()),
-            }
+    fn source(&self, spec: &CatalogSource) -> Result<Made, StartProblem> {
+        let field = || {
+            spec.field
+                .as_ref()
+                .map(ToString::to_string)
+                .ok_or_else(|| self.fault("a field name"))
         };
-        let text = |key: &str| map.get(key).and_then(Value::as_str);
-        let flag = |key: &str| map.get(key) == Some(&Value::Bool(true));
-        let named = [
-            "owner",
-            "via",
-            "through",
-            "group",
-            "by",
-            "shipped",
-            "published",
-        ]
-        .into_iter()
-        .filter(|k| map.contains_key(*k))
-        .collect::<Vec<_>>();
-        let [word] = named.as_slice() else {
-            return Err(self.fault(
-                "a source names exactly one of owner, via, through, group, by, shipped, published",
-            ));
-        };
-        match *word {
-            "owner" if flag("owner") => only(&["owner"]).map(|()| (None, None)),
-            "shipped" if flag("shipped") => {
-                only(&["shipped"]).map(|()| (Some(Box::new(Shipped) as Box<dyn SeesSource>), None))
-            }
-            "published" if flag("published") => only(&["published"])
-                .map(|()| (Some(Box::new(Published) as Box<dyn SeesSource>), None)),
-            "via" | "group" => {
-                only(&[word])?;
-                let path = text(word).ok_or_else(|| self.fault("a field name"))?;
-                self.people(path, *word == "via").map(|s| (Some(s), None))
-            }
-            "through" => {
-                only(&["through"])?;
-                let field = text("through").ok_or_else(|| self.fault("a field name"))?;
-                let target = self.reference(field)?.target.clone();
+        match spec.kind {
+            SeesKind::Owner => Ok((None, None)),
+            SeesKind::Shipped => Ok((Some(Box::new(Shipped) as Box<dyn SeesSource>), None)),
+            SeesKind::Published => Ok((Some(Box::new(Published) as Box<dyn SeesSource>), None)),
+            SeesKind::Via | SeesKind::Group => self
+                .people(&field()?, spec.kind == SeesKind::Via)
+                .map(|s| (Some(s), None)),
+            SeesKind::Through => {
+                let field = field()?;
+                let target = self.reference(&field)?.target.clone();
                 if !self
                     .kinds
                     .iter()
@@ -209,22 +182,27 @@ impl Ctx<'_> {
                 {
                     return Err(self.fault(&format!("{field}: the target names no hosted kind")));
                 }
-                Ok((Some(Box::new(Through::of(field))), Some(target)))
+                Ok((Some(Box::new(Through::of(&field))), Some(target)))
             }
-            "by" => match text("by") {
-                Some("self") => {
-                    only(&["by", "who"])?;
-                    let who = text("who").ok_or_else(|| self.fault("self needs `who`"))?;
-                    self.reference(who)?;
-                    Ok((Some(Box::new(SelfOnly::of(who))), None))
+            SeesKind::By => {
+                let by = field()?;
+                if by == "self" {
+                    if spec.stay.iter().any(|(k, _)| k != "who") {
+                        return Err(self.fault("unknown key beside `by: self`"));
+                    }
+                    let who = spec
+                        .stay
+                        .iter()
+                        .find(|(k, _)| k == "who")
+                        .map(|(_, v)| v.to_string())
+                        .ok_or_else(|| self.fault("self needs `who`"))?;
+                    self.reference(&who)?;
+                    Ok((Some(Box::new(SelfOnly::of(&who))), None))
+                } else {
+                    self.stay(&by, spec).map(|s| (Some(s), None))
                 }
-                Some(join) => {
-                    only(&["by", "of", "who", "on", "at", "from", "until", "unless"])?;
-                    self.stay(join, map).map(|s| (Some(s), None))
-                }
-                None => Err(self.fault("`by` names a kind")),
-            },
-            other => Err(self.fault(&format!("{other}: not a valid source"))),
+            }
+            _ => Err(self.fault("not a valid source")),
         }
     }
 }
@@ -257,25 +235,21 @@ fn cyclic(edges: &BTreeMap<String, BTreeSet<String>>) -> Option<String> {
 /// [`StartProblem`] `host.sheet.sees`: an unknown source word or key, a field that does not exist or has the wrong type, a window time
 /// that is not a host-stamped timestamp, a kind that does not exist, or a `through` cycle.
 pub(crate) fn rules_of(
-    root: &Value,
+    catalog: &ModuleCatalog,
     kinds: &[HostedKind],
     parts: &PartKinds,
 ) -> Result<Rules, StartProblem> {
-    let entries = root.get("kinds").and_then(Value::as_array);
     let mut rules = Rules::new();
     let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for hosted in kinds {
         let name = hosted.kind.description().name.clone();
-        let entry = entries
-            .into_iter()
-            .flatten()
-            .find(|e| e.get("kind").and_then(Value::as_str) == Some(hosted.key.as_str()));
-        let specs: Vec<&Value> = match entry.and_then(|e| e.get("sees")) {
-            None => Vec::new(),
-            Some(Value::Array(all)) => all.iter().collect(),
-            Some(one @ Value::Object(_)) => vec![one],
-            Some(_) => return Err(bad(hosted, "`sees` is a source or a list of sources")),
-        };
+        let entry: Option<&CatalogKind> = catalog
+            .kinds
+            .iter()
+            .find(|e| e.kind.to_string() == hosted.key);
+        let specs: &[CatalogSource] = entry
+            .and_then(|e| e.sees.as_ref())
+            .map_or(&[], |s| s.sources.as_slice());
         let ctx = Ctx {
             own: hosted,
             kinds,

@@ -7,21 +7,6 @@ use std::collections::BTreeSet;
 
 use fs_kernel_interfaces::function_sets::FunctionSets;
 use fs_kernel_module::DeclaredKind;
-use serde_json::Value;
-
-/// The keys of the commands the sheet declares itself (`capability`): a hybrid module's natives.
-pub(crate) fn own_commands(root: &Value) -> BTreeSet<String> {
-    root.get("commands")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|c| {
-            c.get("capability")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        })
-        .collect()
-}
 
 /// The write words the kind joined: the functions of its sets, less what it declares absent and less every word the sheet declares as a
 /// command of its OWN (`<kind key>.<word>` among the `capability` keys: a hybrid module's native replaces the generic function, the host

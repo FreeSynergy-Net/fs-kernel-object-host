@@ -5,7 +5,6 @@
 //! Deviation: none.
 
 use fs_kernel_types::BasicType;
-use serde_json::Value;
 
 use super::{TextField, TextKind, TextLimits};
 use crate::JsonSheet;
@@ -32,46 +31,28 @@ impl JsonSheet {
     /// The fields of the sheet whose value is a text object (`line` / `prose`), with their ceilings.
     #[must_use]
     pub fn text_fields(&self) -> Vec<TextField> {
-        let Ok(sheet) = serde_json::from_str::<Value>(&self.commands) else {
-            return Vec::new();
-        };
-        let number = |field: &Value, key: &str| {
-            field
-                .get(key)
-                .and_then(Value::as_u64)
-                .and_then(|n| usize::try_from(n).ok())
-        };
-        let text = |v: &Value, key: &str| {
-            v.get(key)
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned()
+        let number = |count: Option<fs_kernel_module::LimitCount>| {
+            count.and_then(|n| usize::try_from(n.get()).ok())
         };
         let mut out = Vec::new();
-        for kind in sheet
-            .get("kinds")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            for field in kind
-                .get("fields")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                let Some(text_kind) = kind_of_word(&text(field, "basic")) else {
+        for kind in &self.catalog.kinds {
+            for field in &kind.fields {
+                let Some(text_kind) = kind_of_word(field.basic.word()) else {
                     continue;
                 };
                 out.push(TextField {
-                    object: text(kind, "object"),
-                    field: text(field, "name"),
+                    object: kind
+                        .object
+                        .as_ref()
+                        .map(ToString::to_string)
+                        .unwrap_or_default(),
+                    field: field.name.to_string(),
                     kind: text_kind,
                     limits: TextLimits::of(text_kind).asking(
                         text_kind,
-                        number(field, "max_languages"),
-                        number(field, "max_value_bytes"),
-                        number(field, "max_total_bytes"),
+                        number(field.max_languages),
+                        number(field.max_value_bytes),
+                        number(field.max_total_bytes),
                     ),
                 });
             }

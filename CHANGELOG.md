@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## Unreleased
+
+- Changed (behaviour; AI-written, Claude Sonnet 5.5, c8; DRAFT of the typed-catalog wave, lands only with it): the host reads `catalog/commands.json` ONCE through the typed `ModuleCatalog` of fs-kernel-module 0.9.0 (strict: an unknown key or a wrong-typed field refuses the sheet, `catalog_version` is required). `JsonSheet::new` is `JsonSheet::parse` (fallible, `host.sheet.json` with the code and path of the field); kinds, rights, `declared_params`, `part_limits`, text limits, projections, `sees` rules (`SeesDecl`), `ai_access` (a kind that says nothing is `no`, the default of the type) and `history_kinds` read the typed fields. `JsonSheet::commands` is gone. The kit's witnesses read the JSON form of the same typed catalog.
+
 ## 0.4.6
 
 - Added: a kind of the sheet may list its forms in the key `forms = ["<name>@<version>", ...]` (a sheet module without a `forms.json`, such as task and clock); a page asked for one of them answers from that kind. Added `derived_forms(commands)`: the entries such a form would have in a `forms.json` (name, version, type word, map with items/label/columns, fields as Basic words; a secret field is never listed). The label of a derived form is a listed field (a secret or unknown `names` falls back to the first listed one); a secret field by either mark (basic `secret` or `"secret": true`) is never listed. A `forms` entry without `@` is no form. (The refusal of a form named by two kinds is a behaviour change and waits for the next minor.) The carrier to the starter is a new interfaces word (card, C6).

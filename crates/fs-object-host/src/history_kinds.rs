@@ -9,7 +9,6 @@
 use std::collections::BTreeSet;
 
 use fs_kernel_types::BasicType;
-use serde_json::Value;
 
 use crate::limits::reason;
 use crate::start::problem;
@@ -34,19 +33,13 @@ impl JsonSheet {
     /// `host.sheet.history`: such a kind joins a shared word, or lacks a `read_only` stamped field `at` (a date and time) or `by` (a
     /// reference).
     pub fn history_kinds(&self, hosted: &[HostedKind]) -> Result<BTreeSet<String>, StartProblem> {
-        let root: Value = serde_json::from_str(&self.commands)
-            .map_err(|e| problem("host.sheet.json", "", &e.to_string()))?;
         let parents = |key: &str| -> Vec<String> {
-            root.get("kinds")
-                .and_then(Value::as_array)
+            self.catalog
+                .kinds
+                .iter()
+                .find(|e| e.kind.to_string() == key)
                 .into_iter()
-                .flatten()
-                .find(|e| e.get("kind").and_then(Value::as_str) == Some(key))
-                .and_then(|e| e.get("extends"))
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|v| v.as_str().map(str::to_owned))
+                .flat_map(|e| e.extends.iter().map(ToString::to_string))
                 .collect()
         };
         let mut names: BTreeSet<String> = BASES.iter().map(|b| (*b).to_owned()).collect();

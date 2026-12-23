@@ -9,7 +9,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fs_kernel_types::{BasicType, CheckedName as _};
-use serde_json::Value;
 
 use crate::limits::reason;
 use crate::start::problem;
@@ -98,69 +97,53 @@ impl JsonSheet {
     /// `host.sheet.projection`: a shape that is not that, a kind the host does not host, a field the kind does not have, a `secret`
     /// field, a field listed twice.
     pub fn projections(&self, hosted: &[HostedKind]) -> Result<Projections, StartProblem> {
-        let root: Value = serde_json::from_str(&self.commands)
-            .map_err(|e| problem("host.sheet.json", "", &e.to_string()))?;
-        let Some(declared) = root.get("projections") else {
+        let Some(declared) = &self.catalog.projections else {
             return Ok(Projections::default());
         };
-        let declared = declared
-            .as_object()
-            .ok_or_else(|| bad("", "`projections` is an object of names"))?;
         let mut by_name = BTreeMap::new();
-        for (name, spec) in declared {
-            let entries = spec
-                .get("kinds")
-                .and_then(Value::as_array)
-                .filter(|k| !k.is_empty())
-                .ok_or_else(|| bad(name, "a projection lists `kinds`"))?;
-            let words: Vec<String> = spec
-                .get("words")
-                .and_then(Value::as_array)
-                .filter(|w| !w.is_empty())
-                .and_then(|w| {
-                    w.iter()
-                        .map(|v| v.as_str().map(str::to_owned))
-                        .collect::<Option<Vec<_>>>()
-                })
-                .ok_or_else(|| bad(name, "a projection lists the native `words` that read it"))?;
+        for (name, spec) in &declared.0 {
+            let name = name.to_string();
+            if spec.kinds.is_empty() {
+                return Err(bad(&name, "a projection lists `kinds`"));
+            }
+            if spec.words.is_empty() {
+                return Err(bad(
+                    &name,
+                    "a projection lists the native `words` that read it",
+                ));
+            }
+            let words: Vec<String> = spec.words.iter().map(ToString::to_string).collect();
             let mut shapes = BTreeMap::new();
-            for entry in entries {
-                let key = entry
-                    .get("kind")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| bad(name, "an entry names a `kind`"))?;
+            for entry in &spec.kinds {
+                let key = entry.kind.to_string();
                 let kind = hosted
                     .iter()
                     .find(|h| h.key == key)
-                    .ok_or_else(|| bad(name, &format!("no kind {key}")))?;
-                let listed = entry
-                    .get("fields")
-                    .and_then(Value::as_array)
-                    .filter(|f| !f.is_empty())
-                    .ok_or_else(|| bad(name, &format!("{key}: the entry lists `fields`")))?;
+                    .ok_or_else(|| bad(&name, &format!("no kind {key}")))?;
+                if entry.fields.is_empty() {
+                    return Err(bad(&name, &format!("{key}: the entry lists `fields`")));
+                }
                 let mut fields: Vec<String> = Vec::new();
-                for field in listed {
-                    let word = field
-                        .as_str()
-                        .ok_or_else(|| bad(name, &format!("{key}: a field is a name")))?;
+                for field in &entry.fields {
+                    let word = field.to_string();
                     let described = kind
                         .kind
                         .description()
-                        .find_field(word)
-                        .ok_or_else(|| bad(name, &format!("{key}: no field {word}")))?;
+                        .find_field(&word)
+                        .ok_or_else(|| bad(&name, &format!("{key}: no field {word}")))?;
                     if described.basic == BasicType::Secret {
-                        return Err(bad(name, &format!("{key}.{word}: a secret never leaves")));
+                        return Err(bad(&name, &format!("{key}.{word}: a secret never leaves")));
                     }
-                    if fields.iter().any(|f| f == word) {
-                        return Err(bad(name, &format!("{key}.{word}: listed twice")));
+                    if fields.iter().any(|f| *f == word) {
+                        return Err(bad(&name, &format!("{key}.{word}: listed twice")));
                     }
-                    fields.push(word.to_owned());
+                    fields.push(word);
                 }
                 let naming = kind.kind.names().map(|n| n.as_str().to_owned());
                 // a find by text searches the naming field: it must be one of the fields that may leave (else it is an oracle on it)
                 if let Some(field) = naming.as_ref().filter(|n| !fields.contains(n)) {
                     return Err(bad(
-                        name,
+                        &name,
                         &format!("{key}: the naming field {field} must be listed"),
                     ));
                 }
@@ -169,12 +152,12 @@ impl JsonSheet {
                     naming,
                     fields,
                 };
-                if shapes.insert(key.to_owned(), shape).is_some() {
-                    return Err(bad(name, &format!("{key}: listed twice")));
+                if shapes.insert(key.clone(), shape).is_some() {
+                    return Err(bad(&name, &format!("{key}: listed twice")));
                 }
             }
             by_name.insert(
-                name.clone(),
+                name,
                 Entry {
                     words,
                     kinds: shapes,

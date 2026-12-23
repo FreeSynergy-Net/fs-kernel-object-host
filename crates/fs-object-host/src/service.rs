@@ -11,9 +11,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use fs_kernel_rights::RightsCatalog;
-use fs_kernel_service_shell::{About, DataDir, ModuleName, ModuleService, ServiceStart};
+use fs_kernel_service_shell::{About, ModuleName, ModuleService, ServiceStart};
 use fs_kernel_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use fs_objects::{ObjectId, OpenOptions, Store, TursoStore};
+use fs_rpc::PrivateDataDir;
 use fs_rpc::ServerIdentity;
 use fs_trusted_path::{FileRefusal, SystemPlaces, SystemRefusal};
 
@@ -171,7 +172,7 @@ impl HostService {
             .ok_or_else(|| problem(reason::MISSING, "commands.json", "no file"))?;
         // A missing `forms.json` is allowed (no forms); one that is there and does not parse is no start (see the sheet).
         let forms = self.catalog_text("forms.json")?.unwrap_or_default();
-        Ok(JsonSheet::new(self.module, &commands, &forms))
+        JsonSheet::parse(self.module, &commands, &forms)
     }
 
     fn parts(&self, store: Arc<dyn Store>, owner: &PersonRef) -> io::Result<ObjectHost> {
@@ -277,7 +278,7 @@ impl ServiceStart for HostService {
         Ok((parts, me))
     }
 
-    async fn open(&self, data: &DataDir, me: &PersonRef) -> io::Result<ObjectHost> {
+    async fn open(&self, data: &PrivateDataDir, me: &PersonRef) -> io::Result<ObjectHost> {
         // The store is OWNED by the stamped installation owner `me` from its first open (idempotent: a later open must bring the same
         // person, another one is refused by the store); `me` is never taken from anywhere else, and no record is born for it.
         let options = OpenOptions::default().with_owner(me.clone());
