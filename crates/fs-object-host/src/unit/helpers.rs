@@ -62,6 +62,7 @@ impl HostUnit {
             .map(|id| Entry {
                 id: Some(id.clone()),
                 values: Fields::new(),
+                children: std::collections::BTreeMap::new(),
             })
             .collect()
     }
@@ -80,7 +81,11 @@ impl HostUnit {
         let composed = self.composed_named(field)?;
         let stored = self.parent_of(parent).await?;
         let mut entries = Self::keeping(&stored, field);
-        entries.push(Entry { id: None, values });
+        entries.push(Entry {
+            id: None,
+            values,
+            children: std::collections::BTreeMap::new(),
+        });
         let plan = self.field_plan(&stored, &composed, entries).await?;
         let id = plan.ids(field).pop().unwrap_or_default();
         let write = Write::on(
@@ -150,6 +155,7 @@ impl HostUnit {
                 .map(|(_, values)| Entry {
                     id: None,
                     values: values.clone(),
+                    children: std::collections::BTreeMap::new(),
                 })
                 .collect();
             if entries.is_empty() && !composed.required {

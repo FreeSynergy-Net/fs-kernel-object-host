@@ -16,7 +16,7 @@ use serde_json::Value;
 use crate::map::{DROPPED, PART_OF, content_of, fields_of, object_id, record_id};
 use std::sync::Arc;
 
-use crate::parts::Composed;
+use crate::parts::{Composed, PartKinds};
 use crate::sample::Sampling;
 use crate::store_shelf::refuse_layer_named;
 
@@ -27,6 +27,35 @@ const MADE_BY_THE_STORE: &str = "id";
 pub(crate) struct Entry {
     pub id: Option<String>,
     pub values: Fields,
+    /// The part lists this part holds itself (a part of a part), by composed field of the part kind. A field that is not named keeps
+    /// its parts as they are; a named one (even empty) replaces the whole list.
+    pub children: std::collections::BTreeMap<String, Vec<Entry>>,
+}
+
+/// A part as stored now, with the parts it holds (read before a plan is made; bounded by the depth and the count of the plan).
+pub(crate) struct StoredTree {
+    pub object: StoredObject,
+    pub children: std::collections::BTreeMap<String, Vec<StoredTree>>,
+}
+
+impl StoredTree {
+    /// A part with no parts of its own.
+    pub(crate) fn leaf(object: StoredObject) -> Self {
+        Self {
+            object,
+            children: std::collections::BTreeMap::new(),
+        }
+    }
+
+    /// The ids of this part and of every part below it.
+    fn all_ids(&self, out: &mut Vec<ObjectId>) {
+        out.push(self.object.envelope.id);
+        for list in self.children.values() {
+            for child in list {
+                child.all_ids(out);
+            }
+        }
+    }
 }
 
 fn bad(says: &'static str) -> Refusal {
@@ -38,6 +67,8 @@ struct Planned {
     /// The part as stored now; `None` for a new part.
     before: Option<StoredObject>,
     content: Fields,
+    /// The part lists of this part that the write names (a part of a part).
+    below: Vec<PlannedField>,
 }
 
 impl Planned {
@@ -76,36 +107,39 @@ impl PartPlan {
     }
 
     /// The field `composed` as the caller sent it: `entries` replace the whole list, in order. `existing` are the parts stored now.
+    /// No part of a part is read here (see [`PartPlan::with_tree`]): an entry that names parts of its own is refused.
     pub(crate) fn with_field(
-        mut self,
+        self,
         composed: &Composed,
         existing: &[StoredObject],
         entries: Vec<Entry>,
     ) -> Result<Self, Refusal> {
-        if entries.len() > composed.max {
-            return Err(bad("too-many-parts"));
-        }
-        if entries.len() > 1 && !composed.multiple {
-            return Err(bad("two values for a one-value field"));
-        }
-        if entries.is_empty() && composed.required {
-            return Err(bad("a required field is missing"));
-        }
-        let mut parts: Vec<Planned> = Vec::new();
-        for entry in entries {
-            let derived = self.sampling.as_deref();
-            parts.push(planned(composed, existing, &entry, &parts, derived)?);
-        }
-        let dropped = existing
-            .iter()
-            .map(|o| o.envelope.id)
-            .filter(|id| !parts.iter().any(|p| p.id == *id))
-            .collect();
-        self.fields.push(PlannedField {
-            composed: composed.clone(),
-            parts,
-            dropped,
-        });
+        let trees: Vec<StoredTree> = existing.iter().cloned().map(StoredTree::leaf).collect();
+        self.with_tree(&PartKinds::none(), composed, &trees, entries)
+    }
+
+    /// As [`PartPlan::with_field`], with the parts of parts: `kinds` says which part kinds hold parts, `existing` carries what is stored
+    /// below each part. The depth of the tree is bound by `kinds.max_depth()` and the NUMBER of parts of the whole tree of this field
+    /// by `composed.max`, both checked before anything is written; over a bound is a refusal, never a cut.
+    pub(crate) fn with_tree(
+        mut self,
+        kinds: &PartKinds,
+        composed: &Composed,
+        existing: &[StoredTree],
+        entries: Vec<Entry>,
+    ) -> Result<Self, Refusal> {
+        let mut count = 0_usize;
+        let field = plan_field(
+            kinds,
+            composed,
+            existing,
+            entries,
+            self.sampling.as_deref(),
+            1,
+            composed.max,
+            &mut count,
+        )?;
+        self.fields.push(field);
         Ok(self)
     }
 
@@ -138,12 +172,7 @@ impl PartPlan {
             if let Some(content) = parent.content.as_object_mut() {
                 content.insert(field.composed.field.clone(), Value::from(ids));
             }
-            for part in field.parts.iter().filter(|p| p.changed()) {
-                writes.push(StoreWrite::Put {
-                    object: stored(&field.composed, part, &owner),
-                    expect: None,
-                });
-            }
+            apply_field(field, &owner, &mut writes);
             if !field.dropped.is_empty() {
                 // remembered on the parent: a purge of the parent purges these too (undo of the drop still works until then)
                 let entry = parent.index.entry(DROPPED.into()).or_default();
@@ -151,33 +180,102 @@ impl PartPlan {
                 entry.sort();
                 entry.dedup();
             }
-            writes.extend(field.dropped.iter().map(|id| StoreWrite::Delete {
-                id: *id,
-                expect: None,
-            }));
         }
         writes
     }
 }
 
-fn planned(
+/// The writes of one planned list and of the lists below its parts, in the order: the part, then what it holds.
+fn apply_field(field: &PlannedField, owner: &str, writes: &mut Vec<StoreWrite>) {
+    for part in &field.parts {
+        if part.changed() {
+            writes.push(StoreWrite::Put {
+                object: stored(&field.composed, part, owner),
+                expect: None,
+            });
+        }
+        for below in &part.below {
+            apply_field(below, &record_id(part.id), writes);
+        }
+    }
+    // the parts below a dropped part go with it (they are in `dropped`, ids only)
+    writes.extend(field.dropped.iter().map(|id| StoreWrite::Delete {
+        id: *id,
+        expect: None,
+    }));
+}
+
+/// One list of parts, planned top-down: depth and count are checked here, on every write, before anything is written.
+#[allow(clippy::too_many_arguments)] // one recursion, the bounds ride with it
+fn plan_field(
+    kinds: &PartKinds,
     composed: &Composed,
-    existing: &[StoredObject],
-    entry: &Entry,
+    existing: &[StoredTree],
+    entries: Vec<Entry>,
+    sampling: Option<&Sampling>,
+    depth: usize,
+    max_total: usize,
+    count: &mut usize,
+) -> Result<PlannedField, Refusal> {
+    if depth > kinds.max_depth() {
+        return Err(bad("part-too-deep"));
+    }
+    if entries.len() > composed.max {
+        return Err(bad("too-many-parts"));
+    }
+    if entries.len() > 1 && !composed.multiple {
+        return Err(bad("two values for a one-value field"));
+    }
+    if entries.is_empty() && composed.required {
+        return Err(bad("a required field is missing"));
+    }
+    let mut parts: Vec<Planned> = Vec::new();
+    for entry in entries {
+        *count += 1;
+        if *count > max_total {
+            return Err(bad("too-many-parts"));
+        }
+        parts.push(planned(
+            kinds, composed, existing, entry, &parts, sampling, depth, max_total, count,
+        )?);
+    }
+    let mut dropped = Vec::new();
+    for tree in existing
+        .iter()
+        .filter(|t| !parts.iter().any(|p| p.id == t.object.envelope.id))
+    {
+        tree.all_ids(&mut dropped);
+    }
+    Ok(PlannedField {
+        composed: composed.clone(),
+        parts,
+        dropped,
+    })
+}
+
+#[allow(clippy::too_many_arguments)] // one recursion, the bounds ride with it
+fn planned(
+    kinds: &PartKinds,
+    composed: &Composed,
+    existing: &[StoredTree],
+    entry: Entry,
     before: &[Planned],
     sampling: Option<&Sampling>,
+    depth: usize,
+    max_total: usize,
+    count: &mut usize,
 ) -> Result<Planned, Refusal> {
     let unknown = || Refusal::saying(&kinds::UNKNOWN_RECORD, "unknown-record");
     let (id, was) = if let Some(text) = &entry.id {
         let id = object_id(text).ok_or_else(unknown)?;
         let was = existing
             .iter()
-            .find(|o| o.envelope.id == id)
+            .find(|t| t.object.envelope.id == id)
             .ok_or_else(unknown)?;
         if before.iter().any(|p| p.id == id) {
             return Err(bad("one part twice"));
         }
-        (id, Some(was.clone()))
+        (id, Some(was))
     } else {
         let derived = sampling.and_then(|s| s.part_id(&composed.field, before.len()));
         (derived.unwrap_or_default(), None)
@@ -193,15 +291,45 @@ fn planned(
         ReadOnly::OnceStored
     };
     let mut content = was
-        .as_ref()
-        .map(|o| fields_of(&o.content))
+        .map(|t| fields_of(&t.object.content))
         .unwrap_or_default();
     content.extend(checked_fields(&composed.part, &entry.values, lock)?);
+    // the parts this part holds: the lists the entry names are planned (replacing the stored list); the others stay as they are
+    let held = kinds.of_parent(&composed.part.description().name);
+    let mut below = Vec::new();
+    for (field, list) in entry.children {
+        let Some(child) = held.iter().find(|c| c.field == field) else {
+            return Err(bad("an unknown field"));
+        };
+        let stored_below: &[StoredTree] = was
+            .and_then(|t| t.children.get(&field))
+            .map_or(&[], Vec::as_slice);
+        let planned_below = plan_field(
+            kinds,
+            child,
+            stored_below,
+            list,
+            sampling,
+            depth + 1,
+            max_total,
+            count,
+        )?;
+        content.insert(
+            field,
+            planned_below
+                .parts
+                .iter()
+                .map(|p| record_id(p.id))
+                .collect(),
+        );
+        below.push(planned_below);
+    }
     require_complete(&composed.part, &content)?;
     Ok(Planned {
         id,
-        before: was,
+        before: was.map(|t| t.object.clone()),
         content,
+        below,
     })
 }
 

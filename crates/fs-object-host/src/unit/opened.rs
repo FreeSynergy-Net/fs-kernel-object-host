@@ -12,6 +12,8 @@ use fs_objects::{ObjectId, StoredObject};
 use super::HostUnit;
 use crate::failure::of_error;
 use crate::map::{PART_OF, fields_of, object_id, record_id};
+use crate::part_plan::StoredTree;
+use crate::parts::{Composed, PartKinds};
 
 impl HostUnit {
     pub(super) fn is_opened(&self, id: ObjectId) -> bool {
@@ -63,6 +65,47 @@ impl HostUnit {
             }
         }
         Ok(out)
+    }
+
+    /// The parts `ids` of `composed` owned by `owner`, each with the parts it holds itself (read down to the depth of `kinds`, no further):
+    /// what a plan needs to know before it replaces a list. A depth over the bound is refused (`part-too-deep`), never read on.
+    pub(crate) fn parts_tree<'a>(
+        &'a self,
+        part_kinds: &'a PartKinds,
+        composed: &'a Composed,
+        ids: &'a [String],
+        owner: &'a str,
+        depth: usize,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<StoredTree>, Refusal>> + 'a>>
+    {
+        Box::pin(async move {
+            if depth > part_kinds.max_depth() {
+                return Err(Refusal::saying(&kinds::BAD_ARGUMENTS, "part-too-deep"));
+            }
+            let stored = self
+                .parts_stored(ids, &composed.part.description().name, owner)
+                .await?;
+            let held = part_kinds.of_parent(&composed.part.description().name);
+            let mut out = Vec::new();
+            for object in stored {
+                let mut tree = StoredTree::leaf(object);
+                let this = record_id(tree.object.envelope.id);
+                for child in held {
+                    let below = fields_of(&tree.object.content)
+                        .remove(&child.field)
+                        .unwrap_or_default();
+                    if below.is_empty() {
+                        continue;
+                    }
+                    let list = self
+                        .parts_tree(part_kinds, child, &below, &this, depth + 1)
+                        .await?;
+                    tree.children.insert(child.field.clone(), list);
+                }
+                out.push(tree);
+            }
+            Ok(out)
+        })
     }
 
     /// Whether the (removed) object `part` was a part of `parent`: of a part kind of this scope's kind and owned by `parent`, as its last

@@ -11,7 +11,7 @@ use std::sync::Arc;
 use fs_record_words::ResolvedKind;
 
 use crate::HostedKind;
-use crate::limits::{PARTS_DEFAULT_MAX, PARTS_HARD_MAX};
+use crate::limits::{PART_DEPTH_DEFAULT, PART_DEPTH_HARD_MAX, PARTS_DEFAULT_MAX, PARTS_HARD_MAX};
 use crate::text::TextFields;
 
 /// Pattern: Value object - how many parts one owned field may hold: a default and the sheet's own numbers, under the hard floor.
@@ -19,6 +19,7 @@ use crate::text::TextFields;
 pub struct PartLimits {
     texts: TextFields,
     default_max: usize,
+    depth: usize,
     own: BTreeMap<(String, String), usize>,
 }
 
@@ -27,6 +28,7 @@ impl Default for PartLimits {
         Self {
             texts: TextFields::default(),
             default_max: PARTS_DEFAULT_MAX,
+            depth: PART_DEPTH_DEFAULT,
             own: BTreeMap::new(),
         }
     }
@@ -53,6 +55,19 @@ impl PartLimits {
         self
     }
 
+    /// The nesting depth the sheet asks for (`max_depth`). Above [`PART_DEPTH_HARD_MAX`] (or zero) it is REFUSED, never clamped: the
+    /// caller refuses the sheet with the key named.
+    ///
+    /// # Errors
+    /// [`DepthOverCeiling`]: `depth` is 0 or above the code ceiling.
+    pub fn with_depth(mut self, depth: usize) -> Result<Self, DepthOverCeiling> {
+        if depth == 0 || depth > PART_DEPTH_HARD_MAX {
+            return Err(DepthOverCeiling);
+        }
+        self.depth = depth;
+        Ok(self)
+    }
+
     /// The most parts of `field` of `kind`: the sheet's number or the default, never above [`PARTS_HARD_MAX`].
     #[must_use]
     pub fn max(&self, kind: &str, field: &str) -> usize {
@@ -64,6 +79,10 @@ impl PartLimits {
         asked.min(PARTS_HARD_MAX)
     }
 }
+
+/// A `max_depth` of zero or above the code ceiling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepthOverCeiling;
 
 /// One composed field: what the parent's words need to write and show its parts.
 #[derive(Clone)]
@@ -87,6 +106,7 @@ pub struct Composed {
 pub struct PartKinds {
     by_parent: BTreeMap<String, Vec<Composed>>,
     part_types: BTreeSet<String>,
+    max_depth: usize,
 }
 
 impl Default for PartKinds {
@@ -102,6 +122,7 @@ impl PartKinds {
         Self {
             by_parent: BTreeMap::new(),
             part_types: BTreeSet::new(),
+            max_depth: PART_DEPTH_DEFAULT,
         }
     }
 
@@ -109,6 +130,7 @@ impl PartKinds {
     #[must_use]
     pub fn of(kinds: &[HostedKind], limits: &PartLimits) -> Self {
         let mut out = Self::none();
+        out.max_depth = limits.depth;
         for hosted in kinds {
             let description = hosted.kind.description();
             for field in hosted.kind.owned_fields() {
@@ -116,9 +138,7 @@ impl PartKinds {
                     continue;
                 };
                 let part = kinds.iter().find(|k| {
-                    k.kind.description().name == described.target
-                        && described.target != description.name
-                        && k.kind.words().next().is_none()
+                    k.kind.description().name == described.target && k.kind.words().next().is_none()
                 });
                 let Some(part) = part else { continue };
                 out.part_types.insert(described.target.clone());
@@ -142,6 +162,31 @@ impl PartKinds {
     #[must_use]
     pub fn of_parent(&self, parent: &str) -> &[Composed] {
         self.by_parent.get(parent).map_or(&[], Vec::as_slice)
+    }
+
+    /// How deep parts may nest (a top-level part is depth 1).
+    #[must_use]
+    pub fn max_depth(&self) -> usize {
+        self.max_depth
+    }
+
+    /// The depth bound of a registry built by hand (rows of the plan).
+    #[cfg(test)]
+    pub(crate) fn with_depth_for_tests(mut self, depth: usize) -> Self {
+        self.max_depth = depth;
+        self
+    }
+
+    /// A registry with one composed field more (rows of the plan).
+    #[cfg(test)]
+    pub(crate) fn with_parent(mut self, parent: &str, composed: Composed) -> Self {
+        self.part_types
+            .insert(composed.part.description().name.clone());
+        self.by_parent
+            .entry(parent.to_owned())
+            .or_default()
+            .push(composed);
+        self
     }
 
     /// Whether the type `name` is the part kind of some parent: it has no record door of its own.
