@@ -11,6 +11,7 @@ use fs_kernel_interfaces::module::{
 use fs_kernel_types::BasicType;
 use fs_objects::{Query, Store};
 
+use crate::limits::{PART_DEPTH_HARD_MAX, PARTS_HARD_MAX};
 use crate::map::{fields_of, is_trashed, object_id, record_id};
 use crate::sees::{Reading, Session};
 use crate::text::{TextField, TextFields, TextKind, TextMap, codec};
@@ -110,36 +111,20 @@ pub(crate) async fn page_of(
             let listed = fields_of(&object.content)
                 .remove(&c.field)
                 .unwrap_or_default();
-            let secret: Vec<&str> = c
-                .part
-                .description()
-                .fields
-                .iter()
-                .filter(|f| f.basic == BasicType::Secret && !person)
-                .map(|f| f.name.as_str())
-                .collect();
-            let mut at = 0;
-            for id in listed {
-                let Some(oid) = object_id(&id) else { continue };
-                let found = store
-                    .get(oid)
-                    .await
-                    .map_err(|_| Refusal::saying(&kinds::INTERNAL, "store"))?;
-                let Some(part) = found else { continue };
-                view.values
-                    .push(Value::new(&format!("{}[{at}].id", c.field), &id));
-                for (name, texts) in fields_of(&part.content) {
-                    if secret.contains(&name.as_str()) {
-                        continue;
-                    }
-                    view.values.extend(
-                        texts
-                            .iter()
-                            .map(|text| Value::new(&format!("{}[{at}].{name}", c.field), text)),
-                    );
-                }
-                at += 1;
-            }
+            // the whole tree of this field: bounded by the code ceilings, never by a sheet value that was lowered after the data was written
+            let mut budget = PARTS_HARD_MAX;
+            read_parts(
+                store,
+                parts,
+                c,
+                listed,
+                &c.field,
+                person,
+                1,
+                &mut budget,
+                &mut view.values,
+            )
+            .await?;
         }
         records.push(view);
     }
@@ -150,6 +135,84 @@ pub(crate) async fn page_of(
         page.next = (offset + limit).to_string();
     }
     Ok(page)
+}
+
+/// The parts `listed` of the composed field `c` as `prefix[N].id` and `prefix[N].name`, and below each part the parts it holds
+/// (`prefix[N].child[M]...`). A secret field of a part kind is left out unless the reader is a person. Depth and count stop at the CODE
+/// ceilings ([`PART_DEPTH_HARD_MAX`], [`PARTS_HARD_MAX`] for the whole tree): a record written under a bound that was lowered later stays
+/// readable up to the ceiling.
+#[allow(clippy::too_many_arguments)] // one recursion, the bounds ride with it
+fn read_parts<'a>(
+    store: &'a dyn Store,
+    parts: &'a PartKinds,
+    c: &'a crate::parts::Composed,
+    listed: Vec<String>,
+    prefix: &'a str,
+    person: bool,
+    depth: usize,
+    budget: &'a mut usize,
+    out: &'a mut Vec<Value>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), Refusal>> + 'a>> {
+    Box::pin(async move {
+        if depth > PART_DEPTH_HARD_MAX {
+            return Ok(());
+        }
+        let secret: Vec<&str> = c
+            .part
+            .description()
+            .fields
+            .iter()
+            .filter(|f| f.basic == BasicType::Secret && !person)
+            .map(|f| f.name.as_str())
+            .collect();
+        let held = parts.of_parent(&c.part.description().name);
+        let mut at = 0;
+        for id in listed {
+            if *budget == 0 {
+                return Ok(());
+            }
+            let Some(oid) = object_id(&id) else { continue };
+            let found = store
+                .get(oid)
+                .await
+                .map_err(|_| Refusal::saying(&kinds::INTERNAL, "store"))?;
+            let Some(part) = found else { continue };
+            *budget -= 1;
+            out.push(Value::new(&format!("{prefix}[{at}].id"), &id));
+            let mut fields = fields_of(&part.content);
+            for (name, texts) in &fields {
+                if secret.contains(&name.as_str()) || held.iter().any(|h| &h.field == name) {
+                    continue;
+                }
+                out.extend(
+                    texts
+                        .iter()
+                        .map(|text| Value::new(&format!("{prefix}[{at}].{name}"), text)),
+                );
+            }
+            for child in held {
+                let below = fields.remove(&child.field).unwrap_or_default();
+                if below.is_empty() {
+                    continue;
+                }
+                let nested = format!("{prefix}[{at}].{}", child.field);
+                read_parts(
+                    store,
+                    parts,
+                    child,
+                    below,
+                    &nested,
+                    person,
+                    depth + 1,
+                    budget,
+                    out,
+                )
+                .await?;
+            }
+            at += 1;
+        }
+        Ok(())
+    })
 }
 
 /// The live records of the kind this reader sees: `sees` BEFORE anything is counted, cut or matched, so the page, the total and the cursor

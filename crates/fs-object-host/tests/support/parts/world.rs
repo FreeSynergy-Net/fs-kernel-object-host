@@ -216,3 +216,25 @@ pub fn made(world: &World, spec: &Spec, n: usize) -> (String, Seen) {
     let seen = world.record(spec.parent_key, &id);
     (id, seen)
 }
+
+/// The reason a host over the fixture `name` does not start (the fixture must be one that is refused).
+pub fn start_error(name: &'static str) -> fs_object_host::StartProblem {
+    let rt = runtime();
+    let store = Arc::new(rt.block_on(TursoStore::open_in_memory()).unwrap());
+    let owner = person_of(ObjectId::new());
+    let (kinds, limits) = load(name);
+    match ObjectHost::start_composed_open(
+        name,
+        store,
+        owner.clone(),
+        rights(&owner),
+        declared(&kinds, &[]),
+        kinds.clone(),
+        &shipped_words(),
+        Natives::none(),
+        &limits,
+    ) {
+        Ok(_) => panic!("the host must not start"),
+        Err(problem) => problem,
+    }
+}

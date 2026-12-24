@@ -91,6 +91,9 @@ pub fn handlers_policed(
     ceilings: Option<&AiCeilings>,
 ) -> Result<Handlers<HostUnit>, StartProblem> {
     let parts = Arc::new(PartKinds::of(kinds, limits));
+    if let Some(path) = parts.nested_secret() {
+        return Err(problem("host.start.nested-secret", "", &path));
+    }
     let mut handlers: Handlers<HostUnit> = Handlers::new();
     let secrets = SecretArgs::from_kinds(kinds);
     for hosted in kinds {

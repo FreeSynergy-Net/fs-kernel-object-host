@@ -164,6 +164,28 @@ impl PartKinds {
         self.by_parent.get(parent).map_or(&[], Vec::as_slice)
     }
 
+    /// The first `secret` field found at a NESTED position (a part kind held by a part), as `Parent.field.secret-field`: a nested secret is
+    /// refused at start (no cut names the floor for it yet), and the path, never a value, is what the refusal names.
+    #[must_use]
+    pub fn nested_secret(&self) -> Option<String> {
+        for (parent, list) in &self.by_parent {
+            if !self.part_types.contains(parent) {
+                continue;
+            }
+            for c in list {
+                let description = c.part.description();
+                if let Some(secret) = description
+                    .fields
+                    .iter()
+                    .find(|f| f.basic == fs_kernel_types::BasicType::Secret)
+                {
+                    return Some(format!("{parent}.{}.{}", c.field, secret.name));
+                }
+            }
+        }
+        None
+    }
+
     /// How deep parts may nest (a top-level part is depth 1).
     #[must_use]
     pub fn max_depth(&self) -> usize {

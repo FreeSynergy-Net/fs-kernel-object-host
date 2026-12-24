@@ -154,6 +154,9 @@ impl ObjectHost {
         let (natives, pages, facts) = natives.split(&kinds)?;
         let secrets = SecretArgs::from_kinds(&kinds);
         let parts = Arc::new(PartKinds::of(&kinds, limits));
+        if let Some(path) = parts.nested_secret() {
+            return Err(crate::start::problem("host.start.nested-secret", "", &path));
+        }
         let natives = natives.inheriting(
             &kinds,
             &declared,

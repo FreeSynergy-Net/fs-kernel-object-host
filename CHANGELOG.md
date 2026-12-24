@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## Unreleased
+
+- Added (additive; AI-assisted by Claude Sonnet 5.5; local, not released): NESTED owned parts, a part of a part. A part kind may hold parts itself (and may target itself: a group of groups). The arguments are `field[N].child[M].x`; the depth is bounded WHILE the path is read (`part-too-deep`; ceiling and default 4: [`PART_DEPTH_HARD_MAX`], `PartLimits::with_depth` refuses zero or above it, never clamps) and the whole tree of a root field counts against its `max_parts` (`too-many-parts`), all or nothing. A dropped part drops every part below it. The page answers the tree, bounded by the code ceilings. A `secret` field at a nested position is no start (`host.start.nested-secret`, naming the path). Part ids stay host-made (store ids), so a removed id is refused and never handed out again; a part can only be named under its own field and owner (no moves, so no cycles). Open: the sheet keys `max_depth` and `max_len` with refuse-above-ceiling (`max_parts` stays clamped until then), purge and undo rows of a whole tree.
+
 ## 0.5.1
 
 - Added: the program `fs-object-host --module <name>` refuses the module that defines `me` (the sealed constant `DEFINER_OF_ME` of `fs-kernel-trusted-path` 0.14.6, a closed set of one, today `person`; it compares the NAME given to `--module`, a renamed copy is not refused until the verified identity is checked) in words and exits 2 before it reads or opens anything: that module is the source of the owner of the installation, so the program would wait for an answer from itself (the owner circle). It is always started through its own program, which has no owner wait. Every other module is served as before. Rows in `tests/program_definer.rs` and in `definer.rs` (the list, the words, the real program for `person` and for another module).
