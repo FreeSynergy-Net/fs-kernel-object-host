@@ -12,6 +12,7 @@ mod bindings;
 mod by;
 mod changes;
 mod declare;
+mod definer;
 mod failure;
 mod feed;
 mod form_entries;
@@ -55,6 +56,7 @@ pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
 pub use self::declare::{
     audience_for, audience_of, declaration_of, declaration_under, facts_of, facts_under,
 };
+pub use self::definer::{definers_of_me, program_refusal};
 pub use self::form_entries::derived_forms;
 pub use self::handler::WordHandler;
 pub use self::host::ObjectHost;

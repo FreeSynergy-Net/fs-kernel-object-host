@@ -2,6 +2,10 @@
 
 Version = tag.
 
+## 0.5.1
+
+- Added: the program `fs-object-host --module <name>` refuses the module that defines `me` (`definers_of_me()`, closed kernel data in one function, today `person`) in words and exits 2 before it reads or opens anything: that module is the source of the owner of the installation, so the program would wait for an answer from itself (the owner circle). It is always started through its own program, which has no owner wait. Every other module is served as before. Rows in `tests/program_definer.rs` (the list, the words, the real program for `person` and for another module).
+
 ## 0.5.0
 
 - Removed: the dependency of the `serve` feature on `fs-person-service` (0.4.6 had `serve = ["dep:fs-person-service"]`): `serve` is now empty and the program takes the owner of the installation from the kernel client `fs-kernel-service-shell` only (one owner-ask path, no `fs-person-*` anywhere in the dependency graph).

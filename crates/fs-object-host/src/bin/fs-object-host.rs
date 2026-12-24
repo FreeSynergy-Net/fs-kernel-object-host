@@ -78,6 +78,10 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     let running = std::env::current_exe().unwrap_or_default();
+    if let Some(words) = fs_object_host::program_refusal(&own.module) {
+        eprintln!("{words}");
+        return ExitCode::from(2);
+    }
     let service = match HostService::new(&own.module, own.modules) {
         Ok(service) => service,
         Err(why) => {
