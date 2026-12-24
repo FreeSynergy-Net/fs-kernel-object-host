@@ -11,6 +11,7 @@ mod admit;
 mod bindings;
 mod by;
 mod changes;
+mod checkers;
 mod declare;
 mod definer;
 mod failure;
@@ -53,6 +54,7 @@ mod unit;
 
 pub use self::admit::{Grants, HostVersion, SheetClaim, StaticGrants, admit, host_need};
 pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
+pub use self::checkers::{CheckFault, CheckerRegistry};
 pub use self::declare::{
     audience_for, audience_of, declaration_of, declaration_under, facts_of, facts_under,
 };
