@@ -67,3 +67,29 @@ fn n15_undoing_the_write_that_dropped_a_group_brings_the_whole_group_back() {
     let back = world.record("drawings", &id);
     assert_eq!(names(&back, "shapes[0].children"), ["a", "b"]);
 }
+
+#[test]
+fn n16_undoing_the_trash_of_the_drawing_brings_the_whole_tree_back_into_view() {
+    let world = drawing();
+    let id = create(&world, &group_args("D", &["a", "b"])).unwrap();
+    let seen = world.record("drawings", &id);
+    let trashed = world
+        .run(
+            "drawings.delete",
+            "Drawing",
+            Some(&id),
+            Some(&seen.revision),
+            &[],
+        )
+        .expect("a trash");
+    let change = trashed.change.expect("a change");
+    let activity: ActivityId = change.activity.parse().expect("an activity id");
+    let by = By::new("test", world.owner.clone());
+    let outcome = runtime()
+        .block_on(world.store.revert_by(activity, &by))
+        .expect("a revert");
+    assert!(matches!(outcome, Outcome::Done(_)));
+    assert_eq!(world.count("Shape"), 3, "the tree stayed");
+    let back = world.record("drawings", &id);
+    assert_eq!(names(&back, "shapes[0].children"), ["a", "b"]);
+}

@@ -237,8 +237,9 @@ impl HostUnit {
             }
             writes.push(one);
         }
-        parts.extend(self.deletes_below(&batch).await?);
+        // the guard of the module judges the parts a write PLANS; the deletes of a removal need no parts permission (A4, row 7185)
         self.parts_allowed(&parts)?;
+        parts.extend(self.deletes_below(&batch).await?);
         writes.extend(parts);
         for (at, write) in writes.iter_mut().enumerate() {
             if let StoreWrite::Put { object, .. } = write {
