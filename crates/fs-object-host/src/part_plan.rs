@@ -120,6 +120,17 @@ impl PartPlan {
         self
     }
 
+    /// The parts BELOW the top level of a field this plan writes flat (a native word's own field): `with_field` reads no part of a part, but
+    /// the stored ones stay and count for the record.
+    pub(crate) fn with_stored_below(mut self, existing: &[StoredTree]) -> Self {
+        let mut ids = Vec::new();
+        for tree in existing {
+            tree.all_ids(&mut ids);
+        }
+        self.counted += ids.len().saturating_sub(existing.len());
+        self
+    }
+
     /// The field `composed` as the caller sent it: `entries` replace the whole list, in order. `existing` are the parts stored now.
     /// No part of a part is read here (see [`PartPlan::with_tree`]): an entry that names parts of its own is refused.
     pub(crate) fn with_field(

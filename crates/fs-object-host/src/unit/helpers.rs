@@ -64,7 +64,12 @@ impl HostUnit {
                 .await?;
             plan = plan.with_stored(&stored);
         }
-        plan.with_field(composed, &existing, keep)
+        // the stored parts BELOW the top level of this field stay and count too (a part kind that holds parts itself)
+        let own_tree = self
+            .parts_tree(&self.parts, composed, &ids, &parent.id, 1)
+            .await?;
+        plan.with_stored_below(&own_tree)
+            .with_field(composed, &existing, keep)
     }
 
     fn keeping(parent: &Stored, field: &str) -> Vec<Entry> {

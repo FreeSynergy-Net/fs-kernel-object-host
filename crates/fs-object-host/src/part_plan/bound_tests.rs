@@ -98,3 +98,27 @@ fn a_stored_tree_over_a_lowered_bound_has_its_own_code() {
             .is_ok()
     );
 }
+
+/// A3 (row 7153): the stored parts BELOW the top level of a field written flat (a native word's own field) count for the record.
+#[test]
+fn stored_parts_below_the_top_level_of_a_flat_field_count() {
+    let (top, leaf) = (stored("top"), stored("leaf"));
+    let tree = StoredTree {
+        object: top,
+        children: std::collections::BTreeMap::from([(
+            "children".to_owned(),
+            vec![StoredTree::leaf(leaf)],
+        )]),
+    };
+    let many = |n: usize| {
+        (0..n)
+            .map(|i| entry(None, &i.to_string()))
+            .collect::<Vec<_>>()
+    };
+    let mut wide = composed();
+    wide.max = PARTS_HARD_MAX;
+    // one stored part BELOW the top level counts (the top part is the list the word sends): 999 new parts make 1000, 1000 make 1001
+    let plan = || PartPlan::empty().with_stored_below(std::slice::from_ref(&tree));
+    assert!(plan().with_field(&wide, &[], many(999)).is_ok());
+    assert!(plan().with_field(&wide, &[], many(1000)).is_err());
+}
