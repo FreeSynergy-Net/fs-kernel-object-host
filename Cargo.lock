@@ -768,10 +768,11 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-service-shell"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "4c584398f68c4ccf61d8c3794fddd8c9e6286614c0abfb0d54fd125a6e5cd266"
+checksum = "c3e3dc781fbee1621927e7eadca7a327c0c953e1f0c1818ecd14e45db977465f"
 dependencies = [
+ "capnp",
  "fs-kernel-interfaces",
  "fs-kernel-trusted-path",
  "fs-kernel-types",
@@ -806,9 +807,9 @@ dependencies = [
 
 [[package]]
 name = "fs-kernel-trusted-path"
-version = "0.14.5"
+version = "0.14.6"
 source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "dd57867bce6bb583c2efde49bff956c56d6491fdaf9414fb61ad69d1715161e3"
+checksum = "7cceabf42e25ce9afbd830c0b9b7172f46799cd1a0fdf6975dbf414daff1618d"
 dependencies = [
  "rustix 1.1.7",
  "same-file",
