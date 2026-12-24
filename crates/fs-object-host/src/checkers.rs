@@ -28,6 +28,27 @@ impl CheckFault {
     }
 }
 
+/// The answer of a check, three-valued on purpose: "no checker" is its OWN word, so it can never be mistaken for "accepted" (an
+/// `Option<Result<..>>` invites `unwrap_or(Ok(()))`). Only [`CheckOutcome::Accepted`] says yes; the caller refuses on the other two.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use = "an unread check outcome accepts nothing"]
+pub enum CheckOutcome {
+    /// A checker of that kind exists and the value passed.
+    Accepted,
+    /// A checker of that kind exists and the value broke a rule.
+    Refused(CheckFault),
+    /// No checker of that name: the caller refuses the sheet (`host.sheet.of-unknown-kind`) or the write (`host.check.missing`).
+    NoChecker,
+}
+
+impl CheckOutcome {
+    /// Whether the value may be written: true ONLY for [`CheckOutcome::Accepted`].
+    #[must_use]
+    pub const fn is_accepted(&self) -> bool {
+        matches!(self, Self::Accepted)
+    }
+}
+
 /// One entry: the kind name, the value basic it narrows, the crate that backs it (for the wasm list), the check.
 struct Entry {
     name: &'static str,
@@ -86,13 +107,18 @@ impl CheckerRegistry {
         entry(kind).map(|e| e.basic)
     }
 
-    /// Check `text` as a value of `kind`. `None`: no such checker (the caller refuses; never accepts). `Some(Err)`: the rule broken.
-    #[must_use]
-    pub fn check(self, kind: &str, text: &str) -> Option<Result<(), CheckFault>> {
-        let e = entry(kind)?;
-        Some((e.check)(text).map_err(|problem| CheckFault {
-            rule: problem.code(),
-        }))
+    /// Check `text` as a value of `kind`: [`CheckOutcome::NoChecker`] when no such checker exists (the caller refuses; never accepts),
+    /// [`CheckOutcome::Refused`] with the rule broken, or [`CheckOutcome::Accepted`].
+    pub fn check(self, kind: &str, text: &str) -> CheckOutcome {
+        let Some(e) = entry(kind) else {
+            return CheckOutcome::NoChecker;
+        };
+        match (e.check)(text) {
+            Ok(()) => CheckOutcome::Accepted,
+            Err(problem) => CheckOutcome::Refused(CheckFault {
+                rule: problem.code(),
+            }),
+        }
     }
 
     /// The names of the kinds that have a checker, in table order.
@@ -113,14 +139,21 @@ mod tests {
     #[test]
     fn a_known_kind_checks_in_addition_to_nothing_else() {
         let r = CheckerRegistry::standard();
-        assert!(r.check("email-address", "a@example.org").unwrap().is_ok());
-        assert!(r.check("email-address", "not an address").unwrap().is_err());
+        assert!(r.check("email-address", "a@example.org").is_accepted());
+        assert!(matches!(
+            r.check("email-address", "not an address"),
+            CheckOutcome::Refused(_)
+        ));
     }
 
     #[test]
     fn an_unknown_kind_is_no_checker_never_unchecked_accepted() {
         let r = CheckerRegistry::standard();
-        assert!(r.check("no-such-kind", "x").is_none());
+        assert_eq!(r.check("no-such-kind", "x"), CheckOutcome::NoChecker);
+        assert!(
+            !r.check("no-such-kind", "x").is_accepted(),
+            "no checker is never accepted"
+        );
         assert!(
             !r.knows("quantity"),
             "named in the table, no BasicValue entry yet"
@@ -130,11 +163,13 @@ mod tests {
     #[test]
     fn a_fault_names_the_rule_and_never_the_value() {
         let r = CheckerRegistry::standard();
-        let fault = r.check("gtin", "4006381333932").unwrap().unwrap_err();
+        let CheckOutcome::Refused(fault) = r.check("gtin", "4006381333932") else {
+            panic!("a wrong check digit is refused");
+        };
         assert!(!fault.rule().contains("4006381333932"));
         assert_ne!(fault.rule(), "");
         assert!(
-            r.check("gtin", "4006381333931").unwrap().is_ok(),
+            r.check("gtin", "4006381333931").is_accepted(),
             "a right check digit"
         );
     }
@@ -161,8 +196,11 @@ mod tests {
             ("media-type", "image/png", "png"),
             ("gtin", "4006381333931", "4006381333932"),
         ] {
-            assert!(r.check(kind, good).unwrap().is_ok(), "{kind} good");
-            assert!(r.check(kind, bad).unwrap().is_err(), "{kind} bad");
+            assert!(r.check(kind, good).is_accepted(), "{kind} good");
+            assert!(
+                matches!(r.check(kind, bad), CheckOutcome::Refused(_)),
+                "{kind} bad"
+            );
         }
     }
 }

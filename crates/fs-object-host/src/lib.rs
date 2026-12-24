@@ -54,7 +54,7 @@ mod unit;
 
 pub use self::admit::{Grants, HostVersion, SheetClaim, StaticGrants, admit, host_need};
 pub use self::bindings::{Ancestry, Binding, BindingConflict, Bindings};
-pub use self::checkers::{CheckFault, CheckerRegistry};
+pub use self::checkers::{CheckFault, CheckOutcome, CheckerRegistry};
 pub use self::declare::{
     audience_for, audience_of, declaration_of, declaration_under, facts_of, facts_under,
 };
