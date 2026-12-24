@@ -13,6 +13,7 @@ use fs_objects::{Envelope, ObjectId, StoredObject, Write as StoreWrite};
 use fs_record_words::Fields;
 use serde_json::Value;
 
+use crate::limits::PARTS_HARD_MAX;
 use crate::map::{DROPPED, PART_OF, content_of, fields_of, record_id};
 use std::sync::Arc;
 
@@ -89,6 +90,8 @@ pub(crate) struct PartPlan {
     fields: Vec<PlannedField>,
     /// The sample start gives its parts stable ids; a request never does.
     sampling: Option<Arc<Sampling>>,
+    /// The parts planned so far over ALL fields of the record (nested parts included): the whole record is bound by [`PARTS_HARD_MAX`].
+    counted: usize,
 }
 
 impl PartPlan {
@@ -96,6 +99,7 @@ impl PartPlan {
         Self {
             fields: Vec::new(),
             sampling: None,
+            counted: 0,
         }
     }
 
@@ -119,7 +123,7 @@ impl PartPlan {
 
     /// As [`PartPlan::with_field`], with the parts of parts: `kinds` says which part kinds hold parts, `existing` carries what is stored
     /// below each part. The depth of the tree is bound by `kinds.max_depth()` and the NUMBER of parts of the whole tree of this field
-    /// by `composed.max`, both checked before anything is written; over a bound is a refusal, never a cut.
+    /// by `composed.max` and (over all fields of the record) by [`PARTS_HARD_MAX`], both checked before anything is written; over a bound is a refusal, never a cut.
     pub(crate) fn with_tree(
         mut self,
         kinds: &PartKinds,
@@ -138,6 +142,11 @@ impl PartPlan {
             composed.max,
             &mut count,
         )?;
+        // the whole RECORD, not only this field: the fields of one record together stay under the code ceiling
+        self.counted += count;
+        if self.counted > PARTS_HARD_MAX {
+            return Err(bad("too-many-parts"));
+        }
         self.fields.push(field);
         Ok(self)
     }
@@ -205,6 +214,8 @@ fn stored(composed: &Composed, part: &Planned, owner: &str) -> StoredObject {
     object
 }
 
+#[cfg(test)]
+mod bound_tests;
 #[cfg(test)]
 mod tests;
 mod tree;

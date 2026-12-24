@@ -35,6 +35,17 @@ pub(super) fn apply_field(field: &PlannedField, owner: &str, writes: &mut Vec<St
     }));
 }
 
+/// The refusal of a list that is over its bound: the caller's arguments (`bad-arguments`) when nothing stored is over the bound, its own
+/// code `condition-not-met` with the word `stored-tree-over-bound` when the STORED tree is (the bound was lowered after it was written; reads
+/// stay possible, writes that keep it over the bound are refused until it is back under).
+fn over_stored(existing: &[StoredTree], says: &'static str) -> Refusal {
+    if existing.is_empty() {
+        bad(says)
+    } else {
+        Refusal::saying(&kinds::CONDITION_NOT_MET, "stored-tree-over-bound")
+    }
+}
+
 /// One list of parts, planned top-down: depth and count are checked here, on every write, before anything is written.
 #[allow(clippy::too_many_arguments)] // one recursion, the bounds ride with it
 pub(super) fn plan_field(
@@ -48,10 +59,15 @@ pub(super) fn plan_field(
     count: &mut usize,
 ) -> Result<PlannedField, Refusal> {
     if depth > kinds.max_depth() {
-        return Err(bad("part-too-deep"));
+        // stored parts at this depth: the tree was written under a bound that was lowered later, the caller's words are not wrong
+        return Err(over_stored(existing, "part-too-deep"));
     }
     if entries.len() > composed.max {
-        return Err(bad("too-many-parts"));
+        return Err(if existing.len() > composed.max {
+            over_stored(existing, "too-many-parts")
+        } else {
+            bad("too-many-parts")
+        });
     }
     if entries.len() > 1 && !composed.multiple {
         return Err(bad("two values for a one-value field"));

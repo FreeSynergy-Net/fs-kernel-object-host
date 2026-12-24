@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::*;
 
-fn composed() -> Composed {
+pub(super) fn composed() -> Composed {
     let description = TypeDescription::new("Entry", "entries", "as2:Note", "Entry")
         .field(FieldDescription::new("text", BasicType::Text).required());
     Composed {
@@ -23,7 +23,7 @@ fn composed() -> Composed {
     }
 }
 
-fn stored(text: &str) -> StoredObject {
+pub(super) fn stored(text: &str) -> StoredObject {
     StoredObject::new(
         Envelope::new("Entry", "x"),
         "Entry",
@@ -31,7 +31,7 @@ fn stored(text: &str) -> StoredObject {
     )
 }
 
-fn entry(id: Option<&StoredObject>, text: &str) -> Entry {
+pub(super) fn entry(id: Option<&StoredObject>, text: &str) -> Entry {
     let mut values = Fields::new();
     values.insert("text".into(), vec![text.into()]);
     Entry {
@@ -85,7 +85,7 @@ fn shape_kind() -> Arc<ResolvedKind> {
 }
 
 /// `Drawing.shapes` holds Shapes; a Shape holds Shapes in `children` (the Group of the drawing).
-fn tree_kinds(max_depth: usize, max: usize) -> (PartKinds, Composed) {
+pub(super) fn tree_kinds(max_depth: usize, max: usize) -> (PartKinds, Composed) {
     let shape = shape_kind();
     let make = |field: &str| Composed {
         field: field.into(),
@@ -100,7 +100,7 @@ fn tree_kinds(max_depth: usize, max: usize) -> (PartKinds, Composed) {
     (kinds, make("shapes"))
 }
 
-fn named(name: &str, children: Vec<Entry>) -> Entry {
+pub(super) fn named(name: &str, children: Vec<Entry>) -> Entry {
     let mut values = Fields::new();
     values.insert("name".into(), vec![name.into()]);
     let mut below = std::collections::BTreeMap::new();
@@ -114,7 +114,7 @@ fn named(name: &str, children: Vec<Entry>) -> Entry {
     }
 }
 
-fn nest(levels: usize) -> Entry {
+pub(super) fn nest(levels: usize) -> Entry {
     let mut entry = named("leaf", vec![]);
     for _ in 1..levels {
         entry = named("group", vec![entry]);
