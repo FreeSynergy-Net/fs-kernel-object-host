@@ -109,6 +109,17 @@ impl PartPlan {
         self
     }
 
+    /// The parts STORED now in a field this write does not carry (nested parts included): they stay, and they count for the record
+    /// together with what the write sends, so two writes on two fields cannot pass [`PARTS_HARD_MAX`] between them.
+    pub(crate) fn with_stored(mut self, existing: &[StoredTree]) -> Self {
+        let mut ids = Vec::new();
+        for tree in existing {
+            tree.all_ids(&mut ids);
+        }
+        self.counted += ids.len();
+        self
+    }
+
     /// The field `composed` as the caller sent it: `entries` replace the whole list, in order. `existing` are the parts stored now.
     /// No part of a part is read here (see [`PartPlan::with_tree`]): an entry that names parts of its own is refused.
     pub(crate) fn with_field(

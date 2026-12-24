@@ -126,3 +126,32 @@ fn n12_trash_and_restore_of_the_drawing_keep_the_whole_tree() {
     let back = world.record("drawings", &id);
     assert_eq!(names(&back, "shapes[0].children"), ["a", "b"]);
 }
+
+#[test]
+fn n13_two_updates_on_two_fields_cannot_pass_the_ceiling_of_the_record() {
+    let world = drawing_two();
+    let mut first = vec![pair("title", "D")];
+    first.extend(many("shapes", 600));
+    let id = create(&world, &first).expect("600 shapes");
+    let seen = world.record("drawings", &id);
+    // an update that sends ONLY the other field still counts the 600 stored shapes: 600 + 600 is over the ceiling of 1000
+    let over = world.run(
+        "drawings.update",
+        "Drawing",
+        Some(&id),
+        Some(&seen.revision),
+        &many("labels", 600),
+    );
+    assert!(over.is_err(), "1200 parts in one record");
+    assert_eq!(world.count("Label"), 0, "nothing written");
+    // 600 + 400 is the ceiling itself
+    let fits = world.run(
+        "drawings.update",
+        "Drawing",
+        Some(&id),
+        Some(&seen.revision),
+        &many("labels", 400),
+    );
+    assert!(fits.is_ok(), "{fits:?}");
+    assert_eq!(world.count("Label"), 400);
+}

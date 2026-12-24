@@ -50,3 +50,17 @@ pub fn names(seen: &Seen, prefix: &str) -> Vec<String> {
         .map(|(_, t)| t.clone())
         .collect()
 }
+
+/// A drawing with TWO owned part fields (`shapes`, `labels`), each bound by 1000 of its own: the whole record is bound by 1000 as well.
+pub fn drawing_two() -> World {
+    world_of("drawing_two", "Drawing", |_| {
+        (fs_object_host::Natives::none(), Vec::new())
+    })
+}
+
+/// `count` parts named `n0..` for the owned field `field` (`labels[0].name`, ...).
+pub fn many(field: &str, count: usize) -> Args {
+    (0..count)
+        .map(|at| pair(&format!("{field}[{at}].name"), &format!("n{at}")))
+        .collect()
+}

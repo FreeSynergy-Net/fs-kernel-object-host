@@ -1,0 +1,101 @@
+{
+  "catalog_version": "1.0.0",
+  "commands": [],
+  "contract": "drawing-two",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of the whole-record count rows: do not edit",
+  "kinds": [
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.shapes",
+          "max_parts": 1000,
+          "multiple": true,
+          "name": "shapes",
+          "target": "Shape"
+        },
+        {
+          "basic": "reference",
+          "label": "x.labels",
+          "max_parts": 1000,
+          "multiple": true,
+          "name": "labels",
+          "target": "Label"
+        }
+      ],
+      "kind": "drawings",
+      "label": "x.drawings",
+      "names": "title",
+      "object": "Drawing",
+      "owned": [
+        "shapes",
+        "labels"
+      ],
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
+    },
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.name",
+          "name": "name",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.children",
+          "max_parts": 6,
+          "multiple": true,
+          "name": "children",
+          "target": "Shape"
+        }
+      ],
+      "kind": "shapes",
+      "label": "x.shapes",
+      "names": "name",
+      "object": "Shape",
+      "owned": [
+        "children"
+      ],
+      "sets": [],
+      "standard": "as2:Note"
+    },
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.name",
+          "name": "name",
+          "required": true
+        }
+      ],
+      "kind": "labels",
+      "label": "x.labels",
+      "names": "name",
+      "object": "Label",
+      "owned": [],
+      "sets": [],
+      "standard": "as2:Note"
+    }
+  ],
+  "module": "drawing-two",
+  "requires": []
+}

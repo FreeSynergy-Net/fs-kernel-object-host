@@ -106,6 +106,22 @@ impl WordHandler {
             None => None,
         };
         let mut plan = PartPlan::empty();
+        // the fields this write does not carry keep their parts, and those count for the record too (K1 of A3 and A4, rows 7139/7140)
+        for composed in self.parts.of_parent(own) {
+            if split.lists.contains_key(&composed.field) {
+                continue;
+            }
+            let listed = parent
+                .as_ref()
+                .and_then(|p| p.fields.get(&composed.field))
+                .cloned()
+                .unwrap_or_default();
+            let owner = parent.as_ref().map(|p| p.id.clone()).unwrap_or_default();
+            let stored = unit
+                .parts_tree(&self.parts, composed, &listed, &owner, 1)
+                .await?;
+            plan = plan.with_stored(&stored);
+        }
         let mut rest = split.rest;
         for (field, entries) in split.lists {
             let Some(composed) = self.parts.of_parent(own).iter().find(|c| c.field == field) else {
