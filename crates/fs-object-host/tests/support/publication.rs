@@ -82,8 +82,10 @@ impl Handler<HostUnit> for Native {
                 }
                 Op::Add => {
                     let path = arg(sent, "path").pop().unwrap_or_default();
+                    // `field` names the owned field (default `files`)
+                    let field = arg(sent, "field").pop().unwrap_or_else(|| "files".into());
                     let added = unit
-                        .add_part(&record, "files", file(&path, stamp.as_deref()))
+                        .add_part(&record, &field, file(&path, stamp.as_deref()))
                         .await?;
                     done.record = added.id;
                     done.change = Some(added.change);
@@ -132,6 +134,11 @@ pub fn natives(kinds: &[HostedKind]) -> (Natives, Vec<(&'static str, &'static st
 
 pub fn publication_world() -> World {
     world_of("publication", "Publication", natives)
+}
+
+/// The publication with TWO owned fields (`files`, `attachments`), each bound by 1000 of its own; the record by 1000 as well.
+pub fn publication_two_world() -> World {
+    world_of("publication_two", "Publication", natives)
 }
 
 pub fn a(pairs: &[(&str, &str)]) -> Vec<(String, String)> {

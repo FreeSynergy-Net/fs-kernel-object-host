@@ -1,0 +1,89 @@
+{
+  "catalog_version": "1.0.0",
+  "commands": [],
+  "contract": "publication-two",
+  "contract_version": "0.1.0",
+  "form_source_level": 2,
+  "generated": "test fixture of the owned parts rows: do not edit",
+  "kinds": [
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.title",
+          "name": "title",
+          "required": true
+        },
+        {
+          "basic": "reference",
+          "label": "x.files",
+          "max_parts": 1000,
+          "multiple": true,
+          "name": "files",
+          "read_only": true,
+          "target": "PubFile"
+        },
+        {
+          "basic": "reference",
+          "label": "x.attachments",
+          "max_parts": 1000,
+          "multiple": true,
+          "name": "attachments",
+          "read_only": true,
+          "target": "PubFile"
+        }
+      ],
+      "kind": "publications",
+      "label": "x.publications",
+      "names": "title",
+      "object": "Publication",
+      "owned": [
+        "files",
+        "attachments"
+      ],
+      "sets": [
+        {
+          "set": "records",
+          "version": 1
+        },
+        {
+          "set": "records.trash",
+          "version": 1
+        }
+      ],
+      "standard": "as2:Note"
+    },
+    {
+      "fields": [
+        {
+          "basic": "text",
+          "label": "x.path",
+          "name": "path",
+          "required": true
+        },
+        {
+          "basic": "text",
+          "label": "x.baseDigest",
+          "name": "baseDigest"
+        },
+        {
+          "basic": "text",
+          "label": "x.stamp",
+          "name": "stamp",
+          "read_only": true
+        }
+      ],
+      "kind": "publication-files",
+      "label": "x.publication-files",
+      "names": "path",
+      "object": "PubFile",
+      "sets": [],
+      "standard": "as2:Note"
+    }
+  ],
+  "module": "publication-two",
+  "requires": [],
+  "rights": "owner-only",
+  "scope": "own-contract",
+  "version": "0.0.1"
+}

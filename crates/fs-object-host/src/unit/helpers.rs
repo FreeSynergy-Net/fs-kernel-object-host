@@ -50,7 +50,21 @@ impl HostUnit {
         let existing = self
             .parts_stored(&ids, &composed.part.description().name, &parent.id)
             .await?;
-        PartPlan::empty().with_field(composed, &existing, keep)
+        // the other owned fields of the record keep their parts, and those count for the record too (K1b: the native words)
+        let mut plan = PartPlan::empty();
+        for other in self
+            .parts
+            .of_parent(&self.scope()?.own)
+            .iter()
+            .filter(|c| c.field != composed.field)
+        {
+            let listed = parent.fields.get(&other.field).cloned().unwrap_or_default();
+            let stored = self
+                .parts_tree(&self.parts, other, &listed, &parent.id, 1)
+                .await?;
+            plan = plan.with_stored(&stored);
+        }
+        plan.with_field(composed, &existing, keep)
     }
 
     fn keeping(parent: &Stored, field: &str) -> Vec<Entry> {

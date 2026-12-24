@@ -246,3 +246,30 @@ fn undoing_an_update_brings_the_dropped_part_back_and_never_after_a_purge() {
     );
     assert!(w.object(&ids[1]).is_none());
 }
+
+#[test]
+fn k1b_the_native_add_word_counts_the_other_fields_of_the_record() {
+    let w = publication_two_world();
+    // 999 files in one native create, then one attachment brings the record to the ceiling of 1000, the next one is over it
+    let mut args: Vec<(String, String)> = vec![("title".into(), "T".into())];
+    args.extend((0..999).map(|n| ("path".to_owned(), format!("f{n}"))));
+    let made = w
+        .run(OPEN, "Publication", None, None, &args)
+        .expect("999 files");
+    let add = |n: usize| {
+        run(
+            &w,
+            ADD,
+            Some(&made.record),
+            &[("field", "attachments"), ("path", &format!("a{n}"))],
+        )
+    };
+    add(0).expect("the 1000th part of the record");
+    let over = add(1).expect_err("the 1001st part of the record, though attachments holds one");
+    assert_eq!(over.status().code(), 400);
+    assert_eq!(
+        w.count("PubFile"),
+        1000,
+        "nothing written by the refused add"
+    );
+}
