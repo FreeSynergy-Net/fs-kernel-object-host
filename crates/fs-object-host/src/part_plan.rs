@@ -47,6 +47,15 @@ impl StoredTree {
         }
     }
 
+    /// The ids of every part BELOW this one (not this one).
+    pub(crate) fn below_ids(&self, out: &mut Vec<ObjectId>) {
+        for list in self.children.values() {
+            for child in list {
+                child.all_ids(out);
+            }
+        }
+    }
+
     /// The ids of this part and of every part below it.
     fn all_ids(&self, out: &mut Vec<ObjectId>) {
         out.push(self.object.envelope.id);

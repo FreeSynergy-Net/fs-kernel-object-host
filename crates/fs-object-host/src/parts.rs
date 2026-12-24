@@ -205,6 +205,15 @@ impl PartKinds {
         self.max_depth
     }
 
+    /// The same registry read down to the code ceiling of the depth: a stored tree is found whatever bound the sheet has now (a bound that
+    /// was lowered after it was written must not hide parts from a removal).
+    #[must_use]
+    pub(crate) fn at_ceiling(&self) -> Self {
+        let mut kinds = self.clone();
+        kinds.max_depth = PART_DEPTH_HARD_MAX;
+        kinds
+    }
+
     /// The depth bound of a registry built by hand (rows of the plan).
     #[cfg(test)]
     pub(crate) fn with_depth_for_tests(mut self, depth: usize) -> Self {

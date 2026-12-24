@@ -108,6 +108,59 @@ impl HostUnit {
         })
     }
 
+    /// Parts written with this batch need the guard of the module to allow parts for this kind (a unit with no guard has none to ask).
+    pub(super) fn parts_allowed(&self, parts: &[fs_objects::Write]) -> Result<(), Refusal> {
+        if !parts.is_empty()
+            && let (Some(guard), Ok(scope)) = (&self.guard, self.scope())
+        {
+            guard.parts_ok(&scope.own)?;
+        }
+        Ok(())
+    }
+
+    /// A final removal of a record takes its top-level parts with it; the parts of those parts are deleted here, in the same batch.
+    pub(super) async fn deletes_below(
+        &self,
+        batch: &[fs_record_words::Write],
+    ) -> Result<Vec<fs_objects::Write>, Refusal> {
+        let mut out = Vec::new();
+        for write in batch {
+            if matches!(write.kind, fs_record_words::WriteKind::Remove)
+                && let Some(record) = write.id.as_deref()
+            {
+                for id in self.parts_below(record).await? {
+                    out.push(fs_objects::Write::Delete { id, expect: None });
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The parts of the record `record` that sit BELOW its top-level parts (parts of parts, down to the code ceiling): a final removal of
+    /// the record takes the top-level parts with it, these it must delete itself.
+    pub(super) async fn parts_below(&self, record: &str) -> Result<Vec<ObjectId>, Refusal> {
+        let scope = self.scope()?;
+        let Some(object) = self.object(record).await? else {
+            return Ok(Vec::new());
+        };
+        let kinds = self.parts.at_ceiling();
+        let fields = fields_of(&object.content);
+        let mut out = Vec::new();
+        for composed in self.parts.of_parent(&scope.own) {
+            let listed = fields.get(&composed.field).cloned().unwrap_or_default();
+            if listed.is_empty() {
+                continue;
+            }
+            for tree in self
+                .parts_tree(&kinds, composed, &listed, record, 1)
+                .await?
+            {
+                tree.below_ids(&mut out);
+            }
+        }
+        Ok(out)
+    }
+
     /// Whether the (removed) object `part` was a part of `parent`: of a part kind of this scope's kind and owned by `parent`, as its last
     /// image in the log says. No image, or another kind or owner, is no part: it is never purged by the purge of `parent`.
     #[allow(clippy::field_reassign_with_default)] // `ActivityFilter` is non-exhaustive: it cannot be built with a literal here

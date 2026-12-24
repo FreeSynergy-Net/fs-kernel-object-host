@@ -237,11 +237,8 @@ impl HostUnit {
             }
             writes.push(one);
         }
-        if !parts.is_empty()
-            && let (Some(guard), Ok(scope)) = (&self.guard, self.scope())
-        {
-            guard.parts_ok(&scope.own)?;
-        }
+        parts.extend(self.deletes_below(&batch).await?);
+        self.parts_allowed(&parts)?;
         writes.extend(parts);
         for (at, write) in writes.iter_mut().enumerate() {
             if let StoreWrite::Put { object, .. } = write {
