@@ -31,7 +31,7 @@ fs-kernel-interfaces = { version = "0.9.0", registry = "freesynergy" }
 fs-kernel-service-shell = { version = "0.16.0", registry = "freesynergy" }
 fs-kernel-module = { version = "0.9.0", registry = "freesynergy" }
 fs-objects = { version = "0.5.1", registry = "freesynergy" }
-fs-trusted-path = { package = "fs-kernel-trusted-path", version = "0.14.5", registry = "freesynergy" }
+fs-trusted-path = { package = "fs-kernel-trusted-path", version = "0.14.6", registry = "freesynergy" }
 fs-kernel-types = { version = "0.2.5", registry = "freesynergy" }
 # The measured caller of a connection (`Caller::Connection(..)` of interfaces 0.9.0); never with `fake` in a release tree.
 fs-kernel-way = { version = "0.15.1", registry = "freesynergy" }
@@ -48,7 +48,7 @@ rustix = { version = "1", features = ["process"] }
 # The tests make up a measured caller (`Caller::made_up`, feature `fake`).
 fs-kernel-way = { version = "0.15.1", registry = "freesynergy", features = ["fake"] }
 fs-object-host = { path = ".", features = ["test-support"] }
-fs-trusted-path = { package = "fs-kernel-trusted-path", version = "0.14.5", registry = "freesynergy", features = ["test-support"] }
+fs-trusted-path = { package = "fs-kernel-trusted-path", version = "0.14.6", registry = "freesynergy", features = ["test-support"] }
 fs-kernel-interfaces = { version = "0.9.0", registry = "freesynergy", features = ["fake"] }
 fs-objects = { version = "0.5.1", registry = "freesynergy", features = ["testing"] }
 fs-record-words = { version = "0.16.0", registry = "freesynergy", features = ["fake"] }
