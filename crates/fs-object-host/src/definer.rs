@@ -8,10 +8,11 @@
 
 /// The modules named in kernel data as the definer of `me`, by the name of the package. Today exactly one.
 ///
-/// Card: the kernel's list also names the signer of the verified package; this stub compares the name only, which is enough for a
-/// REFUSAL (a look-alike package is refused too, never admitted).
+/// Card (Advisor3 K1): the kernel's list also names the signer of the verified package. This stub compares the NAME given to
+/// `--module` only: a renamed copy of the definer, installed under another folder name, is NOT refused here and is served. The refusal
+/// by the verified identity (name and signer of what `--module` resolves to) comes with C1's sealed constant, with a row for a renamed copy.
 #[must_use]
-pub fn definers_of_me() -> &'static [&'static str] {
+pub(crate) fn definers_of_me() -> &'static [&'static str] {
     &["person"]
 }
 
@@ -24,4 +25,14 @@ pub fn program_refusal(module: &str) -> Option<String> {
              asks for one. Start it through its own program (it has no owner wait); this program would wait for an answer from itself."
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_list_of_definers_is_closed_and_holds_person() {
+        assert_eq!(definers_of_me(), ["person"]);
+    }
 }

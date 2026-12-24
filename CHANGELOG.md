@@ -4,7 +4,7 @@ Version = tag.
 
 ## 0.5.1
 
-- Added: the program `fs-object-host --module <name>` refuses the module that defines `me` (`definers_of_me()`, closed kernel data in one function, today `person`) in words and exits 2 before it reads or opens anything: that module is the source of the owner of the installation, so the program would wait for an answer from itself (the owner circle). It is always started through its own program, which has no owner wait. Every other module is served as before. Rows in `tests/program_definer.rs` (the list, the words, the real program for `person` and for another module).
+- Added: the program `fs-object-host --module <name>` refuses the module that defines `me` (the closed list of the kernel in one private function, today `person`; it compares the NAME given to `--module`, a renamed copy is not refused until the verified identity of the sealed constant replaces it) in words and exits 2 before it reads or opens anything: that module is the source of the owner of the installation, so the program would wait for an answer from itself (the owner circle). It is always started through its own program, which has no owner wait. Every other module is served as before. Rows in `tests/program_definer.rs` and in `definer.rs` (the list, the words, the real program for `person` and for another module).
 
 ## 0.5.0
 

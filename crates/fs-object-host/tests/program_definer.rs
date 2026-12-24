@@ -3,12 +3,7 @@
 
 use std::process::Command;
 
-use fs_object_host::{definers_of_me, program_refusal};
-
-#[test]
-fn the_list_of_definers_is_closed_and_holds_person() {
-    assert_eq!(definers_of_me(), ["person"]);
-}
+use fs_object_host::program_refusal;
 
 #[test]
 fn the_definer_is_refused_in_words_and_another_module_is_not() {
