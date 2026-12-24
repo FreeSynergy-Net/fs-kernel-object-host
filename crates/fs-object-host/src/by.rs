@@ -14,10 +14,6 @@ pub(crate) fn actor_of(cx: &Context) -> String {
         Caller::Connection(caller) if cx.initiator() == Initiator::Ai => {
             format!("urn:freesynergy:ai:{}", caller.id())
         }
-        // The in-process caller (a run link, the kit) is no operating-system user: no os-user actor is made of it (an AI actor still is); a run's actor comes from the run mark only.
-        Caller::Connection(caller) if caller.is_in_process() => {
-            String::from("urn:freesynergy:no-connection")
-        }
         Caller::Connection(caller) => format!("urn:freesynergy:os-user:{}", caller.id()),
         _ => String::from("urn:freesynergy:no-connection"),
     }
