@@ -146,9 +146,9 @@ fn n4_a_removed_child_id_is_refused_for_update_and_never_handed_out_again() {
 }
 
 #[test]
-fn n5_a_depth_over_the_ceiling_is_refused_and_nothing_is_written() {
+fn n5_a_depth_over_the_default_is_refused_and_nothing_is_written() {
     let world = drawing();
-    // depth 1 shapes, 2 children, 3 children[children], 4 ... 5 is over the code ceiling of 4
+    // depth 1 shapes, 2 children, 3 children[children], 4 ... 5 is over the data default of 4
     let mut args = vec![pair("title", "D")];
     let mut path = String::from("shapes[0]");
     for _ in 0..5 {

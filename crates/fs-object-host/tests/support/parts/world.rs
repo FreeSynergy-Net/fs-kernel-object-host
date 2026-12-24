@@ -77,6 +77,24 @@ pub fn world_of(
     anchor: &str,
     natives: impl FnOnce(&[HostedKind]) -> (Natives, Vec<(&'static str, &'static str)>),
 ) -> World {
+    world_with(name, anchor, natives, |limits| limits)
+}
+
+/// The host of the fixture `name` with the part limits changed by `change`.
+pub fn world_with_limits(
+    name: &'static str,
+    anchor: &str,
+    change: impl FnOnce(fs_object_host::PartLimits) -> fs_object_host::PartLimits,
+) -> World {
+    world_with(name, anchor, |_| (Natives::none(), Vec::new()), change)
+}
+
+fn world_with(
+    name: &'static str,
+    anchor: &str,
+    natives: impl FnOnce(&[HostedKind]) -> (Natives, Vec<(&'static str, &'static str)>),
+    change: impl FnOnce(fs_object_host::PartLimits) -> fs_object_host::PartLimits,
+) -> World {
     let rt = runtime();
     let store = Arc::new(rt.block_on(TursoStore::open_in_memory()).unwrap());
     let me = ObjectId::new();
@@ -86,6 +104,7 @@ pub fn world_of(
     object.envelope.id = me;
     rt.block_on(store.birth(&by, object)).unwrap();
     let (kinds, limits) = load(name);
+    let limits = change(limits);
     let (made, keys) = natives(&kinds);
     let host = ObjectHost::start_composed_open(
         name,

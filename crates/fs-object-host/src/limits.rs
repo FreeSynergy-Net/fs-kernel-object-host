@@ -116,8 +116,8 @@ pub const PARTS_HARD_MAX: usize = 1_000;
 /// data; never beyond [`PART_DEPTH_HARD_MAX`]. A depth above the ceiling is REFUSED where it is asked for, never clamped.
 pub const PART_DEPTH_DEFAULT: usize = 4;
 
-/// The code ceiling of the nesting depth of parts (4 in this first head; a sheet key may only LOWER it, a raise is a reviewed code release).
-pub const PART_DEPTH_HARD_MAX: usize = 4;
+/// The code ceiling of the nesting depth of parts (8; the DATA default stays [`PART_DEPTH_DEFAULT`] = 4 for every kind, a sheet key `max_depth` may ask for more, up to this ceiling, and a sheet above it is refused; the count bound `max_parts` stays the real limit; a raise of the ceiling is a reviewed code release).
+pub const PART_DEPTH_HARD_MAX: usize = 8;
 
 /// The most languages one `line` or `prose` value holds when its field names no `max_languages` (the untagged value counts). Data a
 /// sheet may change, never beyond [`TEXT_LANGUAGES_HARD_MAX`].

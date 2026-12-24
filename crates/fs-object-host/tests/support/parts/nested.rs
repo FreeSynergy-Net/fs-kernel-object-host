@@ -9,6 +9,15 @@ pub fn pair(k: &str, v: &str) -> (String, String) {
     (k.to_owned(), v.to_owned())
 }
 
+/// The deep fixture (20 parts per list and tree) under a depth of `depth` (what a sheet key `max_depth` will say).
+pub fn drawing_deep(depth: usize) -> World {
+    super::world_with_limits("drawing_deep", "Drawing", |limits| {
+        limits
+            .with_depth(depth)
+            .expect("a depth within the ceiling")
+    })
+}
+
 pub fn drawing() -> World {
     world_of("drawing", "Drawing", |_| {
         (fs_object_host::Natives::none(), Vec::new())
