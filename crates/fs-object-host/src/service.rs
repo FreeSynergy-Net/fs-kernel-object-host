@@ -195,7 +195,7 @@ impl HostService {
         let rights =
             HostRights::named(&rights_name, &RightsCatalog::standard(), owner).map_err(unusable)?;
         // The sheet's `sees` and `ai_access` are read and checked here, always: a sheet with no `sees` key is OWNER ONLY (fail closed).
-        let limits = sheet.part_limits();
+        let limits = sheet.part_limits().map_err(unusable)?;
         let policy = sheet
             .policy(
                 &kinds,

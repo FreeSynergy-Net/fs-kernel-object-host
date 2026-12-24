@@ -30,6 +30,9 @@ pub mod reason {
     /// `forms.json` is there but does not parse (a missing one is allowed).
     pub const FORMS_UNREADABLE: &str = "host.sheet.forms-unreadable";
 
+    /// A `max_parts` (or `max_depth`) of the sheet is zero or above the code ceiling: the sheet is no start, never clamped.
+    pub const PART_BOUND_OVER_CEILING: &str = "host.sheet.part-bound-over-ceiling";
+
     /// A `sees` rule of the sheet is not valid: an unknown source or key, a field that is missing or of the wrong type, a window time that
     /// is not a host-stamped timestamp, a `through` cycle.
     pub const SHEET_SEES: &str = "host.sheet.sees";
@@ -106,10 +109,10 @@ pub mod reason {
 }
 
 /// The most parts one owned field of a record holds when its sheet names no `max_parts` of its own. A default as data; a sheet may
-/// ask for more or fewer, never beyond [`PARTS_HARD_MAX`].
+/// ask for more or fewer, never beyond [`PARTS_HARD_MAX`] (above it the sheet is refused).
 pub const PARTS_DEFAULT_MAX: usize = 200;
 
-/// The floor no sheet lifts: the most parts of one owned field, whatever `max_parts` says (a sheet that asks for more gets this).
+/// The floor no sheet lifts: the most parts of one owned field, (a sheet whose `max_parts` is 0 or above it is refused at start, never clamped).
 pub const PARTS_HARD_MAX: usize = 1_000;
 
 /// How deep parts may nest (a part of a part is depth 2; a top-level part is depth 1) when the sheet names no depth of its own. A default as

@@ -61,8 +61,24 @@ fn r_o11_the_most_parts_are_data_with_a_floor() {
         .expect_err("the sheet says max_parts 3");
     assert_eq!(refused.status().code(), 400);
     assert_eq!(world.count(spec.part_type), 0);
-    // the sheet asks for 100000: the floor holds it at the hard cap, and a sheet that names none gets the default
-    let limits = fs_object_host::PartLimits::default().limiting("Movie", "credits", 100_000);
+    // above the hard cap (or zero) is REFUSED, never clamped; a sheet that names none gets the default
+    let limits = fs_object_host::PartLimits::default();
+    assert!(
+        limits
+            .clone()
+            .limiting("Movie", "credits", 100_000)
+            .is_err()
+    );
+    assert!(
+        limits
+            .clone()
+            .limiting("Movie", "credits", fs_object_host::PARTS_HARD_MAX + 1)
+            .is_err()
+    );
+    assert!(limits.clone().limiting("Movie", "credits", 0).is_err());
+    let limits = limits
+        .limiting("Movie", "credits", fs_object_host::PARTS_HARD_MAX)
+        .unwrap();
     assert_eq!(
         limits.max("Movie", "credits"),
         fs_object_host::PARTS_HARD_MAX
@@ -147,4 +163,37 @@ fn r_o12_a_one_value_field_takes_one_part() {
     assert_eq!(after.ids("context"), [kept_id]);
     assert_eq!(after.parts("context")[0]["note"], ["later"]);
     assert_eq!(after.parts("context")[0]["page"], ["home"]);
+}
+
+#[test]
+fn a_sheet_with_max_parts_over_the_ceiling_or_zero_is_refused_never_clamped() {
+    let path = format!(
+        "{}/tests/fixtures/parts/movie.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(path).expect("the fixture");
+    for asked in ["1001", "100000", "0"] {
+        let changed = text.replacen("\"max_parts\": 3", &format!("\"max_parts\": {asked}"), 1);
+        assert_ne!(changed, text, "the fixture says max_parts 3");
+        let Ok(sheet) = fs_object_host::JsonSheet::parse("movie", &changed, "") else {
+            continue; // refused even earlier (zero): also not a start
+        };
+        let problem = sheet
+            .part_limits()
+            .expect_err("a bound off the ceiling is no start");
+        let said = problem.to_string();
+        assert!(
+            said.contains("host.sheet.part-bound-over-ceiling"),
+            "{said}"
+        );
+        assert!(
+            said.contains("credits") && said.contains("max_parts"),
+            "{said}"
+        );
+    }
+    let ok = text.replacen("\"max_parts\": 3", "\"max_parts\": 1000", 1);
+    fs_object_host::JsonSheet::parse("movie", &ok, "")
+        .unwrap()
+        .part_limits()
+        .expect("1000 is the ceiling itself");
 }

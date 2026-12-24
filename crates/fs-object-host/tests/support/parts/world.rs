@@ -44,7 +44,7 @@ pub fn load(name: &str) -> (Vec<HostedKind>, fs_object_host::PartLimits) {
     for kind in &mut kinds {
         kind.forms = vec![kind.key.clone()];
     }
-    (kinds, sheet.part_limits())
+    (kinds, sheet.part_limits().expect("the limits"))
 }
 
 pub fn declared(kinds: &[HostedKind], natives: &[(&str, &str)]) -> Declaration {

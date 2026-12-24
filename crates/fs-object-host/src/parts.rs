@@ -48,11 +48,22 @@ impl PartLimits {
         &self.texts
     }
 
-    /// The sheet asks `max` parts for the owned field `field` of the kind of type `kind` (its `max_parts`).
-    #[must_use]
-    pub fn limiting(mut self, kind: &str, field: &str, max: usize) -> Self {
+    /// The sheet asks `max` parts for the owned field `field` of the kind of type `kind` (its `max_parts`). Zero or above
+    /// [`PARTS_HARD_MAX`] is REFUSED, never clamped: the caller refuses the sheet with kind, field and key named.
+    ///
+    /// # Errors
+    /// [`PartsOverCeiling`]: `max` is 0 or above the code ceiling.
+    pub fn limiting(
+        mut self,
+        kind: &str,
+        field: &str,
+        max: usize,
+    ) -> Result<Self, PartsOverCeiling> {
+        if max == 0 || max > PARTS_HARD_MAX {
+            return Err(PartsOverCeiling);
+        }
         self.own.insert((kind.into(), field.into()), max);
-        self
+        Ok(self)
     }
 
     /// The nesting depth the sheet asks for (`max_depth`). Above [`PART_DEPTH_HARD_MAX`] (or zero) it is REFUSED, never clamped: the
@@ -68,17 +79,19 @@ impl PartLimits {
         Ok(self)
     }
 
-    /// The most parts of `field` of `kind`: the sheet's number or the default, never above [`PARTS_HARD_MAX`].
+    /// The most parts of `field` of `kind`: the sheet's number (already checked under [`PARTS_HARD_MAX`] by [`Self::limiting`]) or the default.
     #[must_use]
     pub fn max(&self, kind: &str, field: &str) -> usize {
-        let asked = self
-            .own
+        self.own
             .get(&(kind.to_owned(), field.to_owned()))
             .copied()
-            .unwrap_or(self.default_max);
-        asked.min(PARTS_HARD_MAX)
+            .unwrap_or(self.default_max)
     }
 }
+
+/// A `max_parts` of zero or above the code ceiling [`PARTS_HARD_MAX`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PartsOverCeiling;
 
 /// A `max_depth` of zero or above the code ceiling.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

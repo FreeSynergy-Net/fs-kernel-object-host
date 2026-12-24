@@ -11,7 +11,7 @@ use fs_kernel_types::{CheckedName as _, FieldDescription, PartName, TypeDescript
 use fs_record_words::ResolvedKind;
 use serde_json::Value;
 
-use crate::limits::reason;
+use crate::limits::{PARTS_HARD_MAX, reason};
 use crate::start::problem;
 use crate::text::TextFields;
 use crate::text::sheet_words::basic_of_word;
@@ -76,9 +76,12 @@ impl JsonSheet {
             .collect()
     }
 
-    /// The ceilings the sheet sets for its owned parts: `max_parts` on a field of a kind (data; the host holds a floor no sheet lifts).
-    #[must_use]
-    pub fn part_limits(&self) -> PartLimits {
+    /// The ceilings the sheet sets for its owned parts: `max_parts` on a field of a kind (data). A `max_parts` of zero or above the code ceiling
+    /// is REFUSED, never clamped.
+    ///
+    /// # Errors
+    /// [`StartProblem`] `host.sheet.part-bound-over-ceiling`, naming kind, field and key.
+    pub fn part_limits(&self) -> Result<PartLimits, StartProblem> {
         let mut limits = PartLimits::default().with_texts(TextFields::of(self.text_fields()));
         for kind in &self.catalog.kinds {
             let object = kind
@@ -88,11 +91,20 @@ impl JsonSheet {
                 .unwrap_or_default();
             for field in &kind.fields {
                 if let Some(max) = field.max_parts.and_then(|m| usize::try_from(m.get()).ok()) {
-                    limits = limits.limiting(&object, &field.name.to_string(), max);
+                    let name = field.name.to_string();
+                    limits = limits.limiting(&object, &name, max).map_err(|_| {
+                        bad(
+                            reason::PART_BOUND_OVER_CEILING,
+                            &object,
+                            &format!(
+                                "field {name}: max_parts {max} is 0 or above {PARTS_HARD_MAX}"
+                            ),
+                        )
+                    })?;
                 }
             }
         }
-        limits
+        Ok(limits)
     }
 
     /// The forms of the sheet. Empty text is a module with no `forms.json` (allowed: no forms); text that does not parse is NO START,
