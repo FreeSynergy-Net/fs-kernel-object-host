@@ -175,9 +175,14 @@ fn a_sheet_with_max_parts_over_the_ceiling_or_zero_is_refused_never_clamped() {
     for asked in ["1001", "100000", "0"] {
         let changed = text.replacen("\"max_parts\": 3", &format!("\"max_parts\": {asked}"), 1);
         assert_ne!(changed, text, "the fixture says max_parts 3");
-        let Ok(sheet) = fs_object_host::JsonSheet::parse("movie", &changed, "") else {
-            continue; // refused even earlier (zero): also not a start
-        };
+        let parsed = fs_object_host::JsonSheet::parse("movie", &changed, "");
+        if asked == "0" {
+            // the typed reader (a count is a whole number from 1) refuses zero earlier: also no start
+            assert!(parsed.is_err(), "max_parts 0 must be no start");
+            continue;
+        }
+        let sheet =
+            parsed.unwrap_or_else(|e| panic!("the typed reader accepts max_parts {asked}: {e}"));
         let problem = sheet
             .part_limits()
             .expect_err("a bound off the ceiling is no start");

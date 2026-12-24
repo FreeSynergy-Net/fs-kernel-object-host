@@ -80,25 +80,47 @@ impl TextLimits {
         }
     }
 
-    /// The same under what a sheet asks (`max_languages`, `max_value_bytes`, `max_total_bytes` on the field), clamped to the floor.
-    #[must_use]
+    /// The same under what a sheet asks (`max_languages`, `max_value_bytes`, `max_total_bytes` on the field). A number of zero or above
+    /// its floor is REFUSED, never clamped: the caller refuses the sheet with the key named.
+    ///
+    /// # Errors
+    /// [`TextLimitOverCeiling`] with the sheet key that is zero or above the floor.
     pub fn asking(
         self,
         kind: TextKind,
         languages: Option<usize>,
         value_bytes: Option<usize>,
         total_bytes: Option<usize>,
-    ) -> Self {
-        Self {
-            languages: languages
-                .unwrap_or(self.languages)
-                .clamp(1, TEXT_LANGUAGES_HARD_MAX),
-            value_bytes: value_bytes
-                .unwrap_or(self.value_bytes)
-                .clamp(1, kind.value_bytes()),
-            total_bytes: total_bytes
-                .unwrap_or(self.total_bytes)
-                .clamp(1, TEXT_TOTAL_HARD_MAX),
-        }
+    ) -> Result<Self, TextLimitOverCeiling> {
+        let within = |key: &'static str, asked: Option<usize>, now: usize, floor: usize| match asked
+        {
+            None => Ok(now),
+            Some(n) if (1..=floor).contains(&n) => Ok(n),
+            Some(_) => Err(TextLimitOverCeiling(key)),
+        };
+        Ok(Self {
+            languages: within(
+                "max_languages",
+                languages,
+                self.languages,
+                TEXT_LANGUAGES_HARD_MAX,
+            )?,
+            value_bytes: within(
+                "max_value_bytes",
+                value_bytes,
+                self.value_bytes,
+                kind.value_bytes(),
+            )?,
+            total_bytes: within(
+                "max_total_bytes",
+                total_bytes,
+                self.total_bytes,
+                TEXT_TOTAL_HARD_MAX,
+            )?,
+        })
     }
 }
+
+/// A text key of the sheet (the name it carries) that is zero or above the floor of the code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextLimitOverCeiling(pub &'static str);

@@ -30,7 +30,8 @@ pub use self::allows::Sees;
 pub use self::groups::{GroupRights, NoGroups, StaticGroups};
 pub use self::guard::Guard;
 pub use self::limits::{
-    SEES_HOPS_DEFAULT, SEES_HOPS_HARD_MAX, SEES_SCAN_DEFAULT, SEES_SCAN_HARD_MAX, SeesLimits,
+    SEES_HOPS_DEFAULT, SEES_HOPS_HARD_MAX, SEES_SCAN_DEFAULT, SEES_SCAN_HARD_MAX,
+    SeesLimitOverCeiling, SeesLimits,
 };
 pub(crate) use self::parse::rules_of;
 pub use self::people::People;

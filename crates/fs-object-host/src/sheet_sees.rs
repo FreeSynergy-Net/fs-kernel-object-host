@@ -8,7 +8,10 @@ use std::sync::Arc;
 
 use fs_kernel_module::AiAccess as CatalogAi;
 
+use crate::limits::reason;
 use crate::sees::{AiAccess, AiCeilings, GroupRights, Policy, Sees, SeesLimits, rules_of};
+use crate::sheet::count_of;
+use crate::start::problem;
 use crate::{HostedKind, JsonSheet, PartKinds, StartProblem};
 
 impl JsonSheet {
@@ -35,19 +38,22 @@ impl JsonSheet {
     }
 
     /// The bounds of one `sees` decision: the sheet's `sees_limits` (`hops`, `scan`) under the floor of the code.
-    #[must_use]
-    pub fn sees_limits(&self) -> SeesLimits {
+    ///
+    /// # Errors
+    /// [`StartProblem`] `host.sheet.sees-bound-over-ceiling` (key named): `hops` or `scan` is zero or above the floor (never clamped);
+    /// `host.sheet.bound-unreadable` for a count that does not fit.
+    pub fn sees_limits(&self) -> Result<SeesLimits, StartProblem> {
         let base = SeesLimits::default();
         let given = self.catalog.sees_limits;
-        let number = |count: Option<fs_kernel_module::LimitCount>, default: usize| {
-            count
-                .and_then(|n| usize::try_from(n.get()).ok())
-                .unwrap_or(default)
-        };
-        SeesLimits::new(
-            number(given.and_then(|l| l.hops), base.hops()),
-            number(given.and_then(|l| l.scan), base.scan()),
-        )
+        let hops = count_of(given.and_then(|l| l.hops), "sees_limits", "", "hops")?;
+        let scan = count_of(given.and_then(|l| l.scan), "sees_limits", "", "scan")?;
+        SeesLimits::new(hops.unwrap_or(base.hops()), scan.unwrap_or(base.scan())).map_err(|over| {
+            problem(
+                reason::SEES_BOUND_OVER_CEILING,
+                "sees_limits",
+                &format!("{} is 0 or above the floor of the code", over.0),
+            )
+        })
     }
 
     /// The access policy of the sheet: who sees which record (`sees`, from the typed kinds), the AI ceilings and the bounds of a decision.
@@ -64,7 +70,7 @@ impl JsonSheet {
         let rules = rules_of(&self.catalog, kinds, parts)?;
         let sees = Sees::new(rules, store_owner)
             .with_groups(groups)
-            .with_limits(self.sees_limits());
+            .with_limits(self.sees_limits()?);
         Ok(Policy::new(sees, self.ai_ceilings(kinds)?))
     }
 }

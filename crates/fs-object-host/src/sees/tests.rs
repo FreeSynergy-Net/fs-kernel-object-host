@@ -8,7 +8,7 @@ use std::sync::Arc;
 use fs_kernel_types::{BasicValue as _, PersonArt, PersonRef, Reference};
 use fs_objects::{By, Envelope, ObjectId, OpenOptions, Store, StoredObject, TursoStore, Write};
 
-use super::{Reader, Sees, SeesLimits, SeesSource, Session, Through};
+use super::{Reader, Sees, SeesLimitOverCeiling, SeesLimits, SeesSource, Session, Through};
 
 fn person() -> PersonRef {
     PersonRef {
@@ -92,7 +92,7 @@ fn s3_the_hop_floor_bounds_a_long_chain_and_a_sheet_cannot_lift_it() {
     let head = chain.last().unwrap().clone();
     let reader = Reader::person_named(&alice_id);
     let asked = |hops: usize| {
-        let rule = sees(&me, SeesLimits::new(hops, 100));
+        let rule = sees(&me, SeesLimits::new(hops, 100).unwrap());
         futures_executor::block_on(rule.allows(store.as_ref(), &reader, &Session::default(), &head))
     };
     assert!(!asked(4), "nine hops are more than four");
@@ -100,14 +100,25 @@ fn s3_the_hop_floor_bounds_a_long_chain_and_a_sheet_cannot_lift_it() {
         !asked(8),
         "and more than the floor, whatever the sheet asks"
     );
-    assert!(!asked(1_000), "a sheet cannot lift the floor");
+    // a sheet cannot lift the floor: above it, or zero, is refused naming the key, never clamped
+    assert_eq!(
+        SeesLimits::new(1_000, 100),
+        Err(SeesLimitOverCeiling("hops"))
+    );
+    assert_eq!(SeesLimits::new(0, 100), Err(SeesLimitOverCeiling("hops")));
+    assert_eq!(
+        SeesLimits::new(4, 50_001),
+        Err(SeesLimitOverCeiling("scan"))
+    );
+    assert_eq!(SeesLimits::new(4, 0), Err(SeesLimitOverCeiling("scan")));
+    assert!(SeesLimits::new(8, 50_000).is_ok());
     let near = &chain[2];
-    let rule = sees(&me, SeesLimits::new(2, 100));
+    let rule = sees(&me, SeesLimits::new(2, 100).unwrap());
     assert!(
         futures_executor::block_on(rule.allows(store.as_ref(), &reader, &Session::default(), near)),
         "two hops with two allowed"
     );
-    let tight = sees(&me, SeesLimits::new(1, 100));
+    let tight = sees(&me, SeesLimits::new(1, 100).unwrap());
     assert!(
         !futures_executor::block_on(tight.allows(
             store.as_ref(),

@@ -19,7 +19,7 @@ mod registry;
 pub(crate) mod sheet_words;
 
 pub use self::edit::{TextEdit, TextRefusal};
-pub use self::kind::{TextKind, TextLimits};
+pub use self::kind::{TextKind, TextLimitOverCeiling, TextLimits};
 pub use self::map::TextMap;
 pub use self::plan::TextPlan;
 pub use self::registry::{TextField, TextFields};

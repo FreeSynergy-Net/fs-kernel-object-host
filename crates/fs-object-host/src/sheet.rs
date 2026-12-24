@@ -59,6 +59,29 @@ fn bad(says: &'static str, kind: &str, detail: &str) -> StartProblem {
     problem(says, kind, detail)
 }
 
+/// A checked count of the sheet as the machine's number. One that does not fit is REFUSED naming kind, field and key, never skipped.
+pub(crate) fn count_of(
+    count: Option<fs_kernel_module::LimitCount>,
+    kind: &str,
+    field: &str,
+    key: &str,
+) -> Result<Option<usize>, StartProblem> {
+    count
+        .map(|n| {
+            usize::try_from(n.get()).map_err(|_| {
+                bad(
+                    reason::BOUND_UNREADABLE,
+                    kind,
+                    &format!(
+                        "{field}: {key} {} does not fit the machine's number",
+                        n.get()
+                    ),
+                )
+            })
+        })
+        .transpose()
+}
+
 impl JsonSheet {
     /// Every parameter the sheet declares for a command, by command key and path (a hybrid module hands the ones of its native words to
     /// the start check, [`crate::Natives::of`]).
@@ -82,7 +105,7 @@ impl JsonSheet {
     /// # Errors
     /// [`StartProblem`] `host.sheet.part-bound-over-ceiling`, naming kind, field and key.
     pub fn part_limits(&self) -> Result<PartLimits, StartProblem> {
-        let mut limits = PartLimits::default().with_texts(TextFields::of(self.text_fields()));
+        let mut limits = PartLimits::default().with_texts(TextFields::of(self.text_fields()?));
         for kind in &self.catalog.kinds {
             let object = kind
                 .object
@@ -90,8 +113,8 @@ impl JsonSheet {
                 .map(ToString::to_string)
                 .unwrap_or_default();
             for field in &kind.fields {
-                if let Some(max) = field.max_parts.and_then(|m| usize::try_from(m.get()).ok()) {
-                    let name = field.name.to_string();
+                let name = field.name.to_string();
+                if let Some(max) = count_of(field.max_parts, &object, &name, "max_parts")? {
                     limits = limits.limiting(&object, &name, max).map_err(|_| {
                         bad(
                             reason::PART_BOUND_OVER_CEILING,

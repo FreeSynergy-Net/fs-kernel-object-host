@@ -249,3 +249,25 @@ fn bot_of(w: &W) -> fs_kernel_interfaces::module::Context {
         fs_kernel_interfaces::module::Caller::Connection(fs_kernel_way::Caller::made_up("1", None));
     fs_kernel_interfaces::module::Context::from_connection(caller, Actor::Bot, w.alice.clone())
 }
+
+/// S7b a `sees_limits` key above the floor of the code, or zero, is no start (never clamped); the floor itself starts.
+#[test]
+fn s7b_a_sees_limit_over_the_floor_is_no_start() {
+    for (name, limits) in [
+        ("s7b1", json!({"hops": 9})),
+        ("s7b2", json!({"hops": 8, "scan": 50_001})),
+        ("s7b3", json!({"scan": 1_000_000})),
+    ] {
+        let refused = world_edited("tasks", name, |sheet| sheet["sees_limits"] = limits.clone())
+            .err()
+            .expect("over the floor is no start");
+        assert!(
+            refused.contains("host.sheet.sees-bound-over-ceiling"),
+            "{refused}"
+        );
+    }
+    world_edited("tasks", "s7b4", |sheet| {
+        sheet["sees_limits"] = json!({"hops": 8, "scan": 50_000});
+    })
+    .expect("the floor itself starts");
+}

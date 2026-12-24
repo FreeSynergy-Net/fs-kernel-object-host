@@ -84,7 +84,8 @@ pub use self::sees::{
     AiAccess, AiCeilings, CeilingLowering, FixedLowering, Grant, GrantKind, GroupRights, Guard,
     Look, NoGroups, NoLowering, PERSON_ONLY_WORDS, People, Policy, Published, Reader,
     SEES_HOPS_DEFAULT, SEES_HOPS_HARD_MAX, SEES_SCAN_DEFAULT, SEES_SCAN_HARD_MAX, Seat, Sees,
-    SeesLimits, SeesSource, SelfOnly, Session, Shipped, StaticGroups, Stay, Through, Window,
+    SeesLimitOverCeiling, SeesLimits, SeesSource, SelfOnly, Session, Shipped, StaticGroups, Stay,
+    Through, Window,
 };
 pub use self::service::{HostService, MODULES_DIR};
 pub use self::sheet::{JsonSheet, SheetSource};
@@ -98,6 +99,7 @@ pub use self::start::{
 pub use self::store_shelf::StoreShelf;
 pub use self::text::codec as text_codec;
 pub use self::text::{
-    TextEdit, TextField, TextFields, TextKind, TextLimits, TextMap, TextPlan, TextRefusal,
+    TextEdit, TextField, TextFields, TextKind, TextLimitOverCeiling, TextLimits, TextMap, TextPlan,
+    TextRefusal,
 };
 pub use self::unit::{Added, HostPage, HostRecord, HostUnit, LIST_PAGE_MAX, ListCursor, Trashed};

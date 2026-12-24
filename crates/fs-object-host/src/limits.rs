@@ -33,6 +33,13 @@ pub mod reason {
     /// A `max_parts` (or `max_depth`) of the sheet is zero or above the code ceiling: the sheet is no start, never clamped.
     pub const PART_BOUND_OVER_CEILING: &str = "host.sheet.part-bound-over-ceiling";
 
+    /// A text key (`max_languages`, `max_value_bytes`, `max_total_bytes`) of a field is zero or above the floor of the code: no start, never clamped.
+    pub const TEXT_BOUND_OVER_CEILING: &str = "host.sheet.text-bound-over-ceiling";
+    /// A `sees_limits` key (`hops`, `scan`) is zero or above the floor of the code: no start, never clamped.
+    pub const SEES_BOUND_OVER_CEILING: &str = "host.sheet.sees-bound-over-ceiling";
+    /// A count of the sheet does not fit the machine's number (never skipped silently).
+    pub const BOUND_UNREADABLE: &str = "host.sheet.bound-unreadable";
+
     /// A `sees` rule of the sheet is not valid: an unknown source or key, a field that is missing or of the wrong type, a window time that
     /// is not a host-stamped timestamp, a `through` cycle.
     pub const SHEET_SEES: &str = "host.sheet.sees";
