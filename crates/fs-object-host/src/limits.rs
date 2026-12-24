@@ -34,6 +34,13 @@ pub mod reason {
     /// is not a host-stamped timestamp, a `through` cycle.
     pub const SHEET_SEES: &str = "host.sheet.sees";
 
+    /// A field says `of = "<kind>"` and the host registry has no checker of that name (the sheet is no start).
+    pub const OF_UNKNOWN_KIND: &str = "host.sheet.of-unknown-kind";
+    /// A field says `of = "<kind>"` but its basic word does not fit the value basic of the kind (`of` only narrows).
+    pub const OF_BASIC_MISMATCH: &str = "host.sheet.of-basic-mismatch";
+    /// At run time a checker of an `of` kind is missing: writes of that field refuse with this word, reads still work.
+    pub const CHECK_MISSING: &str = "host.check.missing";
+
     /// A text field (`line` / `prose`) is marked `secret`: its values sit in the index of the record, which never holds a secret.
     pub const TEXT_SECRET: &str = "host.sheet.text-secret";
 
