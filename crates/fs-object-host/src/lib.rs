@@ -29,6 +29,7 @@ mod kit;
 mod limits;
 mod map;
 mod native_inherit;
+mod native_source;
 mod page;
 mod page_source;
 mod part_args;
@@ -74,6 +75,7 @@ pub use self::limits::{
     TEXT_LANGUAGES_DEFAULT, TEXT_LANGUAGES_HARD_MAX, TEXT_TOTAL_DEFAULT, TEXT_TOTAL_HARD_MAX,
     reason,
 };
+pub use self::native_source::{NativeParts, NativeSource, NativeWord};
 pub use self::page_source::PageSource;
 pub use self::parts::{Composed, PartKinds, PartLimits};
 pub use self::projection::{Match, ProjectedPage, ProjectedRow, Projections};

@@ -23,8 +23,7 @@ use crate::sample::SampleSet;
 use crate::sees::{CeilingLowering, GroupRights, NoGroups, NoLowering};
 use crate::start::problem;
 use crate::{
-    HostRights, JsonSheet, Natives, ObjectHost, PartKinds, SheetSource, StartProblem,
-    declaration_under, shipped_words,
+    HostRights, JsonSheet, ObjectHost, PartKinds, SheetSource, StartProblem, shipped_words,
 };
 
 /// Where the installed modules keep their sheets (`<module>/catalog/commands.json`): the DEFAULT, the place every installed module uses
@@ -48,6 +47,7 @@ pub struct HostService {
     cap: u64,
     samples_cap: u64,
     lowering: Arc<dyn CeilingLowering>,
+    pub(crate) natives: Option<Arc<dyn crate::NativeSource>>,
 }
 
 impl HostService {
@@ -96,6 +96,7 @@ impl HostService {
             cap: SHEET_FILE_MAX,
             samples_cap: SAMPLES_FILE_MAX,
             lowering: Arc::new(NoLowering),
+            natives: None,
         })
     }
 
@@ -205,8 +206,11 @@ impl HostService {
             )
             .map_err(unusable)?
             .lowered_by(Arc::clone(&self.lowering));
-        let declared = declaration_under(&kinds, policy.ceilings())
-            .map_err(|refusal| io::Error::other(format!("{refusal:?}")))?;
+        let parts = self
+            .natives
+            .as_ref()
+            .map_or_else(crate::NativeParts::none, |source| source.parts(&kinds));
+        let declared = parts.declaration(&kinds, policy.ceilings())?;
         let projections = sheet.projections(&kinds).map_err(unusable)?;
         let history = sheet.history_kinds(&kinds).map_err(unusable)?;
         let forms = sheet.form_entries().map_err(unusable)?;
@@ -218,7 +222,8 @@ impl HostService {
             declared,
             kinds,
             &shipped_words(),
-            Natives::none()
+            parts
+                .into_natives(sheet.declared_params())
                 .with_projections(projections)
                 .with_history(history),
             &limits,
