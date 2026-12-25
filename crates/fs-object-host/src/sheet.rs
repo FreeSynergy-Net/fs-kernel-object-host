@@ -99,6 +99,24 @@ impl JsonSheet {
             .collect()
     }
 
+    /// The words the sheet declares that are neither a read of the host (`reads`) nor a shared word of a kind (`shared`): the ones a
+    /// native has to answer. A word nobody answers is no silent no-op (see `NativeParts::completed`).
+    #[must_use]
+    pub(crate) fn native_words(&self, shared: &[String]) -> Vec<crate::NativeWord> {
+        self.catalog
+            .commands
+            .iter()
+            .filter(|c| c.reads.is_none() && !shared.contains(&c.capability.to_string()))
+            .map(|c| {
+                crate::NativeWord::new(
+                    &c.capability.to_string(),
+                    &c.object.to_string(),
+                    &c.activity.to_string(),
+                )
+            })
+            .collect()
+    }
+
     /// The ceilings the sheet sets for its owned parts: `max_parts` on a field of a kind (data). A `max_parts` of zero or above the code ceiling
     /// is REFUSED, never clamped.
     ///

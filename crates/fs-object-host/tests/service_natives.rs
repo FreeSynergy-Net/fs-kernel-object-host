@@ -139,8 +139,8 @@ fn a_native_word_under_a_key_a_kind_of_the_sheet_declares_is_no_start() {
     let service = host(
         "natives-taken",
         Source {
-            handlers: vec!["recipes.create"],
-            words: vec![word("recipes.create")],
+            handlers: vec!["recipe.scale", "recipes.create"],
+            words: vec![word("recipe.scale"), word("recipes.create")],
             forms: vec![],
         },
     );
@@ -192,8 +192,8 @@ fn a_computed_form_that_a_sheet_form_already_names_is_no_start() {
     let service = host(
         "natives-form",
         Source {
-            handlers: vec![],
-            words: vec![],
+            handlers: vec!["recipe.scale"],
+            words: vec![word("recipe.scale")],
             forms: vec!["rows@1.0.0"],
         },
     );
@@ -205,8 +205,11 @@ fn a_word_with_a_key_or_kind_that_is_no_name_is_no_start() {
     let service = host(
         "natives-bad",
         Source {
-            handlers: vec![],
-            words: vec![NativeWord::new("Not A Key", "Recipe", "Read")],
+            handlers: vec!["recipe.scale"],
+            words: vec![
+                word("recipe.scale"),
+                NativeWord::new("Not A Key", "Recipe", "Read"),
+            ],
             forms: vec![],
         },
     );

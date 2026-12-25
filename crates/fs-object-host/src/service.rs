@@ -206,10 +206,13 @@ impl HostService {
             )
             .map_err(unusable)?
             .lowered_by(Arc::clone(&self.lowering));
-        let parts = self
+        let (parts, unserved) = self
             .natives
             .as_ref()
-            .map_or_else(crate::NativeParts::none, |source| source.parts(&kinds));
+            .map_or_else(crate::NativeParts::none, |source| source.parts(&kinds))
+            .completed(&sheet, &kinds, self.natives.is_some())
+            .map_err(unusable)?;
+        crate::native_source::say_unserved(self.module, &unserved);
         let declared = parts.declaration(&kinds, policy.ceilings())?;
         let projections = sheet.projections(&kinds).map_err(unusable)?;
         let history = sheet.history_kinds(&kinds).map_err(unusable)?;

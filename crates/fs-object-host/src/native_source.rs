@@ -49,9 +49,12 @@ impl NativeWord {
     }
 }
 
-/// What a hybrid module brings to the host: the handlers of its words, the parameters the sheet declares for them, the computed
+/// What a hybrid module brings to the host: the handlers of its words, the computed
 /// forms and the declared words. Private fields: the host is handed the parts only through this type, and wraps every handler in the
 /// secret floor itself.
+///
+/// Limit: the host checks what a native word is SENT (a secret value is refused before the handler runs), not what a native RETURNS (a
+/// record id plus text): a module that puts a secret value into the text it answers is wrong, and the host does not catch it.
 #[derive(Default)]
 pub struct NativeParts {
     handlers: Vec<Box<dyn Handler<HostUnit>>>,
@@ -113,6 +116,52 @@ impl NativeParts {
         Ok(facts)
     }
 
+    /// The parts with the words of the sheet completed: every word the sheet declares that is no read and no shared word must be
+    /// answered. A module WITH natives that leaves one unserved does not start (`host.start.sheet-word-unserved`); a sheet-only
+    /// module (`has_source` false) starts and every such word is declared and answers the coded refusal `host.word-unserved`
+    /// (write-free; the host's rights and secret floor run before it, as for any native word). The second value names the unserved keys,
+    /// for one loud line at start.
+    ///
+    /// # Errors
+    /// [`StartProblem`] `host.start.sheet-word-unserved`.
+    pub(crate) fn completed(
+        mut self,
+        sheet: &crate::JsonSheet,
+        kinds: &[HostedKind],
+        has_source: bool,
+    ) -> Result<(Self, Vec<String>), StartProblem> {
+        let mut shared = Vec::new();
+        for hosted in kinds {
+            if let Ok(facts) = crate::facts_of(hosted) {
+                shared.extend(facts.iter().map(|f| f.key.to_string()));
+            }
+        }
+        let served: Vec<&str> = self
+            .words
+            .iter()
+            .map(NativeWord::key)
+            .chain(self.handlers.iter().map(|h| h.key()))
+            .collect();
+        let unserved: Vec<NativeWord> = sheet
+            .native_words(&shared)
+            .into_iter()
+            .filter(|w| !served.contains(&w.key()))
+            .collect();
+        if has_source {
+            if let Some(word) = unserved.first() {
+                return Err(problem(reason::SHEET_WORD_UNSERVED, "native", word.key()));
+            }
+            return Ok((self, Vec::new()));
+        }
+        let keys = unserved.iter().map(|w| w.key().to_owned()).collect();
+        for word in &unserved {
+            self.handlers
+                .push(Box::new(Unserved(word.key().to_owned())));
+        }
+        self.words.extend(unserved);
+        Ok((self, keys))
+    }
+
     /// The declaration of the host: the words of every hosted kind under `ceilings`, plus the declared native words (checked as
     /// [`Self::facts`] says).
     ///
@@ -153,5 +202,40 @@ impl crate::HostService {
     pub fn with_natives(mut self, source: std::sync::Arc<dyn NativeSource>) -> Self {
         self.natives = Some(source);
         self
+    }
+}
+
+/// The handler of a word the sheet declares and no native serves: a coded refusal, nothing written.
+struct Unserved(String);
+
+impl fs_kernel_interfaces::object::Keyed for Unserved {
+    fn key(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Handler<HostUnit> for Unserved {
+    fn run<'a>(
+        &'a self,
+        _: &'a HostUnit,
+        _: &'a fs_kernel_interfaces::object::Stamped,
+    ) -> fs_kernel_interfaces::object::Reply<'a, fs_kernel_interfaces::module::Applied> {
+        Box::pin(async {
+            Err(fs_kernel_interfaces::module::Refusal::saying(
+                &fs_kernel_interfaces::module::kinds::UNSUPPORTED,
+                reason::WORD_UNSERVED,
+            ))
+        })
+    }
+}
+
+/// The one loud line at start that names every word of a sheet-only module that no native serves (nothing when there is none).
+pub(crate) fn say_unserved(module: &str, unserved: &[String]) {
+    if !unserved.is_empty() {
+        eprintln!(
+            "{module}: the sheet declares words no native serves; each answers `{}`: {}",
+            reason::WORD_UNSERVED,
+            unserved.join(", ")
+        );
     }
 }

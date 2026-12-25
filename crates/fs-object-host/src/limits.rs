@@ -68,6 +68,10 @@ pub mod reason {
     pub const NATIVE_WEAKER: &str = "host.start.native-weaker";
     /// A native word whose declared parameters name a `secret` field (a secret value never travels as an argument; natives get ids).
     pub const NATIVE_SECRET_PARAM: &str = "host.start.native-secret-param";
+    /// A module WITH natives whose sheet declares a word that none of its natives serves (a half-served module does not start).
+    pub const SHEET_WORD_UNSERVED: &str = "host.start.sheet-word-unserved";
+    /// The answer of a word the sheet declares and nobody serves (a sheet-only module): a coded refusal, never a silent no-op.
+    pub const WORD_UNSERVED: &str = "host.word-unserved";
     /// A native word declared twice by one module.
     pub const NATIVE_WORD_TWICE: &str = "host.start.native-word-twice";
     /// A native word whose key a kind of the sheet already declares (no silent winner).
