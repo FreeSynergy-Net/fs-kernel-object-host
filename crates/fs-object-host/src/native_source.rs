@@ -110,6 +110,7 @@ impl NativeParts {
             }
             seen.push(&word.key);
             let bad = || problem(reason::NATIVE_WORD_BAD, "native", &word.key);
+            let bad_limit = || problem(reason::NATIVE_LIMIT_UNKNOWN, "native", &word.key);
             let key = CommandKey::parse(&word.key).map_err(|_| bad())?;
             let object = KindName::parse(&word.object).map_err(|_| bad())?;
             let plain = CommandFacts::new(key, object, &word.activity);
@@ -124,7 +125,9 @@ impl NativeParts {
                 {
                     Some(fs_kernel_module::CallerLimit::HumanOnly) => plain.for_people_only(),
                     Some(fs_kernel_module::CallerLimit::SeatOnly) => plain.for_module_seats_only(),
-                    _ => audience_of(plain),
+                    None => audience_of(plain),
+                    // `CallerLimit` is non-exhaustive: a limit this host does not know is no start, never a weaker audience.
+                    Some(_) => return Err(bad_limit()),
                 },
             );
         }

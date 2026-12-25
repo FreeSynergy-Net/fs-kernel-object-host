@@ -68,6 +68,8 @@ pub mod reason {
     pub const NATIVE_WEAKER: &str = "host.start.native-weaker";
     /// A native word whose declared parameters name a `secret` field (a secret value never travels as an argument; natives get ids).
     pub const NATIVE_SECRET_PARAM: &str = "host.start.native-secret-param";
+    /// A sheet line asks for a caller limit this host does not know (a newer catalog): no start, never a weaker audience.
+    pub const NATIVE_LIMIT_UNKNOWN: &str = "host.start.native-limit-unknown";
     /// A hosted kind whose words cannot be declared (a key or type name the contract does not accept); it is told by name, never as
     /// something else.
     pub const KIND_FACTS: &str = "host.start.kind-facts";

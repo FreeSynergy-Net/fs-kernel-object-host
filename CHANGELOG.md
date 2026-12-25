@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased (0.6.0)
 
+- Fixed (AI-assisted by Claude Sonnet 5.5): a sheet line with a caller limit this host does not know refuses the start (`host.start.native-limit-unknown`), never a weaker audience (`CallerLimit` is non-exhaustive). Admit rows for the native-word audience: a bot is refused and a person admitted on a `human_only` native word that is unserved.
+
 - Added (AI-assisted by Claude Sonnet 5.5): a native word takes the STRICTER audience of its sheet line: `human_only` makes it people-only, `seat_only` makes it module-seat-only (each already bars an AI); with no limit it keeps the shared-word audience (barred for an AI). Never a looser one. A native word could not be people-only before (Broadcast `rotate-key`, `target.add` need it). A kind whose words cannot be declared now carries the contract's cause in its start problem. Rows in tests/service_audience.rs (3).
 
 - Fixed (AI-assisted by Claude Sonnet 5.5): the unserved-word check no longer swallows a kind whose words cannot be declared: it is told by its own start refusal `host.start.kind-facts` (kind key named), not as an unserved word. Unit row in `native_source.rs`.

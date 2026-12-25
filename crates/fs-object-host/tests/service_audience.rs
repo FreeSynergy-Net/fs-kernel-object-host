@@ -7,7 +7,7 @@ mod support;
 
 use std::path::Path;
 
-use fs_kernel_interfaces::module::ModuleRead as _;
+use fs_kernel_interfaces::module::{Actor, Caller, Context, ModuleRead as _};
 use fs_kernel_service_shell::ServiceStart as _;
 use fs_object_host::HostService;
 use support::{copy_of_module, trusting};
@@ -40,8 +40,32 @@ fn facts_of_scale(root: &Path) -> fs_kernel_interfaces::module::CommandFacts {
 
 #[test]
 fn a_human_only_sheet_line_makes_the_native_word_people_only() {
-    let facts = facts_of_scale(&sheet_with("audience-human", "\"human_only\": true"));
+    let root = sheet_with("audience-human", "\"human_only\": true");
+    let facts = facts_of_scale(&root);
     assert!(facts.human_only, "a person only");
+    // the door's admit runs before any handler: a bot is refused the word (unserved here), a person is admitted
+    let service =
+        HostService::with_places("recipe", root.clone(), trusting(&root)).expect("a name");
+    let (parts, me) = service.sample().expect("starts");
+    let on = |actor| {
+        Context::from_connection(
+            Caller::Connection(fs_kernel_way::Caller::made_up("1000", None)),
+            actor,
+            me.clone(),
+        )
+    };
+    assert!(
+        parts
+            .declared()
+            .admit("recipe.scale", &on(Actor::Bot))
+            .is_err()
+    );
+    assert!(
+        parts
+            .declared()
+            .admit("recipe.scale", &on(Actor::Person))
+            .is_ok()
+    );
 }
 
 #[test]
