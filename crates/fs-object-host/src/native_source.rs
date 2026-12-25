@@ -132,9 +132,9 @@ impl NativeParts {
     ) -> Result<(Self, Vec<String>), StartProblem> {
         let mut shared = Vec::new();
         for hosted in kinds {
-            if let Ok(facts) = crate::facts_of(hosted) {
-                shared.extend(facts.iter().map(|f| f.key.to_string()));
-            }
+            let facts = crate::facts_of(hosted)
+                .map_err(|_| problem(reason::KIND_FACTS, &hosted.key, ""))?;
+            shared.extend(facts.iter().map(|f| f.key.to_string()));
         }
         let served: Vec<&str> = self
             .words
@@ -237,5 +237,39 @@ pub(crate) fn say_unserved(module: &str, unserved: &[String]) {
             reason::WORD_UNSERVED,
             unserved.join(", ")
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use fs_kernel_types::{BasicType, FieldDescription, PartName, TypeDescription};
+    use fs_record_words::ResolvedKind;
+
+    use super::*;
+
+    /// A kind whose words cannot be declared (its key is no command key) is told by its own reason, not hidden as an unserved word.
+    #[test]
+    fn a_kind_whose_facts_are_refused_is_told_by_its_own_reason() {
+        let description = TypeDescription::new("Note", "notes", "as2:Note", "Note")
+            .field(FieldDescription::new("title", BasicType::Text).required());
+        let kind = ResolvedKind::new(description)
+            .naming(PartName::parse("title").unwrap())
+            .expect("the field exists")
+            .joining("create");
+        let hosted = HostedKind {
+            key: "Not A Key".into(),
+            kind: Arc::new(kind),
+            forms: vec![],
+        };
+        let commands = include_str!("../tests/fixtures/modules/recipe/catalog/commands.json");
+        let sheet = crate::JsonSheet::parse("recipe", commands, "").expect("the sheet");
+        let said = NativeParts::none()
+            .completed(&sheet, &[hosted], false)
+            .err()
+            .expect("no completion");
+        assert_eq!(said.says, reason::KIND_FACTS);
+        assert_eq!(said.kind, "Not A Key");
     }
 }

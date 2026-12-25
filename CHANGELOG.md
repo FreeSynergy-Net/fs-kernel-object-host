@@ -4,6 +4,8 @@ Version = tag.
 
 ## Unreleased (0.6.0)
 
+- Fixed (AI-assisted by Claude Sonnet 5.5): the unserved-word check no longer swallows a kind whose words cannot be declared: it is told by its own start refusal `host.start.kind-facts` (kind key named), not as an unserved word. Unit row in `native_source.rs`.
+
 - Added (AI-assisted by Claude Sonnet 5.5): a word the sheet declares that no native serves is no silent no-op. A sheet-only module (no `NativeSource`) starts: the word is declared and answers the coded refusal `host.word-unserved` (write-free; the door's admit and the rights run first), and one line at start names every unserved key. A module WITH a `NativeSource` that leaves such a word unserved does not start (`host.start.sheet-word-unserved`). A word that is a read (`reads`) or a shared word of a kind is not affected. Rows in tests/service_natives.rs. `NativeParts` documents its limit: the host checks what a native is sent, not what it returns.
 
 - Added (AI-assisted by Claude Sonnet 5.5): `HostService::with_natives(Arc<dyn NativeSource>)` for a hybrid module (sheet + native words + computed forms): the trait `NativeSource` (called at every start), the value objects `NativeParts` (private fields, built only by its methods) and `NativeWord`. The host keeps every floor (secret floor on each native handler, the rights rule, the audience of a shared word, the parameters from the sheet); new start refusals `host.start.native-word-twice`, `host.start.native-word-taken`, `host.start.native-word-bad`. Rows in tests/service_natives.rs (9, one through the hook for the secret floor).
