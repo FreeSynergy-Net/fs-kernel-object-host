@@ -60,6 +60,7 @@ pub struct NativeParts {
     handlers: Vec<Box<dyn Handler<HostUnit>>>,
     pages: Vec<Box<dyn PageSource>>,
     words: Vec<NativeWord>,
+    limits: Vec<(String, fs_kernel_module::CallerLimit)>,
 }
 
 impl NativeParts {
@@ -111,7 +112,21 @@ impl NativeParts {
             let bad = || problem(reason::NATIVE_WORD_BAD, "native", &word.key);
             let key = CommandKey::parse(&word.key).map_err(|_| bad())?;
             let object = KindName::parse(&word.object).map_err(|_| bad())?;
-            facts.push(audience_of(CommandFacts::new(key, object, &word.activity)));
+            let plain = CommandFacts::new(key, object, &word.activity);
+            // The audience of a shared word (barred for an AI), unless the sheet line asks for a STRICTER one: only a person, or only
+            // the seat of a module (each already bars an AI; the contract refuses them together with the AI bar). Never a looser one.
+            facts.push(
+                match self
+                    .limits
+                    .iter()
+                    .find(|(k, _)| *k == word.key)
+                    .map(|l| l.1)
+                {
+                    Some(fs_kernel_module::CallerLimit::HumanOnly) => plain.for_people_only(),
+                    Some(fs_kernel_module::CallerLimit::SeatOnly) => plain.for_module_seats_only(),
+                    _ => audience_of(plain),
+                },
+            );
         }
         Ok(facts)
     }
@@ -130,10 +145,11 @@ impl NativeParts {
         kinds: &[HostedKind],
         has_source: bool,
     ) -> Result<(Self, Vec<String>), StartProblem> {
+        self.limits = sheet.caller_limits();
         let mut shared = Vec::new();
         for hosted in kinds {
             let facts = crate::facts_of(hosted)
-                .map_err(|_| problem(reason::KIND_FACTS, &hosted.key, ""))?;
+                .map_err(|e| problem(reason::KIND_FACTS, &hosted.key, e.detail()))?;
             shared.extend(facts.iter().map(|f| f.key.to_string()));
         }
         let served: Vec<&str> = self

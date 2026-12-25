@@ -99,6 +99,17 @@ impl JsonSheet {
             .collect()
     }
 
+    /// The stricter audience a sheet line asks for, by command key: `human_only` or `seat_only` of the catalog command. A native word
+    /// takes it (see `NativeParts::completed`); it never takes a looser one than the shared-word audience.
+    #[must_use]
+    pub(crate) fn caller_limits(&self) -> Vec<(String, fs_kernel_module::CallerLimit)> {
+        self.catalog
+            .commands
+            .iter()
+            .filter_map(|c| c.limit.map(|l| (c.capability.to_string(), l)))
+            .collect()
+    }
+
     /// The words the sheet declares that are neither a read of the host (`reads`) nor a shared word of a kind (`shared`): the ones a
     /// native has to answer. A word nobody answers is no silent no-op (see `NativeParts::completed`).
     #[must_use]
